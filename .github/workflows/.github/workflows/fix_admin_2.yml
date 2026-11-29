@@ -1,0 +1,53 @@
+name: Fix Admin Part 2
+on:
+  push:
+    paths: ['.github/workflows/fix_admin_2.yml']
+permissions:
+  contents: write
+jobs:
+  part2:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat << 'EOF' >> app/admin/page.js
+            if (!auth) {
+              return (
+                <div className="min-h-screen flex items-center justify-center bg-slate-950 p-4">
+                  <form onSubmit={e => {
+                    e.preventDefault();
+                    if (pass.trim() === 'veltora2026') { setAuth(true); setErr(''); }
+                    else { setErr('Wrong Password!'); }
+                  }} className="bg-white p-6 rounded-2xl max-w-xs w-full space-y-4">
+                    <h1 className="font-black text-xl text-center">VELTORA ADMIN</h1>
+                    {err && <p className="text-xs text-red-600 text-center font-bold">{err}</p>}
+                    <input type="password" placeholder="Password" className="w-full border rounded-xl p-3 text-sm" value={pass} onChange={e => setPass(e.target.value)} />
+                    <button className="w-full bg-slate-900 text-white font-bold py-3 rounded-xl text-sm">Unlock</button>
+                  </form>
+                </div>
+              );
+            }
+            const profit = orders.reduce((s, o) => s + Number(o.net_profit || 0), 0);
+            return (
+              <div className="min-h-screen bg-slate-50 p-4 max-w-4xl mx-auto space-y-4">
+                <div className="bg-white p-4 rounded-2xl border flex justify-between items-center">
+                  <div><h1 className="font-black">COMMAND CENTER</h1><p className="text-xs text-emerald-600">{dbStatus}</p></div>
+                  <a href="/" className="text-xs bg-slate-900 text-white px-3 py-1.5 rounded-lg">Store</a>
+                </div>
+                <div className="bg-white p-4 rounded-2xl border">
+                  <p className="text-xs text-slate-500">NET PROFIT ($20,000+ FLOOR)</p>
+                  <p className="text-2xl font-black text-emerald-600">${profit.toFixed(2)}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-white p-4 rounded-2xl border"><p className="text-xs">Orders</p><p className="text-xl font-black">{orders.length}</p></div>
+                  <div className="bg-white p-4 rounded-2xl border"><p className="text-xs">Leads</p><p className="text-xl font-black text-indigo-600">{leads.length}</p></div>
+                </div>
+              </div>
+            );
+          }
+          EOF
+
+          git config user.name "Veltora Bot"
+          git config user.email "bot@veltora.global"
+          git add . && git commit -m "Admin Part 2" && git push
+          
