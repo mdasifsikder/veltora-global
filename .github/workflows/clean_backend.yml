@@ -1,0 +1,134 @@
+name: Clean Backend & Admin
+on:
+  push:
+    paths: ['.github/workflows/clean_backend.yml']
+permissions:
+  contents: write
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rm -rf app/admin app/api
+          mkdir -p app/admin app/api/order app/api/chat lib
+
+          cat << 'EOF' > lib/supabase.js
+          import { createClient } from '@supabase/supabase-js';
+          const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://supabase.co';
+          const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key';
+          export const supabase = createClient(url, key);
+          EOF
+
+          cat << 'EOF' > app/api/order/route.js
+          import { NextResponse } from 'next/server';
+          import { supabase } from '../../../lib/supabase';
+          export async function POST(req) {
+            try {
+              const body = await req.json();
+              const paid = Number(body.product?.selling_price || 0);
+              const cost = Number(body.product?.supplier_price || (paid * 0.7).toFixed(2));
+              const profit = Number((paid - cost).toFixed(2));
+              await supabase.from('customers_leads').upsert({
+                name: body.customer.name, email: body.customer.email,
+                country: body.customer.country, total_spent: paid
+              }, { onConflict: 'email' });
+              await supabase.from('orders').insert([{
+                customer_name: body.customer.name, customer_email: body.customer.email,
+                shipping_address: `${body.customer.address}, ${body.customer.country}`,
+                total_paid: paid, supplier_cost: cost, net_profit: profit
+              }]);
+              return NextResponse.json({ success: true });
+            } catch (e) {
+              return NextResponse.json({ success: false }, { status: 500 });
+            }
+          }
+          EOF
+
+          cat << 'EOF' > app/api/chat/route.js
+          import { GoogleGenerativeAI } from '@google/generative-ai';
+          import { NextResponse } from 'next/server';
+          export async function POST(req) {
+            try {
+              const { message } = await req.json();
+              const key = process.env.GEMINI_API_KEY;
+              if (!key) return NextResponse.json({ reply: "Welcome to Veltora Global! How can I help?" });
+              const model = new GoogleGenerativeAI(key).getGenerativeModel({ model: 'gemini-2.5-flash' });
+              const r = await model.generateContent(`Reply in 2 short sentences for Veltora Global store: ${message}`);
+              return NextResponse.json({ reply: r.response.text() });
+            } catch {
+              return NextResponse.json({ reply: "Ask me about any product or deal!" });
+            }
+          }
+          EOF
+
+          cat << 'EOF' > app/admin/page.js
+          'use client';
+          import { useState, useEffect } from 'react';
+          import { supabase } from '../../lib/supabase';
+
+          export default function AdminPage() {
+            const [pass, setPass] = useState('');
+            const [logged, setLogged] = useState(false);
+            const [orders, setOrders] = useState([]);
+            const [leads, setLeads] = useState([]);
+            const [status, setStatus] = useState('Checking...');
+
+            useEffect(() => {
+              if (!logged) return;
+              supabase.from('orders').select('*').then(({ data, error }) => {
+                if (error) { setStatus('DB Error: ' + error.message); }
+                else { setStatus('Supabase Connected'); setOrders(data || []); }
+              });
+              supabase.from('customers_leads').select('*').then(({ data }) => setLeads(data || []));
+            }, [logged]);
+
+            if (!logged) {
+              return (
+                <div className="min-h-screen flex items-center justify-center bg-slate-950 p-4">
+                  <form onSubmit={(e) => { e.preventDefault(); if (pass === 'veltora2026') setLogged(true); }}
+                    className="bg-white p-6 rounded-2xl max-w-xs w-full space-y-3">
+                    <h1 className="font-black text-center text-slate-900">VELTORA ADMIN</h1>
+                    <input type="password" placeholder="Password" className="w-full border rounded-lg p-2.5 text-sm"
+                      value={pass} onChange={(e) => setPass(e.target.value)} />
+                    <button type="submit" className="w-full bg-slate-900 text-white py-2.5 rounded-lg font-bold text-sm">
+                      Unlock
+                    </button>
+                  </form>
+                </div>
+              );
+            }
+
+            const profit = orders.reduce((s, o) => s + Number(o.net_profit || 0), 0);
+            return (
+              <div className="min-h-screen bg-slate-50 p-4 max-w-3xl mx-auto space-y-4">
+                <div className="bg-white p-4 rounded-xl border flex justify-between items-center">
+                  <div>
+                    <h1 className="font-black text-slate-900">COMMAND CENTER</h1>
+                    <p className="text-xs text-emerald-600 font-semibold">{status}</p>
+                  </div>
+                  <a href="/" className="text-xs bg-slate-900 text-white px-3 py-1.5 rounded-lg">Store</a>
+                </div>
+                <div className="bg-white p-4 rounded-xl border">
+                  <p className="text-xs text-slate-500 font-bold">NET PROFIT ($20,000+ MINIMUM FLOOR)</p>
+                  <p className="text-2xl font-black text-emerald-600">${profit.toFixed(2)}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-white p-4 rounded-xl border">
+                    <p className="text-xs text-slate-500">Orders</p>
+                    <p className="text-xl font-black">{orders.length}</p>
+                  </div>
+                  <div className="bg-white p-4 rounded-xl border">
+                    <p className="text-xs text-slate-500">Marketing Leads</p>
+                    <p className="text-xl font-black text-indigo-600">{leads.length}</p>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+          EOF
+
+          git config user.name "Veltora Bot"
+          git config user.email "bot@veltora.global"
+          git add . && git commit -m "Clean Backend & Admin" && git push
+          
