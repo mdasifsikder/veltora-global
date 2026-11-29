@@ -1,0 +1,52 @@
+name: MB 1 API
+on:
+  push:
+    paths: ['.github/workflows/mb_1.yml']
+permissions:
+  contents: write
+jobs:
+  mb1:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p app/api/order app/api/chat
+          cat << 'EOF' > app/api/order/route.js
+          import { NextResponse } from 'next/server';
+          import { supabase } from '../../../lib/supabase';
+          export async function POST(req) {
+            try {
+              const { product, customer } = await req.json();
+              const paid = Number(product.selling_price || 0);
+              const cost = Number(product.supplier_price || (paid * 0.7).toFixed(2));
+              const profit = Number((paid - cost).toFixed(2));
+              await supabase.from('customers_leads').upsert({
+                name: customer.name, email: customer.email,
+                country: customer.country, total_spent: paid
+              }, { onConflict: 'email' });
+              await supabase.from('orders').insert([{
+                customer_name: customer.name, customer_email: customer.email,
+                shipping_address: `${customer.address}, ${customer.country}`,
+                total_paid: paid, supplier_cost: cost, net_profit: profit
+              }]);
+              return NextResponse.json({ success: true });
+            } catch { return NextResponse.json({ success: false }, { status: 500 }); }
+          }
+          EOF
+          cat << 'EOF' > app/api/chat/route.js
+          import { GoogleGenerativeAI } from '@google/generative-ai';
+          import { NextResponse } from 'next/server';
+          export async function POST(req) {
+            try {
+              const { message } = await req.json();
+              const key = process.env.GEMINI_API_KEY;
+              if (!key) return NextResponse.json({ reply: "Hi! Ask me anything." });
+              const model = new GoogleGenerativeAI(key).getGenerativeModel({ model: 'gemini-2.5-flash' });
+              const r = await model.generateContent(`Short 2-sentence reply: ${message}`);
+              return NextResponse.json({ reply: r.response.text() });
+            } catch { return NextResponse.json({ reply: "Search any item above!" }); }
+          }
+          EOF
+          git config user.name "Bot" && git config user.email "bot@veltora.global"
+          git add . && git commit -m "MB1" && git push
+          
