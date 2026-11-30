@@ -129,3 +129,94 @@ export default function HomePage() {
     });
     setCart([]);
   }
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50">
+      <header className="bg-slate-900 text-white p-4 sticky top-0 z-30">
+        <div className="max-w-5xl mx-auto flex justify-between items-center">
+          <span onClick={() => { setCat('All'); setQ(''); }}
+            className="font-black text-lg flex items-center gap-1">
+            <Sparkles className="text-amber-400 w-5 h-5" />
+            VELTORA <span className="text-amber-400">GLOBAL</span>
+          </span>
+          <div className="flex gap-2">
+            <a href="/track"
+              className="bg-slate-800 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+              <Package className="w-3.5 h-3.5 text-amber-400" /> Track
+            </a>
+            <button onClick={() => { setCartOpen(true); setReceipt(null); }}
+              className="bg-indigo-600 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+              <ShoppingBag className="w-3.5 h-3.5" /> ({cart.length})
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={handleTextSearch}
+          className="max-w-5xl mx-auto mt-3 flex items-center bg-slate-800 rounded-full px-3 py-1.5 gap-2">
+          <input value={q} onChange={(e) => setQ(e.target.value)}
+            placeholder="Search or upload photo..."
+            className="flex-1 bg-transparent text-xs text-white focus:outline-none" />
+          <label className="cursor-pointer bg-slate-700 p-1.5 rounded-full text-amber-400">
+            <Camera className="w-4 h-4" />
+            <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+          </label>
+          <button type="submit"
+            className="bg-indigo-600 text-white px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+            <Search className="w-3.5 h-3.5" /> Search
+          </button>
+        </form>
+
+        <div className="max-w-5xl mx-auto flex gap-2 overflow-x-auto pt-3">
+          {CATS.map((c) => (
+            <button key={c} onClick={() => setCat(c)}
+              className={`px-3 py-1 rounded-full text-xs font-bold ${
+                cat === c ? 'bg-amber-400 text-black' : 'bg-slate-800'
+              }`}>
+              {c}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <main className="max-w-5xl mx-auto p-4 flex-1 w-full">
+        <div className="mb-4 bg-white border rounded-xl p-3 text-center">
+          <span className="text-[10px] text-slate-400 block">SPONSORED AD</span>
+          <div className="bg-slate-900 text-white rounded-lg py-2 text-xs font-bold mt-1">
+            Veltora Ad Monetization Slot (AdSense / Monetag Ready)
+          </div>
+        </div>
+
+        {searching ? (
+          <div className="bg-white border rounded-xl p-8 text-center">
+            <p className="font-bold text-indigo-600 text-sm">AI Searching Global Suppliers...</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {list.map((p) => (
+              <div key={p.id} className="bg-white rounded-xl border overflow-hidden flex flex-col">
+                <div className="relative">
+                  <img src={p.image_url} alt={p.title} className="w-full h-48 object-cover" />
+                  {p.video_url && (
+                    <button onClick={() => setVid(p.video_url)}
+                      className="absolute bottom-2 left-2 bg-black/80 text-white px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1">
+                      <Play className="w-3 h-3 fill-white" /> Video
+                    </button>
+                  )}
+                </div>
+                <div className="p-3 flex-1 flex flex-col justify-between">
+                  <div>
+                    <h2 className="font-bold text-sm">{p.title}</h2>
+                    <p className="text-xs text-slate-500 mt-1">{p.description}</p>
+                  </div>
+                  <div className="mt-3 pt-2 border-t flex justify-between items-center">
+                    <span className="font-black">${Number(p.selling_price).toFixed(2)}</span>
+                    <button onClick={() => addToCart(p)}
+                      className="bg-slate-900 text-white px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1">
+                      <Plus className="w-3 h-3" /> Add
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
