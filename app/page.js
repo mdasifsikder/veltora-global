@@ -6,41 +6,65 @@ import {
   Star, Plus, Trash2, CheckCircle2, Search, Camera
 } from 'lucide-react';
 
-const CATS = ['All', 'Fashion & Shirts', 'Tech Gadgets', 'Home'];
+const CATS = ['All', 'Fashion & Shirts', 'Tech Gadgets', 'Watches & Luxury', 'Home & Lifestyle', 'Software & AI'];
 const INIT = [
   {
     id: '1',
     title: 'Milanese Oxford Slim-Fit Shirt',
-    description: 'Wrinkle-free 100% cotton dress shirt.',
+    description: 'Wrinkle-free 100% long-staple cotton dress shirt.',
     category: 'Fashion & Shirts',
     supplier_price: 18,
-    selling_price: 24.99,
-    image_url: 'https://picsum.photosshirt1/600/600',
-    video_url: 'https://mixkit.co'
+    selling_price: 29.99,
+    image_url: 'https://dummyimage.com'
   },
   {
     id: '2',
     title: 'ThermaPulse Smart Neck Massager',
-    description: 'Cordless heated deep-tissue massager.',
+    description: 'Cordless heated deep-tissue shiatsu relief gadget.',
     category: 'Tech Gadgets',
     supplier_price: 22,
-    selling_price: 34.99,
-    image_url: 'https://picsum.photosshirt1/600/600',
-    video_url: 'https://mixkit.co'
+    selling_price: 39.99,
+    image_url: 'https://dummyimage.com'
   },
   {
     id: '3',
     title: 'LuminaBeam Mini 4K Projector',
-    description: 'Portable 120-inch smart cinema.',
+    description: 'Portable 120-inch smart cinema for phones & laptops.',
     category: 'Tech Gadgets',
     supplier_price: 45,
-    selling_price: 64.99,
-    image_url: 'https://picsum.photosshirt1/600/600',
-    video_url: 'https://mixkit.co'
+    selling_price: 69.99,
+    image_url: 'https://dummyimage.com'
+  },
+  {
+    id: '4',
+    title: 'ChronoApex Titanium Smart Watch',
+    description: 'AMOLED display, 14-day battery, waterproof global edition.',
+    category: 'Watches & Luxury',
+    supplier_price: 35,
+    selling_price: 59.99,
+    image_url: 'https://dummyimage.com'
+  },
+  {
+    id: '5',
+    title: 'AuraFloat Magnetic Moon Lamp',
+    description: '3D levitating lunar lamp with wireless charging base.',
+    category: 'Home & Lifestyle',
+    supplier_price: 28,
+    selling_price: 44.99,
+    image_url: 'https://dummyimage.com'
+  },
+  {
+    id: '6',
+    title: 'AutoPilot AI Content Suite Pro',
+    description: 'All-in-one AI video, copywriting & SEO automation license.',
+    category: 'Software & AI',
+    supplier_price: 30,
+    selling_price: 49.99,
+    image_url: 'https://dummyimage.com'
   }
 ];
 
-export default function HomePage() {
+          export default function HomePage() {
   const [items, setItems] = useState(INIT);
   const [cat, setCat] = useState('All');
   const [q, setQ] = useState('');
