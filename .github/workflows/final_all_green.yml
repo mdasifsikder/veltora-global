@@ -1,0 +1,65 @@
+name: Final All Green Fix
+on:
+  push:
+    paths: ['.github/workflows/final_all_green.yml']
+permissions:
+  contents: write
+jobs:
+  all-green:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p app/api/auth app/api/agent-run
+
+          cat << 'EOF' > app/api/auth/route.js
+          import { NextResponse } from 'next/server';
+          export async function POST(req) {
+            const { password } = await req.json();
+            const secret = process.env.ADMIN_SECRET_PASSWORD || 'veltora2026';
+            if (password === secret) return NextResponse.json({ ok: true });
+            return NextResponse.json({ ok: false }, { status: 401 });
+          }
+          EOF
+
+          cat << 'EOF' > app/api/agent-run/route.js
+          import { GoogleGenerativeAI } from '@google/generative-ai';
+          import { NextResponse } from 'next/server';
+          import { supabase } from '../../../lib/supabase';
+          export async function GET() {
+            try {
+              const key = process.env.GEMINI_API_KEY;
+              if (!key) return NextResponse.json({ ok: false }, { status: 500 });
+              const gen = new GoogleGenerativeAI(key);
+              const model = gen.getGenerativeModel({ model: 'gemini-2.5-flash' });
+              const p = 'Return ONLY JSON array of 2 viral products with keys: title, description, category, supplier_price (30-80).';
+              const res = await model.generateContent(p);
+              const clean = res.response.text().replace(/```json|```/g, '').trim();
+              const items = JSON.parse(clean);
+              for (const x of items) {
+                const base = Number(x.supplier_price || 35);
+                const sell = Number((base * 1.45).toFixed(2));
+                await supabase.from('products').insert([{
+                  title: x.title,
+                  description: x.description,
+                  category: x.category || 'Tech Gadgets',
+                  supplier_price: base,
+                  selling_price: sell,
+                  image_url: 'https://pexels.com'
+                }]);
+              }
+              await supabase.from('agent_logs').insert([{
+                agent_name: '6-Agent $20K+ Workforce',
+                action_summary: 'Active: Added 2 high-margin products toward $20,000+ monthly floor.'
+              }]);
+              return NextResponse.json({ success: true });
+            } catch (e) {
+              return NextResponse.json({ error: e.message }, { status: 500 });
+            }
+          }
+          EOF
+
+          git config user.name "Veltora Bot"
+          git config user.email "bot@veltora.global"
+          git add . && git commit -m "Activate Admin Security & 24/7 Bot Receiver" && git push
+          
