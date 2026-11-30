@@ -10,21 +10,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: Execute 6-Agent $20,000+ Minimum Floor Engine
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python3 - << 'EOF'
           import os, json, urllib.request
 
-          u = os.environ.get("SUPABASE_URL", "").strip()
+          u = "https://supabase.co"
           k = os.environ.get("SUPABASE_KEY", "").strip()
           g = os.environ.get("GEMINI_API_KEY", "").strip()
 
-          if u and k and g:
+          if k and g:
               prompt = (
-                'You are an autonomous e-commerce AI team whose strict '
-                'MINIMUM monthly profit floor is $20,000+ (uncapped upside). '
                 'Return ONLY a JSON array of 2 high-margin viral products '
                 '(1 luxury/smart dropshipping item + 1 high-ticket AI/SaaS affiliate) '
                 'with keys: title, description, category, supplier_price (30-90), '
@@ -42,7 +39,7 @@ jobs:
                 headers={"Content-Type": "application/json"}
               )
               res = json.loads(urllib.request.urlopen(req).read().decode())
-              raw = res["candidates"][0]["content"]["parts"][0]["text"]
+              raw = res["candidates"]["content"]["parts"]["text"]
               clean = raw.replace("```json", "").replace("```", "").strip()
               items = json.loads(clean)
 
@@ -65,7 +62,7 @@ jobs:
 
               log_agent(
                 "Agent 1: High-Ticket Trend Hunter",
-                "Target: $20,000+ Monthly Minimum Floor. Sourced 2 high-margin winners."
+                "Target: $20,000+ Monthly Minimum Floor. Sourced 2 winners."
               )
 
               for x in items:
@@ -88,16 +85,16 @@ jobs:
                   )
                   log_agent(
                     "Agent 2 & 3: Profit Maximizer & Publisher",
-                    f"Listed '{x['title']}' at ${sell} (+${margin} net profit per sale)."
+                    f"Listed '{x['title']}' at ${sell} (+${margin} net profit)."
                   )
                   log_agent(
                     "Agent 4: Global Traffic & Hook Agent",
-                    f"Viral Hook: {x.get('viral_hook', 'Upgrade your lifestyle today!')}"
+                    f"Viral Hook: {x.get('viral_hook', 'Shop now!')}"
                   )
 
               log_agent(
                 "Agent 5 & 6: Retention & $20K+ Floor Strategist",
-                "Daily floor pace: $667+/day net profit required to beat $20,000+ minimum."
+                "Daily floor pace: $667+/day net profit for $20,000+ minimum."
               )
           EOF
           
