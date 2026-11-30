@@ -14,7 +14,44 @@ const CATS = [
 const P1 = 'https://pexels.com';
 const P2 = '?auto=compress&cs=tinysrgb&w=600';
 
-const INIT = [];
+const INIT = [
+  {
+    id: '1',
+    title: 'Milanese Oxford Slim-Fit Shirt',
+    description: 'Wrinkle-free 100% long-staple cotton luxury shirt.',
+    category: 'Fashion & Shirts',
+    supplier_price: 18,
+    selling_price: 29.99,
+    image_url: 'https://pexels.com'
+  },
+  {
+    id: '2',
+    title: 'ChronoApex Titanium Smart Watch',
+    description: 'AMOLED display, 14-day battery, waterproof edition.',
+    category: 'Watches & Luxury',
+    supplier_price: 35,
+    selling_price: 59.99,
+    image_url: 'https://pexels.com'
+  },
+  {
+    id: '3',
+    title: 'LuminaBeam Mini 4K Projector',
+    description: 'Portable 120-inch smart cinema for phones & laptops.',
+    category: 'Tech Gadgets',
+    supplier_price: 45,
+    selling_price: 69.99,
+    image_url: 'https://pexels.com'
+  },
+  {
+    id: '4',
+    title: 'AuraFloat Magnetic Moon Lamp',
+    description: '3D levitating lunar LED desk lamp with wireless base.',
+    category: 'Home & Lifestyle',
+    supplier_price: 28,
+    selling_price: 44.99,
+    image_url: 'https://pexels.com'
+  }
+];
 
           export default function HomePage() {
   const [items, setItems] = useState(INIT);
