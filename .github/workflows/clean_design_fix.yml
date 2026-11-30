@@ -1,0 +1,44 @@
+name: Clean Design & Unbreakable Product Cards
+on:
+  push:
+    paths: ['.github/workflows/clean_design_fix.yml']
+permissions:
+  contents: write
+jobs:
+  design-fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - << 'EOF'
+          with open("app/page.js", "r") as f:
+              txt = f.read()
+
+          # 1. Fix category button wrapping so text stays in 1 clean line
+          txt = txt.replace(
+              "px-3 py-1 rounded-full text-xs font-bold",
+              "px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0"
+          )
+
+          # 2. Replace broken <img> tag with a sleek, unbreakable visual product card
+          old_img = '<img src={p.image_url} alt={p.title} className="w-full h-48 object-cover" />'
+          old_img2 = "<img src={p.image_url?.startsWith('data:') ? p.image_url : makeImg(p.title.slice(0, 22), '%231e293b')} alt={p.title} className=\"w-full h-48 object-cover\" />"
+
+          sleek_card = """<div className="w-full h-44 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-800 flex flex-col items-center justify-center p-4 text-center">
+            <span className="text-[10px] font-bold tracking-widest text-amber-400 uppercase mb-1">{p.category}</span>
+            <span className="text-white font-black text-base leading-snug">{p.title}</span>
+          </div>"""
+
+          if old_img in txt:
+              txt = txt.replace(old_img, sleek_card)
+          if old_img2 in txt:
+              txt = txt.replace(old_img2, sleek_card)
+
+          with open("app/page.js", "w") as f:
+              f.write(txt)
+          EOF
+
+          git config user.name "Veltora Bot"
+          git config user.email "bot@veltora.global"
+          git add . && git commit -m "Fix category layout and sleek product cards" && git push
+          
