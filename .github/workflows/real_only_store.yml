@@ -1,0 +1,29 @@
+name: Remove Demo Products - 100% Real Store Only
+on:
+  push:
+    paths: ['.github/workflows/real_only_store.yml']
+permissions:
+  contents: write
+jobs:
+  real-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - << 'EOF'
+          with open("app/page.js", "r") as f:
+              txt = f.read()
+
+          start = txt.find("const INIT =")
+          end = txt.find("export default function HomePage()")
+          if start != -1 and end != -1:
+              txt = txt[:start] + "const INIT = [];\n\n          " + txt[end:]
+              txt = txt.replace("setItems([...data, ...INIT]);", "setItems(data);")
+              with open("app/page.js", "w") as f:
+                  f.write(txt)
+          EOF
+
+          git config user.name "Veltora Bot"
+          git config user.email "bot@veltora.global"
+          git add . && git commit -m "Remove demo items - real database products only" && git push
+          
