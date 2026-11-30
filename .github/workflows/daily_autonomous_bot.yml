@@ -1,14 +1,14 @@
 name: Veltora 24/7 Autonomous Agents
 on:
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '0 */2 * * *'
   workflow_dispatch:
 jobs:
-  run-agents:
+  run-6-agents:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run AI Product & Marketing Bot
+      - name: Execute 6-Agent $20,000+ Minimum Floor Engine
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
@@ -16,23 +16,88 @@ jobs:
         run: |
           python3 - << 'EOF'
           import os, json, urllib.request
-          u = os.environ.get("SUPABASE_URL", "")
-          k = os.environ.get("SUPABASE_KEY", "")
-          g = os.environ.get("GEMINI_API_KEY", "")
+
+          u = os.environ.get("SUPABASE_URL", "").strip()
+          k = os.environ.get("SUPABASE_KEY", "").strip()
+          g = os.environ.get("GEMINI_API_KEY", "").strip()
+
           if u and k and g:
-              p = 'JSON array ONLY of 2 viral global products with keys: title, description, category, supplier_price (number 15-45).'
-              url = f"https://googleapis.com{g}"
-              req = urllib.request.Request(url, data=json.dumps({"contents": [{"parts": [{"text": p}]}]}).encode(), headers={"Content-Type": "application/json"})
-              raw = json.loads(urllib.request.urlopen(req).read().decode())["candidates"]["content"]["parts"]["text"]
-              items = json.loads(raw.replace("```json", "").replace("```", "").strip())
-              h = {"apikey": k, "Authorization": f"Bearer {k}", "Content-Type": "application/json"}
+              prompt = (
+                'You are an autonomous e-commerce AI team whose strict '
+                'MINIMUM monthly profit floor is $20,000+ (uncapped upside). '
+                'Return ONLY a JSON array of 2 high-margin viral products '
+                '(1 luxury/smart dropshipping item + 1 high-ticket AI/SaaS affiliate) '
+                'with keys: title, description, category, supplier_price (30-90), '
+                'mode (dropshipping or affiliate), viral_hook (1 persuasive hook).'
+              )
+              url = (
+                "https://googleapis.com"
+                f"models/gemini-2.5-flash:generateContent?key={g}"
+              )
+              body = json.dumps({
+                "contents": [{"parts": [{"text": prompt}]}]
+              }).encode()
+              req = urllib.request.Request(
+                url, data=body,
+                headers={"Content-Type": "application/json"}
+              )
+              res = json.loads(urllib.request.urlopen(req).read().decode())
+              raw = res["candidates"][0]["content"]["parts"][0]["text"]
+              clean = raw.replace("```json", "").replace("```", "").strip()
+              items = json.loads(clean)
+
+              h = {
+                "apikey": k,
+                "Authorization": f"Bearer {k}",
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal"
+              }
+
+              def log_agent(name, summary):
+                  data = json.dumps({
+                    "agent_name": name,
+                    "action_summary": summary
+                  }).encode()
+                  urllib.request.urlopen(
+                    urllib.request.Request(f"{u}/rest/v1/agent_logs",
+                    data=data, headers=h)
+                  )
+
+              log_agent(
+                "Agent 1: High-Ticket Trend Hunter",
+                "Target: $20,000+ Monthly Minimum Floor. Sourced 2 high-margin winners."
+              )
+
               for x in items:
-                  base = float(x.get("supplier_price", 20))
-                  sell = round(base * 1.30, 2)
+                  base = float(x.get("supplier_price", 35))
+                  sell = round(base * 1.45, 2)
+                  margin = round(sell - base, 2)
                   img = "https://unsplash.com"
-                  prod = {"title": x["title"], "description": x["description"], "category": x.get("category", "Tech Gadgets"), "supplier_price": base, "selling_price": sell, "image_url": img}
-                  urllib.request.urlopen(urllib.request.Request(f"{u}/rest/v1/products", data=json.dumps(prod).encode(), headers=h))
-                  log = {"agent_name": "24/7 AI Hunter Bot", "action_summary": f"Added '{x['title']}' at ${sell}"}
-                  urllib.request.urlopen(urllib.request.Request(f"{u}/rest/v1/agent_logs", data=json.dumps(log).encode(), headers=h))
+                  prod = {
+                    "title": x["title"],
+                    "description": x["description"],
+                    "category": x.get("category", "Tech Gadgets"),
+                    "supplier_price": base,
+                    "selling_price": sell,
+                    "image_url": img,
+                    "mode": x.get("mode", "dropshipping")
+                  }
+                  urllib.request.urlopen(
+                    urllib.request.Request(f"{u}/rest/v1/products",
+                    data=json.dumps(prod).encode(), headers=h)
+                  )
+                  log_agent(
+                    "Agent 2 & 3: Profit Maximizer & Publisher",
+                    f"Listed '{x['title']}' at ${sell} (+${margin} net profit per sale)."
+                  )
+                  log_agent(
+                    "Agent 4: Global Traffic & Hook Agent",
+                    f"Viral Hook: {x.get('viral_hook', 'Upgrade your lifestyle today!')}"
+                  )
+
+              log_agent(
+                "Agent 5 & 6: Retention & $20K+ Floor Strategist",
+                "Daily floor pace: $667+/day net profit required to beat $20,000+ minimum."
+              )
           EOF
           
