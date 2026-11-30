@@ -1,0 +1,167 @@
+name: Real Image Upload Part 2
+on:
+  push:
+    paths: ['.github/workflows/real_img_2.yml']
+permissions:
+  contents: write
+jobs:
+  ri2:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat << 'EOF' >> app/admin/page.js
+            if (!auth) {
+              return (
+                <div className="min-h-screen flex items-center justify-center bg-slate-950 p-4">
+                  <form onSubmit={login} className="bg-white p-6 rounded-2xl max-w-xs w-full space-y-3">
+                    <h1 className="font-black text-center">VELTORA ADMIN PANEL</h1>
+                    {err && <p className="text-xs text-red-600 text-center font-bold">{err}</p>}
+                    <input type="password" placeholder="Admin Password"
+                      className="w-full border rounded-lg p-2.5 text-sm"
+                      value={pass} onChange={(e) => setPass(e.target.value)} />
+                    <button className="w-full bg-slate-900 text-white py-2.5 rounded-lg font-bold text-xs">
+                      Login
+                    </button>
+                  </form>
+                </div>
+              );
+            }
+
+            const profit = orders.reduce((s, o) => s + Number(o.net_profit || 0), 0);
+
+            return (
+              <div className="min-h-screen bg-slate-50 p-4 max-w-3xl mx-auto space-y-4">
+                <div className="bg-white p-4 rounded-xl border flex justify-between items-center">
+                  <div>
+                    <h1 className="font-black">VELTORA COMMAND CENTER</h1>
+                    <p className="text-xs text-emerald-600 font-bold">Net Profit: ${profit.toFixed(2)}</p>
+                  </div>
+                  <a href="/" className="bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+                    View Store
+                  </a>
+                </div>
+
+                {msg && (
+                  <div className="bg-emerald-100 text-emerald-800 p-2.5 rounded-xl text-xs font-bold text-center">
+                    {msg}
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  {['products', 'orders', 'ai-bots'].map((t) => (
+                    <button key={t} onClick={() => setTab(t)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold uppercase ${
+                        tab === t ? 'bg-slate-900 text-white' : 'bg-white border'
+                      }`}>
+                      {t}
+                    </button>
+                  ))}
+                </div>
+
+                {tab === 'products' && (
+                  <div className="space-y-4">
+                    <form onSubmit={saveProduct} className="bg-white p-4 rounded-xl border space-y-3 text-xs">
+                      <h2 className="font-black text-sm">
+                        {editId ? 'Edit Product' : 'Add Original Product & Real Photo'}
+                      </h2>
+
+                      <div className="border-2 border-dashed border-indigo-300 rounded-xl p-3 text-center bg-indigo-50/40">
+                        <label className="cursor-pointer block font-bold text-indigo-700">
+                          Upload Original Photo from Phone Gallery
+                          <input type="file" accept="image/*" onChange={handleFileSelect} className="hidden" />
+                        </label>
+                        {prod.image_url && (
+                          <img src={prod.image_url} alt="Preview" className="w-24 h-24 object-cover rounded-lg mx-auto mt-2 border" />
+                        )}
+                      </div>
+
+                      <input placeholder="Or Paste Exact Image URL (https://...)"
+                        className="w-full border rounded p-2"
+                        value={prod.image_url} onChange={(e) => setProd({ ...prod, image_url: e.target.value })} />
+                      <input required placeholder="Product Title"
+                        className="w-full border rounded p-2"
+                        value={prod.title} onChange={(e) => setProd({ ...prod, title: e.target.value })} />
+                      <input placeholder="Description"
+                        className="w-full border rounded p-2"
+                        value={prod.description} onChange={(e) => setProd({ ...prod, description: e.target.value })} />
+                      <select className="w-full border rounded p-2"
+                        value={prod.category} onChange={(e) => setProd({ ...prod, category: e.target.value })}>
+                        <option>Tech Gadgets</option>
+                        <option>Fashion & Shirts</option>
+                        <option>Watches & Luxury</option>
+                        <option>Home & Lifestyle</option>
+                        <option>Software & AI</option>
+                      </select>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input required type="number" step="0.01" placeholder="Cost ($)" className="border rounded p-2"
+                          value={prod.supplier_price} onChange={(e) => setProd({ ...prod, supplier_price: e.target.value })} />
+                        <input required type="number" step="0.01" placeholder="Sell Price ($)" className="border rounded p-2"
+                          value={prod.selling_price} onChange={(e) => setProd({ ...prod, selling_price: e.target.value })} />
+                      </div>
+                      <button type="submit" className="w-full bg-emerald-600 text-white font-bold py-2.5 rounded-lg">
+                        {editId ? 'Update Product' : 'Publish Exact Product'}
+                      </button>
+                    </form>
+
+                    <div className="bg-white p-4 rounded-xl border space-y-2 text-xs">
+                      <h3 className="font-black text-sm">Live Products ({products.length})</h3>
+                      {products.map((item) => (
+                        <div key={item.id} className="flex justify-between items-center border-b pb-2 gap-2">
+                          <div className="flex items-center gap-2">
+                            <img src={item.image_url} alt="" className="w-10 h-10 object-cover rounded" />
+                            <div>
+                              <p className="font-bold">{item.title}</p>
+                              <p className="text-slate-500">${item.selling_price}</p>
+                            </div>
+                          </div>
+                          <div className="flex gap-1.5">
+                            <button onClick={() => startEdit(item)}
+                              className="bg-amber-400 text-black px-2 py-1 rounded font-bold">
+                              Edit
+                            </button>
+                            <button onClick={() => deleteProduct(item.id)}
+                              className="bg-red-600 text-white px-2 py-1 rounded font-bold">
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {tab === 'orders' && (
+                  <div className="space-y-2">
+                    {orders.map((o) => (
+                      <div key={o.id} className="bg-white p-3 rounded-xl border text-xs space-y-1">
+                        <p className="font-bold">{o.customer_name} — +${Number(o.net_profit).toFixed(2)}</p>
+                        <select value={o.status || 'Order Confirmed'}
+                          onChange={(e) => updateOrderStatus(o.id, e.target.value)}
+                          className="border rounded p-1">
+                          <option>Order Confirmed</option>
+                          <option>Packed at Factory</option>
+                          <option>International Transit</option>
+                          <option>Delivered</option>
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {tab === 'ai-bots' && (
+                  <div className="bg-white p-4 rounded-xl border space-y-2 text-xs">
+                    {logs.map((l) => (
+                      <div key={l.id} className="border-b pb-2">
+                        <b>{l.agent_name}:</b> {l.action_summary}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          }
+          EOF
+          git config user.name "Bot" && git config user.email "bot@veltora.global"
+          git add . && git commit -m "Real Image Upload Part 2" && git push
+          
