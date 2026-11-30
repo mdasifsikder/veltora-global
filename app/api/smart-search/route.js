@@ -34,7 +34,7 @@ export async function POST(req) {
         category: p.category || 'Smart Match',
         supplier_price: base,
         selling_price: sell,
-        image_url: 'https://unsplash.com'
+        image_url: `https://pollinations.ai{encodeURIComponent(p.title)}?width=600&height=600&nologo=true`
       };
     });
 
