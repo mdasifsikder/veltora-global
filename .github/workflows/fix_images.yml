@@ -1,0 +1,19 @@
+name: Fix Product HD Images
+on:
+  push:
+    paths: ['.github/workflows/fix_images.yml']
+permissions:
+  contents: write
+jobs:
+  fix-img:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sed -i 's|https://pollinations.ai|https://unsplash.com|g' app/page.js
+          sed -i 's|https://pollinations.ai|https://unsplash.com|g' app/page.js
+          sed -i 's|https://pollinations.ai|https://unsplash.com|g' app/page.js
+          git config user.name "Veltora Bot"
+          git config user.email "bot@veltora.global"
+          git add . && git commit -m "Fix HD product images" && git push
+          
