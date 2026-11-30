@@ -6,7 +6,10 @@ import {
   Star, Plus, Trash2, CheckCircle2, Search, Camera
 } from 'lucide-react';
 
-const CATS = ['All', 'Fashion & Shirts', 'Tech Gadgets', 'Watches & Luxury', 'Home & Lifestyle', 'Software & AI'];
+const makeImg = (label, bg) =>
+  `data:image/svg+xml;utf8,<svg xmlns='http://w3.org' width='600' height='600'><rect width='100%25' height='100%25' fill='${bg}'/><text x='50%25' y='48%25' font-family='sans-serif' font-size='32' font-weight='bold' fill='%23ffffff' text-anchor='middle'>${label}</text><text x='50%25' y='56%25' font-family='sans-serif' font-size='18' fill='%23fbbf24' text-anchor='middle'>VELTORA GLOBAL • IN STOCK</text></svg>`;
+
+          const CATS = ['All', 'Fashion & Shirts', 'Tech Gadgets', 'Watches & Luxury', 'Home & Lifestyle', 'Software & AI'];
 const INIT = [
   {
     id: '1',
@@ -218,7 +221,7 @@ const INIT = [
             {list.map((p) => (
               <div key={p.id} className="bg-white rounded-xl border overflow-hidden flex flex-col">
                 <div className="relative">
-                  <img src={p.image_url} alt={p.title} className="w-full h-48 object-cover" />
+                  <img src={p.image_url?.startsWith('data:') ? p.image_url : makeImg(p.title.slice(0, 22), '%231e293b')} alt={p.title} className="w-full h-48 object-cover" />
                   {p.video_url && (
                     <button onClick={() => setVid(p.video_url)}
                       className="absolute bottom-2 left-2 bg-black/80 text-white px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1">
