@@ -1,100 +1,78 @@
-name: Veltora 24/7 Autonomous Agents
+name: Add Bot Receiver API
 on:
-  schedule:
-    - cron: '0 */2 * * *'
-  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/bot_receiver.yml']
+permissions:
+  contents: write
 jobs:
-  run-6-agents:
+  receiver:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Execute 6-Agent $20,000+ Minimum Floor Engine
-        env:
-          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: |
-          python3 - << 'EOF'
-          import os, json, urllib.request
+      - run: |
+          mkdir -p app/api/agent-run
+          cat << 'EOF' > app/api/agent-run/route.js
+          import { GoogleGenerativeAI } from '@google/generative-ai';
+          import { NextResponse } from 'next/server';
+          import { supabase } from '../../../lib/supabase';
 
-          u = "https://supabase.co"
-          k = os.environ.get("SUPABASE_KEY", "").strip()
-          g = os.environ.get("GEMINI_API_KEY", "").strip()
+          export async function GET() {
+            try {
+              const key = process.env.GEMINI_API_KEY;
+              if (!key) {
+                return NextResponse.json({ error: 'Missing Gemini Key' }, { status: 500 });
+              }
+              const gen = new GoogleGenerativeAI(key);
+              const model = gen.getGenerativeModel({ model: 'gemini-2.5-flash' });
+              const prompt =
+                'Return ONLY a JSON array of 2 viral high-margin products ' +
+                '(1 dropshipping gadget/shirt + 1 AI software affiliate) ' +
+                'with keys: title, description, category, supplier_price (30-85), ' +
+                'mode, viral_hook.';
+              const res = await model.generateContent(prompt);
+              const raw = res.response.text();
+              const clean = raw.replace(/```json|```/g, '').trim();
+              const items = JSON.parse(clean);
 
-          if k and g:
-              prompt = (
-                'Return ONLY a JSON array of 2 high-margin viral products '
-                '(1 luxury/smart dropshipping item + 1 high-ticket AI/SaaS affiliate) '
-                'with keys: title, description, category, supplier_price (30-90), '
-                'mode (dropshipping or affiliate), viral_hook (1 persuasive hook).'
-              )
-              url = (
-                "https://googleapis.com"
-                f"models/gemini-2.5-flash:generateContent?key={g}"
-              )
-              body = json.dumps({
-                "contents": [{"parts": [{"text": prompt}]}]
-              }).encode()
-              req = urllib.request.Request(
-                url, data=body,
-                headers={"Content-Type": "application/json"}
-              )
-              res = json.loads(urllib.request.urlopen(req).read().decode())
-              raw = res["candidates"][0]["content"]["parts"][0]["text"]
-              clean = raw.replace("```json", "").replace("```", "").strip()
-              items = json.loads(clean)
+              await supabase.from('agent_logs').insert([{
+                agent_name: 'Agent 1: High-Ticket Trend Hunter',
+                action_summary: 'Target: $20,000+ Monthly Minimum Floor. Found 2 winners.'
+              }]);
 
-              h = {
-                "apikey": k,
-                "Authorization": f"Bearer {k}",
-                "Content-Type": "application/json",
-                "Prefer": "return=minimal"
+              for (const x of items) {
+                const base = Number(x.supplier_price || 35);
+                const sell = Number((base * 1.45).toFixed(2));
+                const margin = Number((sell - base).toFixed(2));
+                const img = 'https://unsplash.com';
+
+                await supabase.from('products').insert([{
+                  title: x.title,
+                  description: x.description,
+                  category: x.category || 'Tech Gadgets',
+                  supplier_price: base,
+                  selling_price: sell,
+                  image_url: img,
+                  mode: x.mode || 'dropshipping'
+                }]);
+
+                await supabase.from('agent_logs').insert([{
+                  agent_name: 'Agent 2, 3 & 4: Publisher & Viral Marketer',
+                  action_summary: `Listed '${x.title}' at $${sell} (+$${margin} profit) | Hook: ${x.viral_hook}`
+                }]);
               }
 
-              def log_agent(name, summary):
-                  data = json.dumps({
-                    "agent_name": name,
-                    "action_summary": summary
-                  }).encode()
-                  urllib.request.urlopen(
-                    urllib.request.Request(f"{u}/rest/v1/agent_logs",
-                    data=data, headers=h)
-                  )
+              await supabase.from('agent_logs').insert([{
+                agent_name: 'Agent 5 & 6: Retention & $20K+ Floor Strategist',
+                action_summary: 'Daily floor pace: $667+/day net profit to exceed $20,000+ minimum.'
+              }]);
 
-              log_agent(
-                "Agent 1: High-Ticket Trend Hunter",
-                "Target: $20,000+ Monthly Minimum Floor. Sourced 2 winners."
-              )
-
-              for x in items:
-                  base = float(x.get("supplier_price", 35))
-                  sell = round(base * 1.45, 2)
-                  margin = round(sell - base, 2)
-                  img = "https://unsplash.com"
-                  prod = {
-                    "title": x["title"],
-                    "description": x["description"],
-                    "category": x.get("category", "Tech Gadgets"),
-                    "supplier_price": base,
-                    "selling_price": sell,
-                    "image_url": img,
-                    "mode": x.get("mode", "dropshipping")
-                  }
-                  urllib.request.urlopen(
-                    urllib.request.Request(f"{u}/rest/v1/products",
-                    data=json.dumps(prod).encode(), headers=h)
-                  )
-                  log_agent(
-                    "Agent 2 & 3: Profit Maximizer & Publisher",
-                    f"Listed '{x['title']}' at ${sell} (+${margin} net profit)."
-                  )
-                  log_agent(
-                    "Agent 4: Global Traffic & Hook Agent",
-                    f"Viral Hook: {x.get('viral_hook', 'Shop now!')}"
-                  )
-
-              log_agent(
-                "Agent 5 & 6: Retention & $20K+ Floor Strategist",
-                "Daily floor pace: $667+/day net profit for $20,000+ minimum."
-              )
+              return NextResponse.json({ success: true, count: items.length });
+            } catch (e) {
+              return NextResponse.json({ error: e.message }, { status: 500 });
+            }
+          }
           EOF
+          git config user.name "Veltora Bot"
+          git config user.email "bot@veltora.global"
+          git add . && git commit -m "Add Bot Receiver API" && git push
           
