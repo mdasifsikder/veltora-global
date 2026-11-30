@@ -16,7 +16,7 @@ const INIT = [
     category: 'Fashion & Shirts',
     supplier_price: 18,
     selling_price: 24.99,
-    image_url: 'https://pollinations.ai'
+    image_url: 'https://unsplash.com'
   },
   {
     id: '2',
@@ -25,7 +25,7 @@ const INIT = [
     category: 'Tech Gadgets',
     supplier_price: 22,
     selling_price: 34.99,
-    image_url: 'https://pollinations.ai'
+    image_url: 'https://unsplash.com'
   },
   {
     id: '3',
@@ -34,7 +34,7 @@ const INIT = [
     category: 'Tech Gadgets',
     supplier_price: 45,
     selling_price: 64.99,
-    image_url: 'https://pollinations.ai'
+    image_url: 'https://unsplash.com'
   }
 ];
 
