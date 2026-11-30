@@ -167,11 +167,11 @@ const INIT = [
           </span>
           <div className="flex gap-2">
             <a href="/track"
-              className="bg-slate-800 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+              className="bg-slate-800 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-1">
               <Package className="w-3.5 h-3.5 text-amber-400" /> Track
             </a>
             <button onClick={() => { setCartOpen(true); setReceipt(null); }}
-              className="bg-indigo-600 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+              className="bg-indigo-600 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-1">
               <ShoppingBag className="w-3.5 h-3.5" /> ({cart.length})
             </button>
           </div>
@@ -187,7 +187,7 @@ const INIT = [
             <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
           </label>
           <button type="submit"
-            className="bg-indigo-600 text-white px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+            className="bg-indigo-600 text-white px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-1">
             <Search className="w-3.5 h-3.5" /> Search
           </button>
         </form>
@@ -195,7 +195,7 @@ const INIT = [
         <div className="max-w-5xl mx-auto flex gap-2 overflow-x-auto pt-3">
           {CATS.map((c) => (
             <button key={c} onClick={() => setCat(c)}
-              className={`px-3 py-1 rounded-full text-xs font-bold ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 ${
                 cat === c ? 'bg-amber-400 text-black' : 'bg-slate-800'
               }`}>
               {c}
@@ -221,7 +221,10 @@ const INIT = [
             {list.map((p) => (
               <div key={p.id} className="bg-white rounded-xl border overflow-hidden flex flex-col">
                 <div className="relative">
-                  <img src={p.image_url?.startsWith('data:') ? p.image_url : makeImg(p.title.slice(0, 22), '%231e293b')} alt={p.title} className="w-full h-48 object-cover" />
+                  <div className="w-full h-44 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-800 flex flex-col items-center justify-center p-4 text-center">
+  <span className="text-[10px] font-bold tracking-widest text-amber-400 uppercase mb-1">{p.category}</span>
+  <span className="text-white font-black text-base leading-snug">{p.title}</span>
+</div>
                   {p.video_url && (
                     <button onClick={() => setVid(p.video_url)}
                       className="absolute bottom-2 left-2 bg-black/80 text-white px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1">
