@@ -1,0 +1,132 @@
+name: Step C2 Full Admin UI
+on:
+  push:
+    paths: ['.github/workflows/step_c2_admin.yml']
+permissions:
+  contents: write
+jobs:
+  c2:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat << 'EOF' >> app/admin/page.js
+            if (!auth) {
+              return (
+                <div className="min-h-screen flex items-center justify-center bg-slate-950 p-4">
+                  <form onSubmit={(e) => {
+                    e.preventDefault();
+                    if (pass === 'veltora2026') setAuth(true);
+                  }} className="bg-white p-6 rounded-2xl max-w-xs w-full space-y-3">
+                    <h1 className="font-black text-center text-slate-900">VELTORA COMMAND CENTER</h1>
+                    <input type="password" placeholder="Admin Password"
+                      className="w-full border rounded-xl p-2.5 text-sm"
+                      value={pass} onChange={(e) => setPass(e.target.value)} />
+                    <button className="w-full bg-slate-900 text-white py-2.5 rounded-xl font-bold text-xs">
+                      Unlock Dashboard
+                    </button>
+                  </form>
+                </div>
+              );
+            }
+
+            const profit = orders.reduce((s, o) => s + Number(o.net_profit || 0), 0);
+
+            return (
+              <div className="min-h-screen bg-slate-50 p-4 max-w-4xl mx-auto space-y-4">
+                <div className="bg-white p-4 rounded-2xl border flex justify-between items-center">
+                  <div>
+                    <h1 className="font-black text-slate-900">VELTORA COMMAND CENTER</h1>
+                    <p className="text-xs text-emerald-600 font-bold">Net Profit: ${profit.toFixed(2)} / $20,000+ Goal</p>
+                  </div>
+                  <a href="/" className="text-xs bg-slate-900 text-white px-3 py-1.5 rounded-lg font-bold">Store</a>
+                </div>
+
+                <div className="flex gap-2">
+                  {['orders', 'add-product', 'leads'].map((t) => (
+                    <button key={t} onClick={() => setTab(t)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold uppercase ${
+                        tab === t ? 'bg-indigo-600 text-white' : 'bg-white border text-slate-700'
+                      }`}>
+                      {t}
+                    </button>
+                  ))}
+                </div>
+
+                {tab === 'orders' && (
+                  <div className="space-y-3">
+                    {orders.length === 0 ? (
+                      <p className="bg-white p-4 rounded-xl border text-xs text-slate-400">No orders yet.</p>
+                    ) : orders.map((o) => (
+                      <div key={o.id} className="bg-white p-4 rounded-xl border space-y-2 text-xs">
+                        <div className="flex justify-between font-bold">
+                          <span>{o.customer_name} ({o.customer_email})</span>
+                          <span className="text-emerald-600">+${Number(o.net_profit).toFixed(2)}</span>
+                        </div>
+                        <p className="text-slate-500">Address: {o.shipping_address}</p>
+                        <div className="flex items-center gap-2 pt-1">
+                          <span className="font-bold">Tracking:</span>
+                          <select value={o.status || 'Order Confirmed'}
+                            onChange={(e) => updateStatus(o.id, e.target.value)}
+                            className="border rounded p-1 text-xs bg-slate-50">
+                            <option>Order Confirmed</option>
+                            <option>Packed at Factory</option>
+                            <option>International Transit</option>
+                            <option>Out for Delivery</option>
+                            <option>Delivered</option>
+                          </select>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {tab === 'add-product' && (
+                  <form onSubmit={addProduct} className="bg-white p-5 rounded-2xl border space-y-3 text-xs">
+                    <h2 className="font-black text-sm">Add New Global Product & Video</h2>
+                    {msg && <p className="text-emerald-600 font-bold">{msg}</p>}
+                    <input required placeholder="Product Title" className="w-full border rounded p-2"
+                      value={prod.title} onChange={(e) => setProd({ ...prod, title: e.target.value })} />
+                    <input required placeholder="Short Description" className="w-full border rounded p-2"
+                      value={prod.description} onChange={(e) => setProd({ ...prod, description: e.target.value })} />
+                    <select className="w-full border rounded p-2"
+                      value={prod.category} onChange={(e) => setProd({ ...prod, category: e.target.value })}>
+                      <option>Fashion & Shirts</option>
+                      <option>Tech Gadgets</option>
+                      <option>Home</option>
+                    </select>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input required type="number" step="0.01" placeholder="Supplier Cost ($)" className="border rounded p-2"
+                        value={prod.supplier_price} onChange={(e) => setProd({ ...prod, supplier_price: e.target.value })} />
+                      <input required type="number" step="0.01" placeholder="Selling Price ($)" className="border rounded p-2"
+                        value={prod.selling_price} onChange={(e) => setProd({ ...prod, selling_price: e.target.value })} />
+                    </div>
+                    <input required placeholder="HD Image URL (https://...)" className="w-full border rounded p-2"
+                      value={prod.image_url} onChange={(e) => setProd({ ...prod, image_url: e.target.value })} />
+                    <input placeholder="Product Video MP4 URL (Optional)" className="w-full border rounded p-2"
+                      value={prod.video_url} onChange={(e) => setProd({ ...prod, video_url: e.target.value })} />
+                    <button type="submit" className="w-full bg-slate-900 text-white font-bold py-2.5 rounded-lg">
+                      Publish to Storefront
+                    </button>
+                  </form>
+                )}
+
+                {tab === 'leads' && (
+                  <div className="bg-white p-4 rounded-2xl border space-y-2 text-xs">
+                    <h2 className="font-black text-sm">Customer Remarketing Database ({leads.length})</h2>
+                    {leads.map((l) => (
+                      <div key={l.id} className="border-b pb-2 flex justify-between">
+                        <span><b>{l.name}</b> — {l.email} ({l.country})</span>
+                        <span className="font-bold">${Number(l.total_spent).toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          }
+          EOF
+          git config user.name "Veltora Bot"
+          git config user.email "bot@veltora.global"
+          git add . && git commit -m "Step C2 Full Admin UI" && git push
+          
