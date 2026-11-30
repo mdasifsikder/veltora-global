@@ -39,7 +39,7 @@ jobs:
                 headers={"Content-Type": "application/json"}
               )
               res = json.loads(urllib.request.urlopen(req).read().decode())
-              raw = res["candidates"]["content"]["parts"]["text"]
+              raw = res["candidates"][0]["content"]["parts"][0]["text"]
               clean = raw.replace("```json", "").replace("```", "").strip()
               items = json.loads(clean)
 
