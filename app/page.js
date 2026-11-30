@@ -15,7 +15,7 @@ const INIT = [
     category: 'Fashion & Shirts',
     supplier_price: 18,
     selling_price: 24.99,
-    image_url: 'https://unsplash.com',
+    image_url: 'https://picsum.photosshirt1/600/600',
     video_url: 'https://mixkit.co'
   },
   {
@@ -25,7 +25,7 @@ const INIT = [
     category: 'Tech Gadgets',
     supplier_price: 22,
     selling_price: 34.99,
-    image_url: 'https://unsplash.com',
+    image_url: 'https://picsum.photosshirt1/600/600',
     video_url: 'https://mixkit.co'
   },
   {
@@ -35,7 +35,7 @@ const INIT = [
     category: 'Tech Gadgets',
     supplier_price: 45,
     selling_price: 64.99,
-    image_url: 'https://unsplash.com',
+    image_url: 'https://picsum.photosshirt1/600/600',
     video_url: 'https://mixkit.co'
   }
 ];
