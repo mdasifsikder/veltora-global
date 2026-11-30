@@ -1,0 +1,94 @@
+name: AI UI 2B
+on:
+  push:
+    paths: ['.github/workflows/ai_ui_2b.yml']
+permissions:
+  contents: write
+jobs:
+  u2b:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat << 'EOF' >> app/page.js
+                {vid && (
+                  <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+                    <div className="bg-slate-900 rounded-xl max-w-md w-full p-3">
+                      <button onClick={() => setVid(null)} className="text-white mb-2 flex items-center gap-1 text-xs">
+                        <X className="w-4 h-4" /> Close
+                      </button>
+                      <video src={vid} controls autoPlay className="w-full rounded-lg" />
+                    </div>
+                  </div>
+                )}
+
+                {cartOpen && (
+                  <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-xl max-w-md w-full p-4 relative">
+                      <button onClick={() => setCartOpen(false)} className="absolute top-3 right-3">
+                        <X className="w-5 h-5" />
+                      </button>
+                      {receipt ? (
+                        <div className="text-center space-y-2 py-4">
+                          <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
+                          <h3 className="font-black">Order Confirmed!</h3>
+                          <p className="text-xs bg-slate-100 p-2 rounded">ID: {receipt.code}</p>
+                          <p className="text-xs">Total: ${receipt.total}</p>
+                          <a href="/track" className="inline-block bg-slate-900 text-white px-4 py-2 rounded-full text-xs font-bold">
+                            Track Order →
+                          </a>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <h3 className="font-black text-sm">Cart ({cart.length})</h3>
+                          {cart.map((item, idx) => (
+                            <div key={idx} className="flex justify-between text-xs bg-slate-50 p-2 rounded">
+                              <span>{item.title}</span>
+                              <div className="flex gap-2">
+                                <b>${item.selling_price}</b>
+                                <button onClick={() => removeFromCart(idx)} className="text-red-500">
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                          {cart.length > 0 && (
+                            <form onSubmit={checkoutCart} className="space-y-2 pt-2 border-t">
+                              <input required placeholder="Full Name" className="w-full border rounded p-2 text-xs"
+                                onChange={(e) => setCust({ ...cust, name: e.target.value })} />
+                              <input required type="email" placeholder="Email" className="w-full border rounded p-2 text-xs"
+                                onChange={(e) => setCust({ ...cust, email: e.target.value })} />
+                              <input required placeholder="Country" className="w-full border rounded p-2 text-xs"
+                                onChange={(e) => setCust({ ...cust, country: e.target.value })} />
+                              <input required placeholder="Address" className="w-full border rounded p-2 text-xs"
+                                onChange={(e) => setCust({ ...cust, address: e.target.value })} />
+                              <button className="w-full bg-emerald-600 text-white font-bold py-2.5 rounded text-xs">
+                                Pay ${total.toFixed(2)}
+                              </button>
+                            </form>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <footer className="bg-slate-900 text-slate-400 text-xs py-6 px-4 mt-8">
+                  <div className="max-w-5xl mx-auto flex flex-wrap justify-between gap-3">
+                    <span className="font-black text-white">VELTORA GLOBAL</span>
+                    <div className="flex flex-wrap gap-3">
+                      <a href="/track">Track Order</a>
+                      <a href="/policies#shipping">Shipping</a>
+                      <a href="/policies#refund">Refund</a>
+                      <a href="/policies#privacy">Privacy</a>
+                      <a href="/policies#terms">Terms</a>
+                    </div>
+                  </div>
+                </footer>
+              </div>
+            );
+          }
+          EOF
+          git config user.name "Bot" && git config user.email "bot@veltora.global"
+          git add . && git commit -m "AI UI 2B" && git push
+          
