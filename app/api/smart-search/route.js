@@ -9,7 +9,7 @@ export async function POST(req) {
     if (!key) return NextResponse.json({ products: [] });
 
     const gen = new GoogleGenerativeAI(key);
-    const model = gen.getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = gen.getGenerativeModel({ model: 'gemini-3.8-flash' });
 
     const prompt = imageBase64
       ? 'Identify the exact product in this photo and return ONLY a JSON array of 2 matching global store products with keys: title, description, category, supplier_price (number 20-80).'
