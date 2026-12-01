@@ -9,5 +9,5 @@ jobs:
     steps:
       - name: Trigger 6 Autonomous Agents on Live Server
         run: |
-          curl -f -s "https://vercel.app"
+          curl -f -s "https://vercel.app" || curl -f -s "https://vercel.app"
           
