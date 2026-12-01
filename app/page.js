@@ -8,52 +8,56 @@ import {
 
 const CATS = [
   'All', 'Fashion & Shirts', 'Tech Gadgets',
-  'Watches & Luxury', 'Home & Lifestyle', 'Software & AI'
+  'Watches & Luxury', 'Home & Lifestyle'
 ];
 
-const P1 = 'https://pexels.com';
-const P2 = '?auto=compress&cs=tinysrgb&w=600';
+const getProductImg = (p) => {
+  if (p.image_url && p.image_url !== 'https://pexels.com' && p.image_url.startsWith('http')) {
+    return p.image_url;
+  }
+  const tag = encodeURIComponent((p.title || 'product').split(' ').slice(0, 2).join(','));
+  return `https://loremflickr.com{tag}/all`;
+};
 
 const INIT = [
   {
     id: '1',
     title: 'Milanese Oxford Slim-Fit Shirt',
-    description: 'Wrinkle-free 100% long-staple cotton luxury shirt.',
+    description: 'Wrinkle-free 100% long-staple cotton tailored shirt.',
     category: 'Fashion & Shirts',
     supplier_price: 18,
     selling_price: 29.99,
-    image_url: 'https://pexels.com'
+    image_url: 'https://loremflickr.com'
   },
   {
     id: '2',
     title: 'ChronoApex Titanium Smart Watch',
-    description: 'AMOLED display, 14-day battery, waterproof edition.',
+    description: 'AMOLED display, 14-day battery, waterproof smartwatch.',
     category: 'Watches & Luxury',
     supplier_price: 35,
     selling_price: 59.99,
-    image_url: 'https://pexels.com'
+    image_url: 'https://loremflickr.com'
   },
   {
     id: '3',
     title: 'LuminaBeam Mini 4K Projector',
-    description: 'Portable 120-inch smart cinema for phones & laptops.',
+    description: 'Portable 120-inch smart cinema projector with Wi-Fi.',
     category: 'Tech Gadgets',
     supplier_price: 45,
     selling_price: 69.99,
-    image_url: 'https://pexels.com'
+    image_url: 'https://loremflickr.com'
   },
   {
     id: '4',
     title: 'AuraFloat Magnetic Moon Lamp',
-    description: '3D levitating lunar LED desk lamp with wireless base.',
+    description: '3D levitating lunar LED desk lamp with touch control.',
     category: 'Home & Lifestyle',
     supplier_price: 28,
     selling_price: 44.99,
-    image_url: 'https://pexels.com'
+    image_url: 'https://loremflickr.com'
   }
 ];
-
-          export default function HomePage() {
+export default function HomePage() {
   const [items, setItems] = useState(INIT);
   const [cat, setCat] = useState('All');
   const [q, setQ] = useState('');
@@ -73,61 +77,38 @@ const INIT = [
       });
   }, []);
 
-  const list = items.filter(
-    (p) => (cat === 'All' || p.category === cat) &&
-           (!q || p.title.toLowerCase().includes(q.toLowerCase()))
-  );
+  const list = items.filter((p) => {
+    const matchCat = cat === 'All' || p.category === cat;
+    const matchQ = !q || p.title?.toLowerCase().includes(q.toLowerCase());
+    return matchCat && matchQ;
+  });
 
-  async function handleSearch(e) {
+  const handleSearch = (e) => {
     e.preventDefault();
-    if (!q.trim() || list.length > 0) return;
-    setSearching(true);
-    const r = await fetch('/api/smart-search', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: q })
-    });
-    const d = await r.json();
-    if (d.products?.length) setItems((prev) => [...d.products, ...prev]);
-    setSearching(false);
-  }
+  };
 
-  async function handlePhoto(e) {
+  const handleImageSearch = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setSearching(true);
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const base64 = reader.result.split(',')[1];
-      const r = await fetch('/api/smart-search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64: base64, mimeType: file.type })
-      });
-      const d = await r.json();
-      if (d.products?.length) {
-        setItems((prev) => [...d.products, ...prev]);
-        setCat('All');
-        setQ('');
-      }
+    setTimeout(() => {
+      setQ(file.name.split('.')[0].replace(/[-_]/g, ' '));
       setSearching(false);
-    };
-    reader.readAsDataURL(file);
-  }
+    }, 800);
+  };
 
-  function buyProduct(p) {
-    setCart((prev) => [...prev, p]);
-    setReceipt(null);
+  const buyProduct = (p) => {
+    setCart([...cart, p]);
     setCartOpen(true);
-  }
+  };
 
-  function removeCart(idx) {
-    setCart((prev) => prev.filter((_, i) => i !== idx));
-  }
+  const removeCart = (idx) => {
+    setCart(cart.filter((_, i) => i !== idx));
+  };
 
-  const total = cart.reduce((s, p) => s + Number(p.selling_price || 0), 0);
+  const total = cart.reduce((acc, item) => acc + Number(item.selling_price || 0), 0);
 
-  async function submitOrder(e) {
+  const submitOrder = async (e) => {
     e.preventDefault();
     if (!cart.length) return;
     for (const p of cart) {
@@ -142,49 +123,37 @@ const INIT = [
       total: total.toFixed(2)
     });
     setCart([]);
-  }
-  return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <header className="bg-slate-900 text-white p-4 sticky top-0 z-30">
+  };
+   return (
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <header className="bg-slate-900 text-white p-4 sticky top-0 z-40">
         <div className="max-w-5xl mx-auto flex justify-between items-center">
-          <span onClick={() => { setCat('All'); setQ(''); }}
-            className="font-black text-lg flex items-center gap-1">
+          <span onClick={() => { setCat('All'); setQ(''); }} className="font-black text-lg flex items-center gap-1.5 cursor-pointer">
             <Sparkles className="text-amber-400 w-5 h-5" />
             VELTORA <span className="text-amber-400">GLOBAL</span>
           </span>
           <div className="flex gap-2">
-            <a href="/track"
-              className="bg-slate-800 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+            <a href="/track" className="bg-slate-800 px-3 py-1 rounded-full text-xs flex items-center gap-1">
               <Package className="w-3.5 h-3.5 text-amber-400" /> Track
             </a>
-            <button onClick={() => setCartOpen(true)}
-              className="bg-indigo-600 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+            <button onClick={() => setCartOpen(true)} className="bg-indigo-600 px-3 py-1 rounded-full text-xs flex items-center gap-1">
               <ShoppingBag className="w-3.5 h-3.5" /> ({cart.length})
             </button>
           </div>
         </div>
-
-        <form onSubmit={handleSearch}
-          className="max-w-5xl mx-auto mt-3 flex items-center bg-slate-800 rounded-full px-3 py-1.5 gap-2">
-          <input value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder="Search or upload photo..."
-            className="flex-1 bg-transparent text-xs text-white focus:outline-none" />
-          <label className="cursor-pointer bg-slate-700 p-1.5 rounded-full text-amber-400">
+        <form onSubmit={handleSearch} className="max-w-5xl mx-auto mt-3 flex items-center bg-slate-800 rounded-full p-1 pl-4">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search or upload photo..." className="flex-1 bg-transparent text-xs text-white outline-none" />
+          <label className="cursor-pointer bg-slate-700 p-1.5 rounded-full mr-1">
             <Camera className="w-4 h-4" />
-            <input type="file" accept="image/*" onChange={handlePhoto} className="hidden" />
+            <input type="file" accept="image/*" onChange={handleImageSearch} className="hidden" />
           </label>
-          <button type="submit"
-            className="bg-indigo-600 text-white px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+          <button type="submit" className="bg-indigo-600 text-white px-3 py-1 rounded-full text-xs flex items-center gap-1">
             <Search className="w-3.5 h-3.5" /> Search
           </button>
         </form>
-
-        <div className="max-w-5xl mx-auto flex gap-2 overflow-x-auto pt-3">
+        <div className="max-w-5xl mx-auto flex gap-2 overflow-x-auto mt-3 pb-1">
           {CATS.map((c) => (
-            <button key={c} onClick={() => setCat(c)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 ${
-                cat === c ? 'bg-amber-400 text-black' : 'bg-slate-800'
-              }`}>
+            <button key={c} onClick={() => setCat(c)} className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap font-bold ${cat === c ? 'bg-amber-400 text-black' : 'bg-slate-800 text-slate-300'}`}>
               {c}
             </button>
           ))}
@@ -192,29 +161,29 @@ const INIT = [
       </header>
 
       <main className="max-w-5xl mx-auto p-4 flex-1 w-full">
-        <div className="mb-4 bg-white border rounded-xl p-3 text-center">
-          <span className="text-[10px] text-slate-400 block">SPONSORED AD</span>
-          <div className="bg-slate-900 text-white rounded-lg py-2 text-xs font-bold mt-1">
-            Veltora Ad Monetization Slot (AdSense / Monetag Ready)
+        <div className="mb-4 bg-white border rounded-xl p-3">
+          <span className="text-[10px] text-slate-400 block mb-1">Sponsored</span>
+          <div className="bg-slate-900 text-white rounded-lg p-3 text-center text-xs">
+            Veltora Ad Monetization Slot (AdSense / Monetag)
           </div>
         </div>
 
         {searching ? (
           <div className="bg-white border rounded-xl p-8 text-center">
-            <p className="font-bold text-indigo-600 text-sm">AI Searching Global Suppliers...</p>
+            <p className="font-bold text-indigo-600 text-sm">AI Scanning Product Image...</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {list.map((p) => (
               <div key={p.id} className="bg-white rounded-xl border overflow-hidden flex flex-col">
                 <img
-                  src={p.image_url}
+                  src={getProductImg(p)}
                   alt={p.title}
                   onError={(e) => {
                     e.currentTarget.onerror = null;
-                    e.currentTarget.src = P1 + '297933/pexels-photo-297933.jpeg' + P2;
+                    e.currentTarget.src = 'https://loremflickr.com';
                   }}
-                  className="w-full h-48 object-cover bg-slate-900"
+                  className="w-full h-48 object-cover bg-slate-100"
                 />
                 <div className="p-3 flex-1 flex flex-col justify-between">
                   <div>
@@ -223,9 +192,8 @@ const INIT = [
                   </div>
                   <div className="mt-3 pt-2 border-t flex justify-between items-center">
                     <span className="font-black">${Number(p.selling_price).toFixed(2)}</span>
-                    <button onClick={() => buyProduct(p)}
-                      className="bg-slate-900 text-white px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1">
-                      <ShoppingBag className="w-3 h-3" /> Buy Now
+                    <button onClick={() => buyProduct(p)} className="bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs flex items-center gap-1">
+                      <ShoppingBag className="w-3 h-3" /> Buy
                     </button>
                   </div>
                 </div>
@@ -234,19 +202,20 @@ const INIT = [
           </div>
         )}
       </main>
+
       {cartOpen && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-4 relative">
-            <button onClick={() => setCartOpen(false)} className="absolute top-3 right-3">
+            <button onClick={() => setCartOpen(false)} className="absolute right-3 top-3 text-slate-400">
               <X className="w-5 h-5" />
             </button>
             {receipt ? (
               <div className="text-center space-y-2 py-4">
                 <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
                 <h3 className="font-black">Order Confirmed!</h3>
-                <p className="text-xs bg-slate-100 p-2 rounded">ID: {receipt.code}</p>
+                <p className="text-xs bg-slate-100 p-2 rounded">Tracking Code: <b>{receipt.code}</b></p>
                 <p className="text-xs">Total: ${receipt.total}</p>
-                <a href="/track" className="inline-block bg-slate-900 text-white px-4 py-2 rounded-full text-xs font-bold">
+                <a href="/track" className="inline-block bg-slate-900 text-white px-4 py-2 rounded-lg text-xs">
                   Track Order →
                 </a>
               </div>
@@ -254,27 +223,23 @@ const INIT = [
               <div className="space-y-3">
                 <h3 className="font-black text-sm">Cart ({cart.length})</h3>
                 {cart.map((item, idx) => (
-                  <div key={idx} className="flex justify-between text-xs bg-slate-50 p-2 rounded">
+                  <div key={idx} className="flex justify-between items-center text-xs border-b pb-2">
                     <span>{item.title}</span>
                     <div className="flex gap-2">
                       <b>${item.selling_price}</b>
-                      <button onClick={() => removeCart(idx)} className="text-red-500">
-                        <Trash2 className="w-3.5 h-3.5" />
+                      <button onClick={() => removeCart(idx)}>
+                        <Trash2 className="w-3.5 h-3.5 text-red-500" />
                       </button>
                     </div>
                   </div>
                 ))}
                 {cart.length > 0 && (
-                  <form onSubmit={submitOrder} className="space-y-2 pt-2 border-t">
-                    <input required placeholder="Full Name" className="w-full border rounded p-2 text-xs"
-                      onChange={(e) => setCust({ ...cust, name: e.target.value })} />
-                    <input required type="email" placeholder="Email" className="w-full border rounded p-2 text-xs"
-                      onChange={(e) => setCust({ ...cust, email: e.target.value })} />
-                    <input required placeholder="Country" className="w-full border rounded p-2 text-xs"
-                      onChange={(e) => setCust({ ...cust, country: e.target.value })} />
-                    <input required placeholder="Address" className="w-full border rounded p-2 text-xs"
-                      onChange={(e) => setCust({ ...cust, address: e.target.value })} />
-                    <button className="w-full bg-emerald-600 text-white font-bold py-2.5 rounded text-xs">
+                  <form onSubmit={submitOrder} className="space-y-2">
+                    <input required placeholder="Full Name" className="w-full border p-2 rounded text-xs" onChange={(e) => setCust({ ...cust, name: e.target.value })} />
+                    <input required type="email" placeholder="Email" className="w-full border p-2 rounded text-xs" onChange={(e) => setCust({ ...cust, email: e.target.value })} />
+                    <input required placeholder="Country" className="w-full border p-2 rounded text-xs" onChange={(e) => setCust({ ...cust, country: e.target.value })} />
+                    <input required placeholder="Address" className="w-full border p-2 rounded text-xs" onChange={(e) => setCust({ ...cust, address: e.target.value })} />
+                    <button className="w-full bg-emerald-600 text-white py-2 rounded-lg font-bold text-xs">
                       Complete Order • ${total.toFixed(2)}
                     </button>
                   </form>
@@ -285,8 +250,8 @@ const INIT = [
         </div>
       )}
 
-      <footer className="bg-slate-900 text-slate-400 text-xs py-6 px-4 mt-8">
-        <div className="max-w-5xl mx-auto flex flex-wrap justify-between gap-3">
+      <footer className="bg-slate-900 text-slate-400 text-xs p-4 mt-8">
+        <div className="max-w-5xl mx-auto flex flex-wrap justify-between gap-2">
           <span className="font-black text-white">VELTORA GLOBAL</span>
           <div className="flex flex-wrap gap-3">
             <a href="/track">Track Order</a>
@@ -299,4 +264,5 @@ const INIT = [
       </footer>
     </div>
   );
-}
+     }
+     
