@@ -11,45 +11,18 @@ const CATS = [
   'Watches & Luxury', 'Home & Lifestyle'
 ];
 
-const getImg = (p) => {
-  const t = (p.title || '').toLowerCase();
-  if (t.includes('watch')) return 'https://unsplash.com';
-  if (t.includes('shirt') || t.includes('fashion')) return 'https://unsplash.com';
-  if (t.includes('headphone') || t.includes('audio')) return 'https://unsplash.com';
-  if (t.includes('projector') || t.includes('tech')) return 'https://unsplash.com';
-  if (t.includes('lamp') || t.includes('home')) return 'https://unsplash.com';
-  return 'https://unsplash.com';
+const getBanner = (p) => {
+  const title = (p.title || 'Veltora Product').replace(/[&<>'"]/g, '').slice(0, 26);
+  const cat = (p.category || 'GLOBAL STORE').replace(/[&<>'"]/g, '').toUpperCase();
+  const svg = `<svg xmlns="http://w3.org" width="600" height="360" viewBox="0 0 600 360"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#312e81"/></linearGradient></defs><rect width="600" height="360" fill="url(#bg)"/><circle cx="300" cy="145" r="55" fill="#f59e0b" opacity="0.18"/><text x="300" y="162" font-size="48" text-anchor="middle">✨</text><text x="300" y="235" fill="#ffffff" font-family="Arial,sans-serif" font-size="22" font-weight="bold" text-anchor="middle">${title}</text><text x="300" y="270" fill="#fbbf24" font-family="Arial,sans-serif" font-size="13" font-weight="bold" text-anchor="middle">${cat}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 };
 
 const INIT = [
-  {
-    id: '1',
-    title: 'ChronoApex Titanium Smart Watch',
-    description: 'AMOLED display, 14-day battery, waterproof smartwatch.',
-    category: 'Watches & Luxury',
-    selling_price: 59.99
-  },
-  {
-    id: '2',
-    title: 'Milanese Oxford Slim-Fit Shirt',
-    description: 'Wrinkle-free 100% long-staple cotton tailored shirt.',
-    category: 'Fashion & Shirts',
-    selling_price: 29.99
-  },
-  {
-    id: '3',
-    title: 'LuminaBeam Mini 4K Projector',
-    description: 'Portable 120-inch smart cinema projector with Wi-Fi.',
-    category: 'Tech Gadgets',
-    selling_price: 69.99
-  },
-  {
-    id: '4',
-    title: 'AuraFloat Magnetic Moon Lamp',
-    description: '3D levitating lunar LED desk lamp with touch control.',
-    category: 'Home & Lifestyle',
-    selling_price: 44.99
-  }
+  { id: '1', title: 'Verve Fit Smart Watch', description: 'AMOLED display, Bluetooth calling & 14-day battery.', category: 'Watches & Luxury', selling_price: 59.99 },
+  { id: '2', title: 'Milanese Slim-Fit Shirt', description: 'Wrinkle-free 100% cotton tailored luxury shirt.', category: 'Fashion & Shirts', selling_price: 29.99 },
+  { id: '3', title: 'LuminaBeam Mini Projector', description: 'Portable 4K smart home cinema with Wi-Fi.', category: 'Tech Gadgets', selling_price: 69.99 },
+  { id: '4', title: 'AuraFloat Moon Lamp', description: '3D levitating magnetic LED desk lamp.', category: 'Home & Lifestyle', selling_price: 44.99 }
 ];
 export default function HomePage() {
   const [items, setItems] = useState(INIT);
@@ -64,20 +37,15 @@ export default function HomePage() {
     supabase.from('products').select('*')
       .order('created_at', { ascending: false })
       .then(({ data }) => {
-        if (data?.length) setItems(data);
+        if (data && data.length > 0) setItems(data);
       });
   }, []);
 
   const list = items.filter((p) => {
     const okCat = cat === 'All' || p.category === cat;
-    const okQ = !q || p.title?.toLowerCase().includes(q.toLowerCase());
+    const okQ = !q || (p.title || '').toLowerCase().includes(q.toLowerCase());
     return okCat && okQ;
   });
-
-  const handlePhoto = (e) => {
-    const f = e.target.files && e.target.files.item(0);
-    if (f) setQ(f.name.split('.').shift().replace(/[-_]/g, ' '));
-  };
 
   const total = cart.reduce((s, x) => s + Number(x.selling_price || 0), 0);
 
@@ -113,10 +81,10 @@ export default function HomePage() {
           </div>
         </div>
         <div className="max-w-5xl mx-auto mt-3 flex items-center bg-slate-800 rounded-full p-1 pl-4">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search or upload photo..." className="flex-1 bg-transparent text-xs text-white outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products..." className="flex-1 bg-transparent text-xs text-white outline-none" />
           <label className="cursor-pointer bg-slate-700 p-1.5 rounded-full mr-1">
             <Camera className="w-4 h-4" />
-            <input type="file" accept="image/*" onChange={handlePhoto} className="hidden" />
+            <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files && e.target.files.item(0); if (f) setQ(f.name.split('.').shift()); }} className="hidden" />
           </label>
           <span className="bg-indigo-600 text-white px-3 py-1 rounded-full text-xs flex items-center gap-1">
             <Search className="w-3.5 h-3.5" /> Search
@@ -132,24 +100,17 @@ export default function HomePage() {
       </header>
 
       <main className="max-w-5xl mx-auto p-4 flex-1 w-full">
-        <div className="mb-4 bg-white border rounded-xl p-3">
-          <span className="text-[10px] text-slate-400 block mb-1">Sponsored</span>
-          <div className="bg-slate-900 text-white rounded-lg p-3 text-center text-xs">
-            Veltora Ad Monetization Slot
-          </div>
-        </div>
-
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {list.map((p) => (
-            <div key={p.id} className="bg-white rounded-xl border overflow-hidden flex flex-col">
-              <img src={getImg(p)} alt={p.title} className="w-full h-48 object-cover bg-slate-100" />
+            <div key={p.id} className="bg-white rounded-xl border overflow-hidden flex flex-col shadow-sm">
+              <img src={getBanner(p)} alt={p.title} className="w-full h-44 object-cover" />
               <div className="p-3 flex-1 flex flex-col justify-between">
                 <div>
                   <h2 className="font-bold text-sm">{p.title}</h2>
                   <p className="text-xs text-slate-500 mt-1">{p.description}</p>
                 </div>
                 <div className="mt-3 pt-2 border-t flex justify-between items-center">
-                  <span className="font-black">${Number(p.selling_price).toFixed(2)}</span>
+                  <span className="font-black text-indigo-700">${Number(p.selling_price).toFixed(2)}</span>
                   <button onClick={() => { setCart([...cart, p]); setCartOpen(true); }} className="bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs flex items-center gap-1">
                     <ShoppingBag className="w-3 h-3" /> Buy
                   </button>
@@ -219,4 +180,4 @@ export default function HomePage() {
       </footer>
     </div>
   );
-  }
+}
