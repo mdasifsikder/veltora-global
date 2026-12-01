@@ -12,11 +12,13 @@ const CATS = [
 ];
 
 const getProductImg = (p) => {
-  if (p.image_url && p.image_url !== 'https://pexels.com' && p.image_url.startsWith('http')) {
-    return p.image_url;
-  }
-  const tag = encodeURIComponent((p.title || 'product').split(' ').slice(0, 2).join(','));
-  return `https://loremflickr.com{tag}/all`;
+  const t = (p.title || '').toLowerCase();
+  if (t.includes('watch')) return 'https://unsplash.com';
+  if (t.includes('shirt') || t.includes('fashion')) return 'https://unsplash.com';
+  if (t.includes('headphone') || t.includes('audio')) return 'https://unsplash.com';
+  if (t.includes('projector') || t.includes('tech')) return 'https://unsplash.com';
+  if (t.includes('lamp') || t.includes('home')) return 'https://unsplash.com';
+  return 'https://unsplash.com';
 };
 
 const INIT = [
