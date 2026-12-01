@@ -15,13 +15,10 @@ const CATS = [
 ];
 
 const getProductImg = (p) => {
-  const t = (p.title || '').toLowerCase();
-  if (t.includes('watch')) return 'https://unsplash.com';
-  if (t.includes('shirt') || t.includes('fashion')) return 'https://unsplash.com';
-  if (t.includes('headphone') || t.includes('audio')) return 'https://unsplash.com';
-  if (t.includes('projector') || t.includes('tech')) return 'https://unsplash.com';
-  if (t.includes('lamp') || t.includes('home')) return 'https://unsplash.com';
-  return 'https://unsplash.com';
+  const title = (p.title || 'Veltora Item').slice(0, 20);
+  const cat = (p.category || 'Trending').slice(0, 18);
+  const svg = `<svg xmlns="http://w3.org" width="600" height="400" viewBox="0 0 600 400"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#312e81"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><rect width="600" height="400" fill="url(#bg)"/><circle cx="300" cy="155" r="55" fill="#fbbf24" opacity="0.25"/><text x="300" y="172" font-size="48" text-anchor="middle">✨</text><text x="300" y="245" fill="#ffffff" font-family="sans-serif" font-size="24" font-weight="bold" text-anchor="middle">${title}</text><text x="300" y="280" fill="#fbbf24" font-family="sans-serif" font-size="15" font-weight="bold" text-anchor="middle">${cat}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 };
 
 const INIT_PRODUCTS = [
