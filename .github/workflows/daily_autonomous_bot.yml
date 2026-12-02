@@ -7,7 +7,7 @@ jobs:
   run-6-agents:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger 6 Autonomous Agents on Live Server
+      - name: Trigger Autonomous Product Agent on Veltora Global
         run: |
-          curl -f -s "https://vercel.app" || curl -f -s "https://vercel.app"
+          curl -f -s "https://vercel.app"
           
