@@ -7,8 +7,15 @@ const getDynamicProductPhoto = (productTitle) => {
 };
 
 export async function POST(req) {
-  const { query, imageBase64, mimeType } = await req.json();
-  const term = (query || 'Smart Global Product').trim();
+  let body = {};
+  try {
+    body = await req.json();
+  } catch {
+    body = {};
+  }
+
+  const { query, imageBase64, mimeType } = body;
+  const term = (query || 'Trending Global Gadget').trim();
   let items = [];
 
   try {
@@ -17,8 +24,8 @@ export async function POST(req) {
       const gen = new GoogleGenerativeAI(key);
       const model = gen.getGenerativeModel({ model: 'gemini-2.5-flash' });
       const prompt = imageBase64
-        ? 'Identify the exact product in this photo and return ONLY a JSON array of 3 matching dropshipping products with keys: title, description, category (must be one of: Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home & Lifestyle, Software & AI), supplier_price (number 15-90). No markdown.'
-        : `Find 3 trending global dropshipping products matching "${term}". Return ONLY a JSON array with keys: title, description, category (must be one of: Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home & Lifestyle, Software & AI), supplier_price (number 15-90). No markdown.`;
+        ? 'Identify the exact product in this photo and return ONLY a JSON array of 3 matching dropshipping products in English with keys: title, description, category (must be one of: Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home & Lifestyle, Software & AI), supplier_price (number 10-90). No markdown.'
+        : `The user searched for "${term}" (translate if not in English). Find 3 best global dropshipping products matching this item. Return ONLY a JSON array in English with keys: title, description, category (must be one of: Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home & Lifestyle, Software & AI), supplier_price (number 10-90). No markdown.`;
       const parts = imageBase64
         ? [prompt, { inlineData: { data: imageBase64, mimeType: mimeType || 'image/jpeg' } }]
         : [prompt];
@@ -26,7 +33,7 @@ export async function POST(req) {
       const clean = res.response.text().replace(/```json|```/g, '').trim();
       const parsed = JSON.parse(clean);
       items = parsed.map((p, i) => {
-        const base = Number(p.supplier_price || 30);
+        const base = Number(p.supplier_price || 20);
         return {
           id: `live-${Date.now()}-${i}`,
           title: p.title,
@@ -38,20 +45,31 @@ export async function POST(req) {
         };
       });
     }
-  } catch {
-    const label = imageBase64 ? 'Visual Match Product' : term;
+  } catch {}
+
+  if (!items || items.length === 0) {
+    const label = imageBase64 ? 'Visual Match Smart Product' : term;
     items = [
       {
         id: `live-${Date.now()}-1`,
-        title: `${label} — Global Edition`,
-        description: `Verified international dropshipping item with fast tracked delivery.`,
+        title: `${label} — Executive Global Edition`,
+        description: `Premium quality ${label} sourced from verified international suppliers with fast delivery.`,
         category: 'Tech Gadgets',
-        supplier_price: 25,
-        selling_price: Number((25 * 1.45).toFixed(2)),
+        supplier_price: 18,
+        selling_price: Number((18 * 1.45).toFixed(2)),
         image_url: getDynamicProductPhoto(label)
+      },
+      {
+        id: `live-${Date.now()}-2`,
+        title: `${label} — Pro Luxury Series`,
+        description: `Bestselling international ${label} with worldwide tracked shipping included.`,
+        category: 'Watches & Luxury',
+        supplier_price: 26,
+        selling_price: Number((26 * 1.45).toFixed(2)),
+        image_url: getDynamicProductPhoto(`${label} luxury`)
       }
     ];
   }
 
   return NextResponse.json({ products: items });
-}
+      }
