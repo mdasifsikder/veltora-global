@@ -2,79 +2,49 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { NextResponse } from 'next/server';
 import { supabase } from '../../../lib/supabase';
 
-const getCleanPhoto = (keyword) => {
-  const tag = encodeURIComponent(keyword.split(' ').slice(0, 2).join(','));
-  return `https://loremflickr.com{tag}/all`;
+const CATEGORY_PHOTOS = {
+  'Tech Gadgets': 'https://unsplash.com',
+  'Watches & Luxury': 'https://unsplash.com',
+  'Fashion & Shirts': 'https://unsplash.com',
+  'Home & Lifestyle': 'https://unsplash.com',
+  'Software & AI': 'https://unsplash.com'
 };
 
-const BACKUP_PRODUCTS = [
-  {
-    title: 'AeroPulse Bone Conduction Sport Headphones',
-    description: 'Open-ear waterproof wireless headset for running and gym.',
-    category: 'Tech Gadgets',
-    supplier_price: 26,
-    selling_price: 44.99,
-    image_url: 'https://loremflickr.com'
-  },
-  {
-    title: 'Nordic Minimalist Automatic Mechanical Watch',
-    description: 'Sapphire glass, stainless steel luxury waterproof watch.',
-    category: 'Watches & Luxury',
-    supplier_price: 42,
-    selling_price: 74.99,
-    image_url: 'https://loremflickr.com'
-  },
-  {
-    title: 'Urban Classic Oversized Cotton Streetwear Shirt',
-    description: 'Breathable heavyweight cotton casual shirt for daily wear.',
-    category: 'Fashion & Shirts',
-    supplier_price: 18,
-    selling_price: 32.99,
-    image_url: 'https://loremflickr.com'
-  },
-  {
-    title: 'Smart Ambient LED Desk Lamp with Wireless Charger',
-    description: 'Touch control minimalist lamp with fast phone charging pad.',
-    category: 'Home',
-    supplier_price: 24,
-    selling_price: 39.99,
-    image_url: 'https://loremflickr.com'
-  }
-];
+const getCleanPhoto = (category) => {
+  return CATEGORY_PHOTOS[category] || CATEGORY_PHOTOS['Tech Gadgets'];
+};
+
 export async function GET() {
   let items = [];
   try {
     const key = process.env.GEMINI_API_KEY;
     if (key) {
       const gen = new GoogleGenerativeAI(key);
-      const model = gen.getGenerativeModel({ model: 'gemini-2.0-flash' });
-      const p = 'Return ONLY JSON array of 4 trending products with title, description, category (Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home, or Software & AI), supplier_price (number). No markdown.';
+      const model = gen.getGenerativeModel({ model: 'gemini-2.5-flash' });
+      const p = 'Return ONLY JSON array of 4 unique trending global products with keys: title, description, category (must be one of: Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home & Lifestyle, Software & AI), supplier_price (number 15-60). No markdown.';
       const res = await model.generateContent(p);
       const clean = res.response.text().replace(/```json|```/g, '').trim();
       const parsed = JSON.parse(clean);
       items = parsed.map((x) => {
-        const base = Number(x.supplier_price || 20);
+        const base = Number(x.supplier_price || 25);
+        const cat = CATEGORY_PHOTOS[x.category] ? x.category : 'Tech Gadgets';
         return {
           title: x.title,
           description: x.description,
-          category: x.category || 'Tech Gadgets',
+          category: cat,
           supplier_price: base,
           selling_price: Number((base * 1.45).toFixed(2)),
-          image_url: getCleanPhoto(x.title)
+          image_url: getCleanPhoto(cat)
         };
       });
     }
-  } catch {
-    items = BACKUP_PRODUCTS;
+  } catch (e) {
+    return NextResponse.json({ success: false, error: e.message }, { status: 500 });
   }
-
-  if (!items.length) items = BACKUP_PRODUCTS;
-
-  await supabase.from('products').delete().neq('id', 0);
 
   for (const item of items) {
     await supabase.from('products').insert([item]);
   }
 
-  return NextResponse.json({ success: true, count: items.length });
+  return NextResponse.json({ success: true, added: items.length });
 }
