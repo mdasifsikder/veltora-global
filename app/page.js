@@ -63,11 +63,7 @@ export default function HomePage() {
       cat === 'All' ||
       pCat === selCat ||
       (selCat.includes('home') && pCat.includes('home'));
-    const matchQ =
-      !q ||
-      (p.title || '').toLowerCase().includes(q.toLowerCase()) ||
-      (p.description || '').toLowerCase().includes(q.toLowerCase());
-    return matchCat && matchQ;
+    return matchCat;
   });
 
   const handleSearch = async (e) => {
@@ -76,10 +72,15 @@ export default function HomePage() {
       setItems(allItems);
       return;
     }
+    setCat('All');
     const localMatch = allItems.filter((p) =>
-      (p.title || '').toLowerCase().includes(q.toLowerCase())
+      (p.title || '').toLowerCase().includes(q.toLowerCase()) ||
+      (p.description || '').toLowerCase().includes(q.toLowerCase())
     );
-    if (localMatch.length > 0) return;
+    if (localMatch.length > 0) {
+      setItems(localMatch);
+      return;
+    }
 
     setSearching(true);
     try {
@@ -100,6 +101,7 @@ export default function HomePage() {
     const file = e.target.files && e.target.files.item(0);
     if (!file) return;
     setSearching(true);
+    setCat('All');
     const reader = new FileReader();
     reader.onload = async (ev) => {
       try {
@@ -112,7 +114,6 @@ export default function HomePage() {
         const data = await res.json();
         if (data.products && data.products.length > 0) {
           setItems(data.products);
-          setCat('All');
         }
       } catch {}
       setSearching(false);
@@ -148,7 +149,7 @@ export default function HomePage() {
     });
     setCart([]);
   };
-      return (
+  return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <header className="bg-slate-900 text-white p-4 sticky top-0 z-40 shadow-md">
         <div className="max-w-5xl mx-auto flex justify-between items-center">
@@ -176,7 +177,7 @@ export default function HomePage() {
               setQ(e.target.value);
               if (!e.target.value) setItems(allItems);
             }}
-            placeholder="Search or upload photo..."
+            placeholder="Search anything (English/বাংলা) or upload photo..."
             className="flex-1 bg-transparent text-xs text-white outline-none"
           />
           <label className="cursor-pointer bg-slate-700 p-1.5 rounded-full mr-1">
@@ -192,7 +193,7 @@ export default function HomePage() {
           {CATS.map((c) => (
             <button
               key={c}
-              onClick={() => { setCat(c); setItems(allItems); }}
+              onClick={() => { setCat(c); setQ(''); setItems(allItems); }}
               className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap font-bold ${
                 cat === c ? 'bg-amber-400 text-black' : 'bg-slate-800 text-slate-300'
               }`}
@@ -214,7 +215,7 @@ export default function HomePage() {
         {loading || searching ? (
           <div className="bg-white border rounded-xl p-8 text-center">
             <p className="font-bold text-indigo-600 text-sm animate-pulse">
-              {searching ? 'AI Scanning Product...' : 'Loading Live Products...'}
+              {searching ? 'Searching Global Suppliers & Calculating Commission...' : 'Loading Live Products...'}
             </p>
           </div>
         ) : (
@@ -260,7 +261,7 @@ export default function HomePage() {
           </div>
         )}
       </main>
-                    {cartOpen && (
+      {cartOpen && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-4 relative max-h-[90vh] overflow-y-auto">
             <button onClick={() => setCartOpen(false)} className="absolute right-3 top-3 text-slate-400">
@@ -324,4 +325,3 @@ export default function HomePage() {
     </div>
   );
                     }
-                  
