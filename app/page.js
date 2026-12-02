@@ -11,12 +11,13 @@ const CATS = [
   'Fashion & Shirts',
   'Tech Gadgets',
   'Watches & Luxury',
-  'Home & Lifestyle'
+  'Home & Lifestyle',
+  'Software & AI'
 ];
 
 const getProductImg = (p) => {
   const imgUrl = p.image_url || p.image || p.thumbnail || p.img;
-  if (imgUrl && typeof imgUrl === 'string' && imgUrl.startsWith('http')) {
+  if (imgUrl && typeof imgUrl === 'string' && (imgUrl.startsWith('http') || imgUrl.startsWith('data:image'))) {
     return imgUrl;
   }
   const title = encodeURIComponent((p.title || 'Veltora Product').slice(0, 22));
@@ -24,6 +25,7 @@ const getProductImg = (p) => {
 };
 
 export default function HomePage() {
+  const [allItems, setAllItems] = useState([]);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState('All');
@@ -47,6 +49,7 @@ export default function HomePage() {
       .order('created_at', { ascending: false })
       .then(({ data }) => {
         if (data) {
+          setAllItems(data);
           setItems(data);
         }
         setLoading(false);
@@ -54,24 +57,67 @@ export default function HomePage() {
   }, []);
 
   const list = items.filter((p) => {
-    const matchCat = cat === 'All' || p.category === cat;
-    const matchQ = !q || (p.title || '').toLowerCase().includes(q.toLowerCase());
+    const pCat = (p.category || '').toLowerCase();
+    const selCat = cat.toLowerCase();
+    const matchCat =
+      cat === 'All' ||
+      pCat === selCat ||
+      (selCat.includes('home') && pCat.includes('home'));
+    const matchQ =
+      !q ||
+      (p.title || '').toLowerCase().includes(q.toLowerCase()) ||
+      (p.description || '').toLowerCase().includes(q.toLowerCase());
     return matchCat && matchQ;
   });
 
-  const handleSearch = (e) => {
+  const handleSearch = async (e) => {
     e.preventDefault();
+    if (!q.trim()) {
+      setItems(allItems);
+      return;
+    }
+    const localMatch = allItems.filter((p) =>
+      (p.title || '').toLowerCase().includes(q.toLowerCase())
+    );
+    if (localMatch.length > 0) return;
+
+    setSearching(true);
+    try {
+      const res = await fetch('/api/smart-search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: q })
+      });
+      const data = await res.json();
+      if (data.products && data.products.length > 0) {
+        setItems(data.products);
+      }
+    } catch {}
+    setSearching(false);
   };
 
   const handleImageSearch = (e) => {
     const file = e.target.files && e.target.files.item(0);
     if (!file) return;
     setSearching(true);
-    setTimeout(() => {
-      const cleanName = file.name.split('.').shift().replace(/[-_]/g, ' ');
-      setQ(cleanName);
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      try {
+        const base64 = ev.target.result.split(',')[1];
+        const res = await fetch('/api/smart-search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageBase64: base64, mimeType: file.type })
+        });
+        const data = await res.json();
+        if (data.products && data.products.length > 0) {
+          setItems(data.products);
+          setCat('All');
+        }
+      } catch {}
       setSearching(false);
-    }, 900);
+    };
+    reader.readAsDataURL(file);
   };
 
   const buyProduct = (p) => {
@@ -88,25 +134,26 @@ export default function HomePage() {
   const submitOrder = async (e) => {
     e.preventDefault();
     if (cart.length === 0) return;
+    const trackingCode = 'VLT-' + Math.floor(10000 + Math.random() * 90000);
     for (const p of cart) {
       await fetch('/api/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ product: p, customer: cust })
+        body: JSON.stringify({ product: p, customer: cust, trackingCode })
       });
     }
     setReceipt({
-      code: 'VLT-' + Math.floor(10000 + Math.random() * 90000),
+      code: trackingCode,
       total: total.toFixed(2)
     });
     setCart([]);
   };
-  return (
+      return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <header className="bg-slate-900 text-white p-4 sticky top-0 z-40 shadow-md">
         <div className="max-w-5xl mx-auto flex justify-between items-center">
           <span
-            onClick={() => { setCat('All'); setQ(''); }}
+            onClick={() => { setCat('All'); setQ(''); setItems(allItems); }}
             className="font-black text-lg flex items-center gap-1.5 cursor-pointer"
           >
             <Sparkles className="text-amber-400 w-5 h-5" />
@@ -125,7 +172,10 @@ export default function HomePage() {
         <form onSubmit={handleSearch} className="max-w-5xl mx-auto mt-3 flex items-center bg-slate-800 rounded-full p-1 pl-4">
           <input
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              if (!e.target.value) setItems(allItems);
+            }}
             placeholder="Search or upload photo..."
             className="flex-1 bg-transparent text-xs text-white outline-none"
           />
@@ -142,7 +192,7 @@ export default function HomePage() {
           {CATS.map((c) => (
             <button
               key={c}
-              onClick={() => setCat(c)}
+              onClick={() => { setCat(c); setItems(allItems); }}
               className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap font-bold ${
                 cat === c ? 'bg-amber-400 text-black' : 'bg-slate-800 text-slate-300'
               }`}
@@ -152,7 +202,8 @@ export default function HomePage() {
           ))}
         </div>
       </header>
-                    <main className="max-w-5xl mx-auto p-4 flex-1 w-full">
+
+      <main className="max-w-5xl mx-auto p-4 flex-1 w-full">
         <div className="mb-4 bg-white border rounded-xl p-3 shadow-sm">
           <span className="text-[10px] text-slate-400 block mb-1">Sponsored</span>
           <div className="bg-slate-900 text-white rounded-lg p-3 text-center text-xs">
@@ -163,7 +214,7 @@ export default function HomePage() {
         {loading || searching ? (
           <div className="bg-white border rounded-xl p-8 text-center">
             <p className="font-bold text-indigo-600 text-sm animate-pulse">
-              {searching ? 'AI Scanning Product Image...' : 'Loading Live Products...'}
+              {searching ? 'AI Scanning Product...' : 'Loading Live Products...'}
             </p>
           </div>
         ) : (
@@ -209,7 +260,7 @@ export default function HomePage() {
           </div>
         )}
       </main>
-        {cartOpen && (
+                    {cartOpen && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-4 relative max-h-[90vh] overflow-y-auto">
             <button onClick={() => setCartOpen(false)} className="absolute right-3 top-3 text-slate-400">
@@ -272,4 +323,5 @@ export default function HomePage() {
       </footer>
     </div>
   );
-}
+                    }
+                  
