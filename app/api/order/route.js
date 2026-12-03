@@ -28,7 +28,14 @@ export async function POST(req) {
     }]);
 
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      receipt: {
+        code: body.trackingCode,
+        total_paid: paid,
+        payment_method: body.customer.payment
+      }
+    });
   } catch (e) {
     return NextResponse.json({ success: false, error: e.message }, { status: 500 });
   }

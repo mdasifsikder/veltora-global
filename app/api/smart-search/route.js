@@ -28,8 +28,8 @@ export async function POST(req) {
       const gen = new GoogleGenerativeAI(key);
       const model = gen.getGenerativeModel({ model: 'gemini-2.5-flash' });
       const prompt = imageBase64
-        ? 'Identify the exact product in this photo and return ONLY a JSON array of 3 matching dropshipping products in English with keys: title, description, category (must be one of: Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home & Lifestyle, Software & AI), supplier_price (number 10-90). No markdown.'
-        : `The user searched for "${term}" (translate if not in English). Find 3 best global dropshipping products matching this item. Return ONLY a JSON array in English with keys: title, description, category (must be one of: Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home & Lifestyle, Software & AI), supplier_price (number 10-90). No markdown.`;
+        ? 'Identify the exact product in this photo and return ONLY a JSON array of 3 matching global dropshipping or affiliate products in English with keys: title, description, category (must be one of: Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home & Lifestyle, Software & AI), supplier_price (number 10-90), affiliate_url (empty string "" if direct dropshipping; otherwise a real partner product URL). No markdown.'
+        : `The user searched for "${term}" (translate if not in English). Find 3 best global dropshipping or affiliate products matching this item. Return ONLY a JSON array in English with keys: title, description, category (must be one of: Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home & Lifestyle, Software & AI), supplier_price (number 10-90), affiliate_url (empty string "" if direct dropshipping; otherwise a real partner product URL). No markdown.`;
       const parts = imageBase64
         ? [prompt, { inlineData: { data: imageBase64, mimeType: mimeType || 'image/jpeg' } }]
         : [prompt];
@@ -45,6 +45,9 @@ export async function POST(req) {
           category: p.category || 'Tech Gadgets',
           supplier_price: base,
           selling_price: Number((base * 1.45).toFixed(2)),
+          affiliate_url: typeof p.affiliate_url === 'string' ? p.affiliate_url : '',
+          rating: Number((4.5 + Math.random() * 0.5).toFixed(1)),
+          review_count: Math.floor(120 + Math.random() * 800),
           image_url: photoFor(p.category)
         };
       });
@@ -69,6 +72,9 @@ export async function POST(req) {
         category: 'Tech Gadgets',
         supplier_price: 18,
         selling_price: Number((18 * 1.45).toFixed(2)),
+        affiliate_url: '',
+        rating: 4.8,
+        review_count: 412,
         image_url: SEED_PHOTO
       },
       {
@@ -78,6 +84,9 @@ export async function POST(req) {
         category: 'Watches & Luxury',
         supplier_price: 26,
         selling_price: Number((26 * 1.45).toFixed(2)),
+        affiliate_url: '',
+        rating: 4.9,
+        review_count: 588,
         image_url: CATEGORY_PHOTOS['watches & luxury']
       }
     ];

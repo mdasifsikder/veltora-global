@@ -2,35 +2,38 @@
 
 ## Product intent & audience
 
-- VELTORA — global dropshipping/affiliate e-commerce storefront built on Next.js.
-- Sells across 6 categories: All, Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home & Lifestyle, Software & AI.
-- Audience is worldwide; checkout and courier tracking must work globally; search supports multilingual queries (e.g., Bangla, English) and photo upload.
+- VELTORA — global automated dropshipping/affiliate/ad-monetized e-commerce platform on Next.js; goal is high buyer trust and autonomous commission + ad income.
+- 6 categories: All, Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home & Lifestyle, Software & AI. Worldwide audience; multilingual + photo search.
 
 ## Brand personality & voice
 
-- Polished, trustworthy retail storefront ("VELTORA") with an autonomous, always-on business feel driven by AI agents.
+- Polished, trustworthy world-class retail storefront with an autonomous, always-on AI-driven feel; conversion/trust-focused.
 
 ## Visual design & UX direction
 
-- Product images must be real, fast-loading photos — never placeholder generators (`loremflickr`, `pollinations`, broken `placehold.co`); support Base64 `data:image` uploads from the admin.
-- Image loading should gracefully fall back to a valid photo if one fails.
-- Storefront: category filter buttons that each show exactly their own products (exact filtering, no fuzzy matching).
-- `/track` shows live order status via 17TRACK links.
-- Admin (`/admin`): password login, product CRUD with photo upload, order status updates, agent activity view.
-- SEO: active `robots.js` and `sitemap.js` with working site URL.
+- Green trust strip above header with 4 badges (256-bit SSL, 30-day money-back, insured express shipping to 180+ countries, buyer protection); badges repeated on product cards and checkout.
+- Star ratings with verified review counts on products; live global order ticker ("Sarah from London just ordered...") in corner.
+- Currency switcher in header (USD/EUR/GBP/CAD, instant conversion; checkout settles in USD).
+- Policies page includes About & Contact section plus affiliate/ad disclosure; footer links policies + support prominently.
+- Ad placements: top + bottom of homepage, `/track` — invisible until env IDs set, so no broken layout.
+- Product images: real fast-loading studio photos only, no placeholder generators; graceful fallback if an image fails; Base64 uploads from admin.
 
 ## Decisions, constraints & rationale
 
-- Data layer: Supabase. Tables were missing entirely and were created: product catalog, orders, customers, agent-history. DB was seeded with 10 products (2 per category) using real photos.
-- Pricing rule: 45% commission — `selling_price = supplier_price * 1.45`.
-- AI: `gemini-2.5-flash` used by `/api/agent-run` (product discovery) and `/api/smart-search` (multilingual + image search); both must attach real photos and never delete existing products on insert.
-- Automation: `.github/workflows/daily_autonomous_bot.yml` calls the deployed site's agent endpoint every 2 hours; requires a repo secret `VELTORA_SITE_URL` (user must set after deploy) — unresolved deployment dependency.
-- Orders save tracking code, product name, and payment method so tracking works.
-- Nested/duplicated workflow files (14) were removed; nested duplicate folder structure cleaned.
-- Full `npm run build` passes with zero errors; audit-all-files discipline is expected for changes.
+- Data layer: Supabase (products, orders, customers, agent-history tables; seeded 10 products, 2 per category).
+- Pricing: `selling_price = supplier_price * 1.45` (45% net commission), auto-applied in `/api/agent-run` and `/api/smart-search` for both discovered and manually added products.
+- Products support optional `affiliate_url`: shows "View at Partner" button when set, else direct checkout. Agents discover both product types.
+- Checkout methods: Global cards, PayPal/Payoneer, Apple Pay/Google Pay, Crypto (USDT). Instant receipt `VLT-XXXXX`; `net_profit` logged to Supabase on orders.
+- `components/AdBanner.js` activates via `NEXT_PUBLIC_ADSENSE_ID` / `NEXT_PUBLIC_MONETAG_ZONE_ID` env vars.
+- Admin (`/admin`): revenue/net-profit/order/customer analytics, product CRUD with photo upload + affiliate URL fields, order status updates, courier tracking number entry (17TRACK verify link), last 20 AI agent run logs.
+- Orders persist tracking code, product name, payment method. `/track` shows live status via 17TRACK.
+- Automation: GitHub workflow calls deployed site's agent endpoint every 2 hours; requires `VELTORA_SITE_URL` secret.
+- Full `npm run build` passes with zero errors; audit-all-files discipline expected for changes.
 
 ## Open questions & assumptions
 
-- `VELTORA_SITE_URL` repo secret not yet set by user; automation won't run in production until it is.
-- Admin password handling details not specified by user; assume simple password auth is acceptable for now.
+- Stripe real card processing is NOT wired: needs user's own Stripe secret key (user was given instructions/dashboard link). Until then card checkout runs via non-Stripe flow.
+- `VELTORA_SITE_URL` secret not yet set by user; production automation won't run until it is.
+- AdSense/Monetag env IDs not yet provided; banners hidden until set.
+- Admin auth remains simple password login; user hasn't specified stronger requirements.
 - Assumed Supabase connection/env vars are provisioned in the environment.

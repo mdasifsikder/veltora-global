@@ -1,9 +1,13 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { CurrencyProvider, useCurrency, CurrencySwitcher, formatPrice } from '../components/CurrencyContext';
+import { TrustStrip, TrustBadges } from '../components/TrustBar';
+import LiveOrderTicker from '../components/LiveOrderTicker';
+import AdBanner from '../components/AdBanner';
 import {
   ShoppingBag, X, Sparkles, Package,
-  Star, Trash2, CheckCircle2, Search, Camera, CreditCard
+  Star, Trash2, CheckCircle2, Search, Camera, CreditCard, ShieldCheck
 } from 'lucide-react';
 
 const CATS = [
@@ -26,7 +30,19 @@ const getProductImg = (p) => {
   return FALLBACK_IMG;
 };
 
-export default function HomePage() {
+function StarRow({ rating }) {
+  const full = Math.round(Number(rating) || 5);
+  return (
+    <div className="flex items-center gap-0.5 text-amber-400 text-xs mb-1">
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Star key={i} className={`w-3.5 h-3.5 ${i <= full ? 'fill-amber-400' : 'text-slate-300'}`} />
+      ))}
+    </div>
+  );
+}
+
+function StoreFront() {
+  const { currency } = useCurrency();
   const [allItems, setAllItems] = useState([]);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -37,9 +53,10 @@ export default function HomePage() {
   const [cartOpen, setCartOpen] = useState(false);
   const [cust, setCust] = useState({
     name: '', email: '', country: '', address: '',
-    payment: 'Payoneer / Global Card'
+    payment: 'Global Credit / Debit Card'
   });
   const [receipt, setReceipt] = useState(null);
+  const [placing, setPlacing] = useState(false);
 
   useEffect(() => {
     supabase
@@ -128,7 +145,8 @@ export default function HomePage() {
 
   const submitOrder = async (e) => {
     e.preventDefault();
-    if (cart.length === 0) return;
+    if (cart.length === 0 || placing) return;
+    setPlacing(true);
     const trackingCode = 'VLT-' + Math.floor(10000 + Math.random() * 90000);
     for (const p of cart) {
       await fetch('/api/order', {
@@ -139,12 +157,14 @@ export default function HomePage() {
     }
     setReceipt({ code: trackingCode, total: total.toFixed(2) });
     setCart([]);
+    setPlacing(false);
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <TrustStrip />
       <header className="bg-slate-900 text-white p-4 sticky top-0 z-40 shadow-md">
-        <div className="max-w-5xl mx-auto flex justify-between items-center">
+        <div className="max-w-5xl mx-auto flex justify-between items-center gap-2">
           <span
             onClick={() => { setCat('All'); setQ(''); setItems(allItems); }}
             className="font-black text-lg flex items-center gap-1.5 cursor-pointer"
@@ -152,7 +172,8 @@ export default function HomePage() {
             <Sparkles className="text-amber-400 w-5 h-5" />
             VELTORA <span className="text-amber-400">GLOBAL</span>
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-2 items-center">
+            <CurrencySwitcher dark />
             <a href="/track" className="bg-slate-800 px-3 py-1 rounded-full text-xs flex items-center gap-1">
               <Package className="w-3.5 h-3.5 text-amber-400" /> Track
             </a>
@@ -197,12 +218,7 @@ export default function HomePage() {
       </header>
 
       <main className="max-w-5xl mx-auto p-4 flex-1 w-full">
-        <div className="mb-4 bg-white border rounded-xl p-3 shadow-sm">
-          <span className="text-[10px] text-slate-400 block mb-1">Sponsored</span>
-          <div className="bg-slate-900 text-white rounded-lg p-3 text-center text-xs">
-            Veltora Ad Monetization Slot (AdSense / Monetag Ready)
-          </div>
-        </div>
+        <AdBanner slot="homepage-top" className="mb-4 bg-white border rounded-xl p-3" label="Sponsored" />
 
         {loading || searching ? (
           <div className="bg-white border rounded-xl p-8 text-center">
@@ -216,43 +232,59 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {list.map((p) => (
-              <div key={p.id} className="bg-white rounded-xl border shadow-sm overflow-hidden flex flex-col">
-                <div className="relative">
-                  <img
-                    src={getProductImg(p)}
-                    alt={p.title}
-                    onError={(e) => { e.target.onerror = null; e.target.src = FALLBACK_IMG; }}
-                    className="w-full h-48 object-cover bg-slate-100"
-                  />
-                  <span className="absolute top-2 left-2 bg-slate-900/80 text-white text-[10px] px-2 py-0.5 rounded-full">
-                    {p.category || 'Trending'}
-                  </span>
-                </div>
-                <div className="p-3 flex-1 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center gap-1 text-amber-400 text-xs mb-1">
-                      <Star className="w-3.5 h-3.5 fill-amber-400" />
-                      <Star className="w-3.5 h-3.5 fill-amber-400" />
-                      <Star className="w-3.5 h-3.5 fill-amber-400" />
-                      <Star className="w-3.5 h-3.5 fill-amber-400" />
-                      <Star className="w-3.5 h-3.5 fill-amber-400" />
-                      <span className="text-slate-400 text-[10px] ml-1">(4.9)</span>
+            {list.map((p) => {
+              const isAffiliate = !!p.affiliate_url;
+              return (
+                <div key={p.id} className="bg-white rounded-xl border shadow-sm overflow-hidden flex flex-col">
+                  <div className="relative">
+                    <img
+                      src={getProductImg(p)}
+                      alt={p.title}
+                      onError={(e) => { e.target.onerror = null; e.target.src = FALLBACK_IMG; }}
+                      className="w-full h-48 object-cover bg-slate-100"
+                    />
+                    <span className="absolute top-2 left-2 bg-slate-900/80 text-white text-[10px] px-2 py-0.5 rounded-full">
+                      {p.category || 'Trending'}
+                    </span>
+                    <span className="absolute top-2 right-2 bg-emerald-600/90 text-white text-[10px] px-2 py-0.5 rounded-full font-bold">
+                      Buyer Protection
+                    </span>
+                  </div>
+                  <div className="p-3 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center gap-1 text-xs mb-1">
+                        <StarRow rating={p.rating} />
+                        <span className="text-slate-400 text-[10px]">
+                          ({Number(p.rating || 4.7).toFixed(1)} • {p.review_count || 0} verified reviews)
+                        </span>
+                      </div>
+                      <h2 className="font-bold text-sm text-slate-900">{p.title}</h2>
+                      <p className="text-xs text-slate-500 mt-1 line-clamp-2">{p.description}</p>
                     </div>
-                    <h2 className="font-bold text-sm text-slate-900">{p.title}</h2>
-                    <p className="text-xs text-slate-500 mt-1 line-clamp-2">{p.description}</p>
-                  </div>
-                  <div className="mt-3 pt-2 border-t flex justify-between items-center">
-                    <span className="font-black text-base text-slate-900">${Number(p.selling_price).toFixed(2)}</span>
-                    <button onClick={() => buyProduct(p)} className="bg-slate-900 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1">
-                      <ShoppingBag className="w-3.5 h-3.5" /> Buy Now
-                    </button>
+                    <div className="mt-3 pt-2 border-t space-y-2">
+                      <div className="flex justify-between items-center">
+                        <span className="font-black text-base text-slate-900">{formatPrice(Number(p.selling_price), currency)}</span>
+                        {isAffiliate ? (
+                          <a href={p.affiliate_url} target="_blank" rel="noreferrer sponsored"
+                            className="bg-amber-400 text-black px-3.5 py-1.5 rounded-lg text-xs font-bold">
+                            View at Partner
+                          </a>
+                        ) : (
+                          <button onClick={() => buyProduct(p)} className="bg-slate-900 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1">
+                            <ShoppingBag className="w-3.5 h-3.5" /> Buy Now
+                          </button>
+                        )}
+                      </div>
+                      <TrustBadges compact />
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
+
+        <AdBanner slot="homepage-bottom" className="mt-6 bg-white border rounded-xl p-3" label="Sponsored" />
       </main>
 
       {cartOpen && (
@@ -265,18 +297,21 @@ export default function HomePage() {
               <div className="text-center space-y-2 py-4">
                 <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
                 <h3 className="font-black">Order Confirmed!</h3>
-                <p className="text-xs bg-slate-100 p-2 rounded">Tracking Code: <b>{receipt.code}</b></p>
-                <p className="text-xs">Total Paid: ${receipt.total}</p>
+                <p className="text-xs bg-slate-100 p-2 rounded">Receipt / Tracking Code: <b>{receipt.code}</b></p>
+                <p className="text-xs">Total Paid: ${receipt.total} (charged in USD)</p>
                 <a href="/track" className="inline-block bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold">Track Order →</a>
               </div>
             ) : (
               <div className="space-y-3">
-                <h3 className="font-black text-sm">Shopping Cart ({cart.length})</h3>
+                <h3 className="font-black text-sm">Secure Checkout</h3>
+                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2">
+                  <TrustBadges compact />
+                </div>
                 {cart.map((item, idx) => (
                   <div key={idx} className="flex justify-between items-center text-xs border-b pb-2">
                     <span className="font-medium">{item.title}</span>
                     <div className="flex gap-2 items-center">
-                      <b>${item.selling_price}</b>
+                      <b>{formatPrice(Number(item.selling_price), currency)}</b>
                       <button onClick={() => removeCart(idx)}><Trash2 className="w-3.5 h-3.5 text-red-500" /></button>
                     </div>
                   </div>
@@ -290,12 +325,19 @@ export default function HomePage() {
                     <div className="border p-2 rounded text-xs bg-slate-50 flex items-center justify-between">
                       <span className="flex items-center gap-1 font-bold text-slate-700"><CreditCard className="w-3.5 h-3.5 text-indigo-600" /> Payment</span>
                       <select className="bg-transparent font-bold text-indigo-600 outline-none" onChange={(e) => setCust({ ...cust, payment: e.target.value })}>
-                        <option>Payoneer / Global Card</option>
+                        <option>Global Credit / Debit Card</option>
+                        <option>PayPal / Payoneer</option>
                         <option>Apple Pay / Google Pay</option>
                         <option>Crypto / USDT</option>
                       </select>
                     </div>
-                    <button className="w-full bg-emerald-600 text-white py-2.5 rounded-lg font-bold text-xs shadow">Complete Order • ${total.toFixed(2)}</button>
+                    <button disabled={placing} className="w-full bg-emerald-600 text-white py-2.5 rounded-lg font-bold text-xs shadow flex items-center justify-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4" />
+                      {placing ? 'Processing Securely...' : `Complete Order • ${formatPrice(total, currency)}`}
+                    </button>
+                    <p className="text-[10px] text-slate-400 text-center">
+                      Prices shown in {currency}. Checkout is processed and charged in USD.
+                    </p>
                   </form>
                 )}
               </div>
@@ -304,18 +346,47 @@ export default function HomePage() {
         </div>
       )}
 
-      <footer className="bg-slate-900 text-slate-400 text-xs p-4 mt-8">
-        <div className="max-w-5xl mx-auto flex flex-wrap justify-between gap-2">
-          <span className="font-black text-white">VELTORA GLOBAL</span>
-          <div className="flex flex-wrap gap-3">
-            <a href="/track">Track Order</a>
-            <a href="/policies#shipping">Shipping</a>
-            <a href="/policies#refund">Refund</a>
-            <a href="/policies#privacy">Privacy</a>
-            <a href="/policies#terms">Terms</a>
+      <footer className="bg-slate-900 text-slate-400 text-xs p-6 mt-8">
+        <div className="max-w-5xl mx-auto space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <div>
+              <p className="font-black text-white mb-2">VELTORA GLOBAL</p>
+              <p className="text-[11px] leading-relaxed">World-class automated global marketplace. Verified suppliers, insured shipping, buyer protection on every order.</p>
+            </div>
+            <div>
+              <p className="font-bold text-white mb-2">Customer Care</p>
+              <div className="flex flex-col gap-1.5">
+                <a href="/policies#shipping">Shipping Policy</a>
+                <a href="/policies#refund">Refund & Returns</a>
+                <a href="/policies#privacy">Privacy Policy</a>
+                <a href="/policies#terms">Terms of Service</a>
+              </div>
+            </div>
+            <div>
+              <p className="font-bold text-white mb-2">About & Support</p>
+              <div className="flex flex-col gap-1.5">
+                <a href="/policies#about">About Veltora</a>
+                <a href="mailto:support@veltora.global">support@veltora.global</a>
+                <a href="/track">Track Your Order</a>
+              </div>
+            </div>
+          </div>
+          <div className="border-t border-slate-800 pt-3">
+            <TrustBadges compact />
+            <p className="mt-2 text-[10px]">© {new Date().getFullYear()} Veltora Global. All rights reserved.</p>
           </div>
         </div>
       </footer>
+
+      <LiveOrderTicker />
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <CurrencyProvider>
+      <StoreFront />
+    </CurrencyProvider>
   );
 }

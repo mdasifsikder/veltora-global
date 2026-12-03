@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
+import { DollarSign, TrendingUp, Users, Package as PackageIcon } from 'lucide-react';
 
 export default function RealPhotoAdmin() {
   const [pass, setPass] = useState('');
@@ -12,7 +13,7 @@ export default function RealPhotoAdmin() {
   const [editId, setEditId] = useState(null);
   const [prod, setProd] = useState({
     title: '', description: '', category: 'Tech Gadgets',
-    supplier_price: '', selling_price: '', image_url: ''
+    supplier_price: '', selling_price: '', image_url: '', affiliate_url: ''
   });
   const [msg, setMsg] = useState('');
 
@@ -35,11 +36,15 @@ export default function RealPhotoAdmin() {
       .select('*').order('created_at', { ascending: false });
     setOrders(o || []);
     const { data: l } = await supabase.from('agent_logs')
-      .select('*').order('created_at', { ascending: false }).limit(10);
+      .select('*').order('created_at', { ascending: false }).limit(20);
     setLogs(l || []);
   }
 
   useEffect(() => { if (auth) loadAll(); }, [auth]);
+
+  const revenue = orders.reduce((s, o) => s + Number(o.total_paid || 0), 0);
+  const profit = orders.reduce((s, o) => s + Number(o.net_profit || 0), 0);
+  const uniqueCustomers = new Set((orders || []).map((o) => o.customer_email)).size;
 
   function handleFileSelect(e) {
     const file = e.target.files?.[0];
@@ -76,21 +81,19 @@ export default function RealPhotoAdmin() {
       category: prod.category,
       supplier_price: Number(prod.supplier_price),
       selling_price: Number(prod.selling_price),
+      affiliate_url: (prod.affiliate_url || '').trim(),
       image_url: prod.image_url.trim()
     };
 
     if (editId) {
       await supabase.from('products').update(payload).eq('id', editId);
-      setMsg('Product Updated with Original Photo!');
+      setMsg('Product Updated!');
       setEditId(null);
     } else {
       await supabase.from('products').insert([payload]);
-      setMsg('Published Live with Exact Original Photo!');
+      setMsg('Published Live!');
     }
-    setProd({
-      title: '', description: '', category: 'Tech Gadgets',
-      supplier_price: '', selling_price: '', image_url: ''
-    });
+    setProd({ title: '', description: '', category: 'Tech Gadgets', supplier_price: '', selling_price: '', image_url: '', affiliate_url: '' });
     loadAll();
     setTimeout(() => setMsg(''), 3000);
   }
@@ -103,6 +106,7 @@ export default function RealPhotoAdmin() {
       category: item.category || 'Tech Gadgets',
       supplier_price: item.supplier_price,
       selling_price: item.selling_price,
+      affiliate_url: item.affiliate_url || '',
       image_url: item.image_url || ''
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -115,8 +119,8 @@ export default function RealPhotoAdmin() {
     setTimeout(() => setMsg(''), 2000);
   }
 
-  async function updateOrderStatus(id, st) {
-    await supabase.from('orders').update({ status: st }).eq('id', id);
+  async function updateOrder(id, fields) {
+    await supabase.from('orders').update(fields).eq('id', id);
     loadAll();
   }
 
@@ -134,7 +138,7 @@ export default function RealPhotoAdmin() {
           />
           {err && <p className="text-red-400 text-xs text-center">{err}</p>}
           <button className="w-full bg-amber-400 text-black py-2.5 rounded-lg text-xs font-black">
-            Unlock Dashboard
+            Unlock Command Center
           </button>
           <a href="/" className="block text-center text-slate-400 text-xs underline">Back to Store</a>
         </form>
@@ -145,12 +149,27 @@ export default function RealPhotoAdmin() {
   return (
     <div className="min-h-screen bg-slate-950 text-white p-4 space-y-6">
       <header className="flex flex-wrap justify-between items-center gap-2 border-b border-slate-800 pb-3">
-        <h1 className="font-black text-amber-400">VELTORA ADMIN DASHBOARD</h1>
+        <h1 className="font-black text-amber-400">VELTORA COMMAND CENTER</h1>
         <div className="flex gap-2 text-xs">
           <a href="/" className="bg-slate-800 px-3 py-1.5 rounded-lg">Store</a>
           <button onClick={() => setAuth(false)} className="bg-red-600 px-3 py-1.5 rounded-lg">Logout</button>
         </div>
       </header>
+
+      <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[
+          { icon: DollarSign, label: 'Total Revenue', value: `\$${revenue.toFixed(2)}`, color: 'text-emerald-400' },
+          { icon: TrendingUp, label: 'Net Profit (45% Margin)', value: `\$${profit.toFixed(2)}`, color: 'text-amber-400' },
+          { icon: PackageIcon, label: 'Orders', value: orders.length, color: 'text-indigo-400' },
+          { icon: Users, label: 'Customers', value: uniqueCustomers, color: 'text-sky-400' }
+        ].map(({ icon: Icon, label, value, color }) => (
+          <div key={label} className="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl">
+            <Icon className={`w-4 h-4 mb-1.5 ${color}`} />
+            <p className="text-[10px] text-slate-400">{label}</p>
+            <p className={`font-black text-lg ${color}`}>{value}</p>
+          </div>
+        ))}
+      </section>
 
       {msg && <p className="bg-emerald-900/50 text-emerald-300 text-xs p-2.5 rounded-lg">{msg}</p>}
 
@@ -169,9 +188,12 @@ export default function RealPhotoAdmin() {
           <input required type="number" step="0.01" placeholder="Supplier Price ($)" value={prod.supplier_price}
             onChange={(e) => setProd({ ...prod, supplier_price: e.target.value })}
             className="bg-slate-800 p-2 rounded-lg outline-none" />
-          <input required type="number" step="0.01" placeholder="Selling Price ($)" value={prod.selling_price}
+          <input required type="number" step="0.01" placeholder="Selling Price ($) — supplier × 1.45" value={prod.selling_price}
             onChange={(e) => setProd({ ...prod, selling_price: e.target.value })}
             className="bg-slate-800 p-2 rounded-lg outline-none" />
+          <input placeholder="Affiliate Partner URL (optional — leaves Buy Now as direct checkout if empty)" value={prod.affiliate_url}
+            onChange={(e) => setProd({ ...prod, affiliate_url: e.target.value })}
+            className="bg-slate-800 p-2 rounded-lg outline-none sm:col-span-2" />
           <textarea placeholder="Description" value={prod.description}
             onChange={(e) => setProd({ ...prod, description: e.target.value })}
             className="bg-slate-800 p-2 rounded-lg outline-none sm:col-span-2" rows={2} />
@@ -186,7 +208,7 @@ export default function RealPhotoAdmin() {
           <div className="flex gap-2 items-end">
             <button className="bg-indigo-600 py-2 px-4 rounded-lg font-bold">Save Product</button>
             {editId && (
-              <button type="button" onClick={() => { setEditId(null); setProd({ title: '', description: '', category: 'Tech Gadgets', supplier_price: '', selling_price: '', image_url: '' }); }}
+              <button type="button" onClick={() => { setEditId(null); setProd({ title: '', description: '', category: 'Tech Gadgets', supplier_price: '', selling_price: '', image_url: '', affiliate_url: '' }); }}
                 className="bg-slate-700 py-2 px-4 rounded-lg">Cancel</button>
             )}
           </div>
@@ -201,7 +223,7 @@ export default function RealPhotoAdmin() {
               <div className="flex items-center gap-2 min-w-0">
                 {p.image_url && <img src={p.image_url} alt={p.title} className="w-10 h-10 rounded object-cover flex-shrink-0" />}
                 <div className="min-w-0">
-                  <p className="font-bold truncate">{p.title}</p>
+                  <p className="font-bold truncate">{p.title} {p.affiliate_url && <span className="text-amber-400">• Affiliate</span>}</p>
                   <p className="text-slate-400">{p.category} • ${Number(p.selling_price).toFixed(2)}</p>
                 </div>
               </div>
@@ -214,26 +236,44 @@ export default function RealPhotoAdmin() {
         </div>
       </section>
 
-      <section className="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
-        <h2 className="font-bold text-sm mb-3">Orders ({orders.length})</h2>
+      <section className="bg-slate-900 border border-slate-800 p-4 rounded-2xl overflow-x-auto">
+        <h2 className="font-bold text-sm mb-3">Orders & Courier Tracking</h2>
         <div className="space-y-2 text-xs">
           {orders.map((o) => (
-            <div key={o.id} className="bg-slate-800/60 p-2.5 rounded-lg space-y-1.5">
-              <div className="flex justify-between items-center">
+            <div key={o.id} className="bg-slate-800/60 p-2.5 rounded-lg space-y-2">
+              <div className="flex flex-wrap justify-between items-center gap-2">
                 <span className="font-bold">#{o.id} {o.customer_name} — ${Number(o.total_paid).toFixed(2)} (Profit ${Number(o.net_profit).toFixed(2)})</span>
-                <select value={o.status || 'Order Confirmed'} onChange={(e) => updateOrderStatus(o.id, e.target.value)}
+                <select value={o.status || 'Order Confirmed'}
+                  onChange={(e) => updateOrder(o.id, { status: e.target.value })}
                   className="bg-slate-700 p-1 rounded outline-none">
                   {['Order Confirmed', 'Dispatched to Supplier', 'In Transit', 'Delivered'].map((s) => <option key={s}>{s}</option>)}
                 </select>
               </div>
-              <p className="text-slate-400">{o.customer_email} • {o.shipping_address}</p>
+              <p className="text-slate-400">{o.customer_email} • {o.payment_method}</p>
+              <p className="text-slate-400">{o.shipping_address}</p>
+              <div className="flex items-center gap-2">
+                <input
+                  placeholder="International courier tracking number"
+                  defaultValue={o.tracking_code || ''}
+                  onBlur={(e) => {
+                    const val = e.target.value.trim();
+                    if (val && val !== (o.tracking_code || '')) updateOrder(o.id, { tracking_code: val });
+                  }}
+                  className="bg-slate-700 p-1.5 rounded outline-none flex-1"
+                />
+                {o.tracking_code && (
+                  <a href={`https://www.17track.net/en/track?nums=${encodeURIComponent(o.tracking_code)}`} target="_blank" rel="noreferrer"
+                    className="text-indigo-400 underline flex-shrink-0">Verify ↗</a>
+                )}
+              </div>
             </div>
           ))}
+          {orders.length === 0 && <p className="text-slate-500">No orders yet.</p>}
         </div>
       </section>
 
       <section className="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
-        <h2 className="font-bold text-sm mb-3">AI Agent Activity</h2>
+        <h2 className="font-bold text-sm mb-3">AI Agent Activity (Last 20 Runs)</h2>
         <div className="space-y-1.5 text-xs text-slate-300">
           {logs.map((l) => (
             <p key={l.id}>{new Date(l.created_at).toLocaleString()} — {l.agent_name}: +{l.products_added} products ({l.note})</p>

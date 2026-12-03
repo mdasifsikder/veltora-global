@@ -1,10 +1,11 @@
 export default function robots() {
+  const base = process.env.NEXT_PUBLIC_SITE_URL || 'https://veltora.global';
   return {
     rules: {
       userAgent: '*',
       allow: '/',
       disallow: '/admin',
     },
-    sitemap: 'https://vercel.app',
+    sitemap: `${base}/sitemap.xml`,
   };
 }

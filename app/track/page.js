@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import AdBanner from '../../components/AdBanner';
+import { Package, Globe2 } from 'lucide-react';
 
 export default function TrackOrderPage() {
   const [query, setQuery] = useState('');
@@ -27,7 +29,9 @@ export default function TrackOrderPage() {
         <div className="flex justify-between items-center border-b pb-3">
           <div>
             <h1 className="text-lg font-black text-slate-900">Global Shipment Tracker</h1>
-            <p className="text-[11px] text-slate-500">Live supplier & courier tracking updates</p>
+            <p className="text-[11px] text-slate-500 flex items-center gap-1">
+              <Globe2 className="w-3 h-3 text-emerald-600" /> Insured worldwide courier tracking
+            </p>
           </div>
           <a href="/" className="text-xs bg-slate-900 text-white px-3.5 py-1.5 rounded-full font-bold">Store</a>
         </div>
@@ -65,7 +69,9 @@ export default function TrackOrderPage() {
                   <p className="font-bold text-slate-800">Amount Paid: ${Number(o.total_paid).toFixed(2)}</p>
                   {o.tracking_code && (
                     <div className="pt-1 border-t flex justify-between items-center">
-                      <span className="text-[11px] text-slate-500">Tracking: <b>{o.tracking_code}</b></span>
+                      <span className="text-[11px] text-slate-500 flex items-center gap-1">
+                        <Package className="w-3 h-3 text-slate-400" /> Tracking: <b>{o.tracking_code}</b>
+                      </span>
                       <a
                         href={`https://www.17track.net/en/track?nums=${encodeURIComponent(o.tracking_code)}`}
                         target="_blank"
@@ -81,6 +87,8 @@ export default function TrackOrderPage() {
             )}
           </div>
         )}
+
+        <AdBanner slot="track-page" className="pt-2 border-t" label="Sponsored" />
       </div>
     </div>
   );
