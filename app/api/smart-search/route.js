@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { NextResponse } from 'next/server';
 import { supabase } from '../../../lib/supabase';
+import { getActivePartners, productWithPartner } from '../../../lib/partners';
 
 const SEED_PHOTO = 'https://images.pexels.com/photos/3921817/pexels-photo-3921817.jpeg?auto=compress&cs=tinysrgb&h=650&w=940';
 
@@ -36,20 +37,21 @@ export async function POST(req) {
       const res = await model.generateContent(parts);
       const clean = res.response.text().replace(/\`\`\`json|\`\`\`/g, '').trim();
       const parsed = JSON.parse(clean);
+      const partners = await getActivePartners();
       items = parsed.map((p, i) => {
         const base = Number(p.supplier_price || 20);
-        return {
+        const raw = {
           id: `live-${Date.now()}-${i}`,
           title: p.title,
           description: p.description,
           category: p.category || 'Tech Gadgets',
           supplier_price: base,
           selling_price: Number((base * 1.45).toFixed(2)),
-          affiliate_url: typeof p.affiliate_url === 'string' ? p.affiliate_url : '',
           rating: Number((4.5 + Math.random() * 0.5).toFixed(1)),
           review_count: Math.floor(120 + Math.random() * 800),
           image_url: photoFor(p.category)
         };
+        return productWithPartner(raw, partners);
       });
     }
   } catch {}
