@@ -57,6 +57,18 @@ function StoreFront() {
   });
   const [receipt, setReceipt] = useState(null);
   const [placing, setPlacing] = useState(false);
+  const [trxId, setTrxId] = useState('');
+
+  const [paySettings, setPaySettings] = useState({});
+  useEffect(() => {
+    supabase.from('payment_settings').select('key,value').then(({ data }) => {
+      if (data) {
+        const map = {};
+        data.forEach((row) => { map[row.key] = row.value; });
+        setPaySettings(map);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     supabase
@@ -146,17 +158,20 @@ function StoreFront() {
   const submitOrder = async (e) => {
     e.preventDefault();
     if (cart.length === 0 || placing) return;
+    const needsTrx = cust.payment.startsWith('bKash') || cust.payment.startsWith('Nagad') || cust.payment.startsWith('Bank');
+    if (needsTrx && !trxId.trim()) return;
     setPlacing(true);
     const trackingCode = 'VLT-' + Math.floor(10000 + Math.random() * 90000);
     for (const p of cart) {
       await fetch('/api/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ product: p, customer: cust, trackingCode })
+        body: JSON.stringify({ product: p, customer: { ...cust, currency }, trackingCode, trxId })
       });
     }
     setReceipt({ code: trackingCode, total: total.toFixed(2) });
     setCart([]);
+    setTrxId('');
     setPlacing(false);
   };
 
@@ -324,13 +339,55 @@ function StoreFront() {
                     <input required placeholder="Full Shipping Address" className="w-full border p-2 rounded text-xs" onChange={(e) => setCust({ ...cust, address: e.target.value })} />
                     <div className="border p-2 rounded text-xs bg-slate-50 flex items-center justify-between">
                       <span className="flex items-center gap-1 font-bold text-slate-700"><CreditCard className="w-3.5 h-3.5 text-indigo-600" /> Payment</span>
-                      <select className="bg-transparent font-bold text-indigo-600 outline-none" onChange={(e) => setCust({ ...cust, payment: e.target.value })}>
-                        <option>Global Credit / Debit Card</option>
-                        <option>PayPal / Payoneer</option>
-                        <option>Apple Pay / Google Pay</option>
-                        <option>Crypto / USDT</option>
+                      <select
+                        className="bg-transparent font-bold text-indigo-600 outline-none"
+                        value={cust.payment}
+                        onChange={(e) => { setCust({ ...cust, payment: e.target.value }); setTrxId(''); }}
+                      >
+                        {['Global Credit / Debit Card (Payoneer)', 'PayPal / Payoneer', 'Apple Pay / Google Pay', 'Crypto / USDT',
+                          'bKash (Bangladesh)', 'Nagad (Bangladesh)', 'Bank Transfer (Bangladesh)'
+                        ].map((m) => <option key={m}>{m}</option>)}
                       </select>
                     </div>
+                    {cust.payment.startsWith('bKash') && paySettings.bkash_number && (
+                      <div className="bg-pink-50 border border-pink-200 rounded-lg p-2.5 text-[11px] space-y-1.5">
+                        <p className="font-bold text-pink-700">Send {formatPrice(total, 'USD')} to bKash:</p>
+                        <p className="font-black text-pink-900 text-sm select-all">{paySettings.bkash_number}</p>
+                        <input required placeholder="Enter bKash Transaction ID (TrxID)" value={trxId}
+                          onChange={(e) => setTrxId(e.target.value)}
+                          className="w-full border border-pink-300 p-1.5 rounded text-xs outline-none" />
+                      </div>
+                    )}
+                    {cust.payment.startsWith('Nagad') && paySettings.nagad_number && (
+                      <div className="bg-orange-50 border border-orange-200 rounded-lg p-2.5 text-[11px] space-y-1.5">
+                        <p className="font-bold text-orange-700">Send {formatPrice(total, 'USD')} to Nagad:</p>
+                        <p className="font-black text-orange-900 text-sm select-all">{paySettings.nagad_number}</p>
+                        <input required placeholder="Enter Nagad Transaction ID (TrxID)" value={trxId}
+                          onChange={(e) => setTrxId(e.target.value)}
+                          className="w-full border border-orange-300 p-1.5 rounded text-xs outline-none" />
+                      </div>
+                    )}
+                    {cust.payment.startsWith('Bank') && paySettings.bank_account && (
+                      <div className="bg-sky-50 border border-sky-200 rounded-lg p-2.5 text-[11px] space-y-1.5">
+                        <p className="font-bold text-sky-700">Bank Transfer details:</p>
+                        <p className="text-sky-900 whitespace-pre-line select-all">{paySettings.bank_account}</p>
+                        <input required placeholder="Enter Bank Reference / Slip Number" value={trxId}
+                          onChange={(e) => setTrxId(e.target.value)}
+                          className="w-full border border-sky-300 p-1.5 rounded text-xs outline-none" />
+                      </div>
+                    )}
+                    {cust.payment.startsWith('Crypto') && paySettings.usdt_wallet && (
+                      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 text-[11px] space-y-1.5">
+                        <p className="font-bold text-emerald-700">Send USDT to:</p>
+                        <p className="text-emerald-900 break-all select-all">{paySettings.usdt_wallet}</p>
+                      </div>
+                    )}
+                    {(cust.payment.includes('Payoneer') || cust.payment.includes('Global Credit')) && paySettings.payoneer_link && (
+                      <a href={paySettings.payoneer_link} target="_blank" rel="noreferrer"
+                        className="block text-center bg-slate-900 text-white py-2 rounded-lg text-xs font-bold">
+                        Pay {formatPrice(total, 'USD')} via Payoneer →
+                      </a>
+                    )}
                     <button disabled={placing} className="w-full bg-emerald-600 text-white py-2.5 rounded-lg font-bold text-xs shadow flex items-center justify-center gap-1.5">
                       <ShieldCheck className="w-4 h-4" />
                       {placing ? 'Processing Securely...' : `Complete Order • ${formatPrice(total, currency)}`}

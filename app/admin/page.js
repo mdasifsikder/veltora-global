@@ -16,6 +16,10 @@ export default function RealPhotoAdmin() {
     supplier_price: '', selling_price: '', image_url: '', affiliate_url: ''
   });
   const [msg, setMsg] = useState('');
+  const [pay, setPay] = useState({
+    payoneer_email: '', payoneer_link: '', bkash_number: '',
+    nagad_number: '', bank_account: '', usdt_wallet: ''
+  });
 
   async function login(e) {
     e.preventDefault();
@@ -38,6 +42,12 @@ export default function RealPhotoAdmin() {
     const { data: l } = await supabase.from('agent_logs')
       .select('*').order('created_at', { ascending: false }).limit(20);
     setLogs(l || []);
+    const { data: ps } = await supabase.from('payment_settings').select('key,value');
+    if (ps) {
+      const map = { payoneer_email: '', payoneer_link: '', bkash_number: '', nagad_number: '', bank_account: '', usdt_wallet: '' };
+      ps.forEach((row) => { if (map[row.key] !== undefined) map[row.key] = row.value; });
+      setPay(map);
+    }
   }
 
   useEffect(() => { if (auth) loadAll(); }, [auth]);
@@ -119,6 +129,15 @@ export default function RealPhotoAdmin() {
     setTimeout(() => setMsg(''), 2000);
   }
 
+  async function savePaySettings(e) {
+    e.preventDefault();
+    for (const [key, value] of Object.entries(pay)) {
+      await supabase.from('payment_settings').upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    }
+    setMsg('Payment settings saved! Checkout now shows your live details.');
+    setTimeout(() => setMsg(''), 3000);
+  }
+
   async function updateOrder(id, fields) {
     await supabase.from('orders').update(fields).eq('id', id);
     loadAll();
@@ -169,6 +188,41 @@ export default function RealPhotoAdmin() {
             <p className={`font-black text-lg ${color}`}>{value}</p>
           </div>
         ))}
+      </section>
+
+      <section className="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+        <h2 className="font-bold text-sm mb-1">Payment Settings</h2>
+        <p className="text-[10px] text-slate-400 mb-3">Buyers see these details at checkout. Empty fields hide that payment option automatically.</p>
+        <form onSubmit={savePaySettings} className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          {[
+            ['payoneer_email', 'Payoneer Email (receives global card payments)'],
+            ['payoneer_link', 'Payoneer Payment Link (https://payoneer.com/...)'],
+            ['bkash_number', 'bKash Merchant / Personal Number (01XXXXXXXXX)'],
+            ['nagad_number', 'Nagad Merchant / Personal Number (01XXXXXXXXX)'],
+            ['bank_account', 'Bank Transfer Details (bank, account name, number, branch)'],
+            ['usdt_wallet', 'USDT Wallet Address (TRC20/ERC20)']
+          ].map(([key, label]) => (
+            <div key={key} className="space-y-1">
+              <label className="text-slate-400 text-[10px]">{label}</label>
+              {key === 'bank_account' ? (
+                <textarea
+                  value={pay[key]}
+                  onChange={(e) => setPay({ ...pay, [key]: e.target.value })}
+                  className="bg-slate-800 p-2 rounded-lg outline-none w-full" rows={2}
+                />
+              ) : (
+                <input
+                  value={pay[key]}
+                  onChange={(e) => setPay({ ...pay, [key]: e.target.value })}
+                  className="bg-slate-800 p-2 rounded-lg outline-none w-full"
+                />
+              )}
+            </div>
+          ))}
+          <div className="sm:col-span-2">
+            <button className="bg-emerald-600 py-2 px-4 rounded-lg font-bold">Save Payment Settings</button>
+          </div>
+        </form>
       </section>
 
       {msg && <p className="bg-emerald-900/50 text-emerald-300 text-xs p-2.5 rounded-lg">{msg}</p>}
@@ -249,7 +303,7 @@ export default function RealPhotoAdmin() {
                   {['Order Confirmed', 'Dispatched to Supplier', 'In Transit', 'Delivered'].map((s) => <option key={s}>{s}</option>)}
                 </select>
               </div>
-              <p className="text-slate-400">{o.customer_email} • {o.payment_method}</p>
+              <p className="text-slate-400">{o.customer_email} • {o.payment_method}{o.trx_id ? ` • TrxID: ${o.trx_id}` : ''}</p>
               <p className="text-slate-400">{o.shipping_address}</p>
               <div className="flex items-center gap-2">
                 <input
