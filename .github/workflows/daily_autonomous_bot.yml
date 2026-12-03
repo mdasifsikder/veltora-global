@@ -9,5 +9,9 @@ jobs:
     steps:
       - name: Trigger Autonomous Product Agent on Veltora Global
         run: |
-          curl -f -s "https://vercel.app"
-          
+          SITE="${{ secrets.VELTORA_SITE_URL }}"
+          if [ -z "$SITE" ]; then
+            echo "VELTORA_SITE_URL secret not set; skipping agent run."
+            exit 0
+          fi
+          curl -f -s --max-time 120 "${SITE}/api/agent-run" || echo "Agent run failed; will retry next cycle."

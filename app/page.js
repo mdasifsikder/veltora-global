@@ -15,13 +15,15 @@ const CATS = [
   'Software & AI'
 ];
 
+const FALLBACK_IMG =
+  'https://images.pexels.com/photos/3921817/pexels-photo-3921817.jpeg?auto=compress&cs=tinysrgb&h=650&w=940';
+
 const getProductImg = (p) => {
   const imgUrl = p.image_url || p.image || p.thumbnail || p.img;
   if (imgUrl && typeof imgUrl === 'string' && (imgUrl.startsWith('http') || imgUrl.startsWith('data:image'))) {
     return imgUrl;
   }
-  const title = encodeURIComponent((p.title || 'Veltora Product').slice(0, 22));
-  return `https://placehold.co{title}`;
+  return FALLBACK_IMG;
 };
 
 export default function HomePage() {
@@ -34,10 +36,7 @@ export default function HomePage() {
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [cust, setCust] = useState({
-    name: '',
-    email: '',
-    country: '',
-    address: '',
+    name: '', email: '', country: '', address: '',
     payment: 'Payoneer / Global Card'
   });
   const [receipt, setReceipt] = useState(null);
@@ -57,13 +56,8 @@ export default function HomePage() {
   }, []);
 
   const list = items.filter((p) => {
-    const pCat = (p.category || '').toLowerCase();
-    const selCat = cat.toLowerCase();
-    const matchCat =
-      cat === 'All' ||
-      pCat === selCat ||
-      (selCat.includes('home') && pCat.includes('home'));
-    return matchCat;
+    if (cat === 'All') return true;
+    return (p.category || '').toLowerCase() === cat.toLowerCase();
   });
 
   const handleSearch = async (e) => {
@@ -143,12 +137,10 @@ export default function HomePage() {
         body: JSON.stringify({ product: p, customer: cust, trackingCode })
       });
     }
-    setReceipt({
-      code: trackingCode,
-      total: total.toFixed(2)
-    });
+    setReceipt({ code: trackingCode, total: total.toFixed(2) });
     setCart([]);
   };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <header className="bg-slate-900 text-white p-4 sticky top-0 z-40 shadow-md">
@@ -218,6 +210,10 @@ export default function HomePage() {
               {searching ? 'Searching Global Suppliers & Calculating Commission...' : 'Loading Live Products...'}
             </p>
           </div>
+        ) : list.length === 0 ? (
+          <div className="bg-white border rounded-xl p-8 text-center text-sm text-slate-500">
+            No products found in this category yet.
+          </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {list.map((p) => (
@@ -226,10 +222,7 @@ export default function HomePage() {
                   <img
                     src={getProductImg(p)}
                     alt={p.title}
-                    onError={(e) => {
-                      e.target.onerror = null;
-                      e.target.src = `https://placehold.co{encodeURIComponent((p.title || 'Product').slice(0, 20))}`;
-                    }}
+                    onError={(e) => { e.target.onerror = null; e.target.src = FALLBACK_IMG; }}
                     className="w-full h-48 object-cover bg-slate-100"
                   />
                   <span className="absolute top-2 left-2 bg-slate-900/80 text-white text-[10px] px-2 py-0.5 rounded-full">
@@ -261,6 +254,7 @@ export default function HomePage() {
           </div>
         )}
       </main>
+
       {cartOpen && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-4 relative max-h-[90vh] overflow-y-auto">
@@ -324,4 +318,4 @@ export default function HomePage() {
       </footer>
     </div>
   );
-                    }
+}
