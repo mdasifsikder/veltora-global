@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { NextResponse } from 'next/server';
 import { supabase } from '../../../lib/supabase';
+import { getActivePartners, productWithPartner } from '../../../lib/partners';
 
 const SEED_PHOTO = 'https://images.pexels.com/photos/3921817/pexels-photo-3921817.jpeg?auto=compress&cs=tinysrgb&h=650&w=940';
 
@@ -25,19 +26,20 @@ export async function GET() {
       const res = await model.generateContent(p);
       const clean = res.response.text().replace(/\`\`\`json|\`\`\`/g, '').trim();
       const parsed = JSON.parse(clean);
+      const partners = await getActivePartners();
       items = parsed.map((x) => {
         const base = Number(x.supplier_price || 25);
-        return {
+        const raw = {
           title: x.title,
           description: x.description,
           category: x.category || 'Tech Gadgets',
           supplier_price: base,
           selling_price: Number((base * 1.45).toFixed(2)),
-          affiliate_url: typeof x.affiliate_url === 'string' ? x.affiliate_url : '',
           rating: Number((4.5 + Math.random() * 0.5).toFixed(1)),
           review_count: Math.floor(120 + Math.random() * 800),
           image_url: photoFor(x.category)
         };
+        return productWithPartner(raw, partners);
       });
     }
 
@@ -46,7 +48,7 @@ export async function GET() {
       await supabase.from('agent_logs').insert([{
         agent_name: 'product-discovery',
         products_added: items.length,
-        note: 'gemini-2.5-flash global dropshipping & affiliate discovery'
+        note: `gemini-2.5-flash discovery across ${(await getActivePartners()).length} active partners`
       }]);
     }
 

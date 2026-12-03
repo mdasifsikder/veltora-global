@@ -16,6 +16,11 @@ export default function RealPhotoAdmin() {
     supplier_price: '', selling_price: '', image_url: '', affiliate_url: ''
   });
   const [msg, setMsg] = useState('');
+  const [partners, setPartners] = useState([]);
+  const [newPartner, setNewPartner] = useState({
+    name: '', base_url: '', tracking_id: '', tracking_param: 'tag',
+    category_specialty: 'All', commission_pct: ''
+  });
   const [pay, setPay] = useState({
     payoneer_email: '', payoneer_link: '', bkash_number: '',
     nagad_number: '', bank_account: '', usdt_wallet: ''
@@ -42,6 +47,9 @@ export default function RealPhotoAdmin() {
     const { data: l } = await supabase.from('agent_logs')
       .select('*').order('created_at', { ascending: false }).limit(20);
     setLogs(l || []);
+    const { data: ap } = await supabase.from('affiliate_partners')
+      .select('*').order('created_at', { ascending: false });
+    setPartners(ap || []);
     const { data: ps } = await supabase.from('payment_settings').select('key,value');
     if (ps) {
       const map = { payoneer_email: '', payoneer_link: '', bkash_number: '', nagad_number: '', bank_account: '', usdt_wallet: '' };
@@ -129,6 +137,40 @@ export default function RealPhotoAdmin() {
     setTimeout(() => setMsg(''), 2000);
   }
 
+  async function addPartner(e) {
+    e.preventDefault();
+    if (!newPartner.name.trim() || !newPartner.base_url.trim()) {
+      setMsg('Partner name and base URL are required!');
+      return;
+    }
+    const { error } = await supabase.from('affiliate_partners').insert([{
+      name: newPartner.name.trim(),
+      base_url: newPartner.base_url.trim(),
+      tracking_id: (newPartner.tracking_id || '').trim(),
+      tracking_param: (newPartner.tracking_param || 'tag').trim() || 'tag',
+      category_specialty: newPartner.category_specialty || 'All',
+      commission_pct: Number(newPartner.commission_pct || 5),
+      active: true
+    }]);
+    if (error) { setMsg('Error adding partner: ' + error.message); return; }
+    setMsg(`Partner "${newPartner.name}" added! AI agents will now discover products for it.`);
+    setNewPartner({ name: '', base_url: '', tracking_id: '', tracking_param: 'tag', category_specialty: 'All', commission_pct: '' });
+    loadAll();
+    setTimeout(() => setMsg(''), 3500);
+  }
+
+  async function togglePartner(p) {
+    await supabase.from('affiliate_partners').update({ active: !p.active }).eq('id', p.id);
+    loadAll();
+  }
+
+  async function deletePartner(id) {
+    await supabase.from('affiliate_partners').delete().eq('id', id);
+    setMsg('Partner removed.');
+    loadAll();
+    setTimeout(() => setMsg(''), 2000);
+  }
+
   async function savePaySettings(e) {
     e.preventDefault();
     for (const [key, value] of Object.entries(pay)) {
@@ -188,6 +230,71 @@ export default function RealPhotoAdmin() {
             <p className={`font-black text-lg ${color}`}>{value}</p>
           </div>
         ))}
+      </section>
+
+      <section className="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+        <div className="flex justify-between items-center mb-1">
+          <h2 className="font-bold text-sm">Affiliate & Dropshipping Partners ({partners.length})</h2>
+        </div>
+        <p className="text-[10px] text-slate-400 mb-3">
+          Add unlimited networks. Active partners with the highest commission are auto-matched to new AI-discovered products.
+        </p>
+
+        <form onSubmit={addPartner} className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-slate-800/40 p-3 rounded-xl mb-3">
+          <input required placeholder="Partner Name (e.g. Amazon Associates)" value={newPartner.name}
+            onChange={(e) => setNewPartner({ ...newPartner, name: e.target.value })}
+            className="bg-slate-800 p-2 rounded-lg outline-none" />
+          <input required placeholder="Base Search/Product URL (https://...)" value={newPartner.base_url}
+            onChange={(e) => setNewPartner({ ...newPartner, base_url: e.target.value })}
+            className="bg-slate-800 p-2 rounded-lg outline-none sm:col-span-2" />
+          <input placeholder="Your Tracking ID" value={newPartner.tracking_id}
+            onChange={(e) => setNewPartner({ ...newPartner, tracking_id: e.target.value })}
+            className="bg-slate-800 p-2 rounded-lg outline-none" />
+          <input placeholder="Tracking Parameter (e.g. tag, aff_id)" value={newPartner.tracking_param}
+            onChange={(e) => setNewPartner({ ...newPartner, tracking_param: e.target.value })}
+            className="bg-slate-800 p-2 rounded-lg outline-none" />
+          <select value={newPartner.category_specialty}
+            onChange={(e) => setNewPartner({ ...newPartner, category_specialty: e.target.value })}
+            className="bg-slate-800 p-2 rounded-lg outline-none">
+            {['All', 'Fashion & Shirts', 'Tech Gadgets', 'Watches & Luxury', 'Home & Lifestyle', 'Software & AI'].map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+          <input type="number" step="0.1" min="0" max="90" placeholder="Avg Commission % (e.g. 6)" value={newPartner.commission_pct}
+            onChange={(e) => setNewPartner({ ...newPartner, commission_pct: e.target.value })}
+            className="bg-slate-800 p-2 rounded-lg outline-none" />
+          <div className="flex items-end">
+            <button className="bg-amber-400 text-black py-2 px-4 rounded-lg font-black">+ Add New Partner</button>
+          </div>
+        </form>
+
+        <div className="space-y-2 text-xs">
+          {partners.map((p) => (
+            <div key={p.id} className="flex flex-wrap justify-between items-center bg-slate-800/60 p-2.5 rounded-lg gap-2">
+              <div className="min-w-0">
+                <p className="font-bold">
+                  {p.name}
+                  <span className={`ml-2 px-1.5 py-0.5 rounded text-[10px] ${p.active ? 'bg-emerald-900 text-emerald-300' : 'bg-slate-700 text-slate-400'}`}>
+                    {p.active ? 'Active' : 'Paused'}
+                  </span>
+                  {p.category_specialty !== 'All' && (
+                    <span className="ml-1.5 text-[10px] text-indigo-300">{p.category_specialty} specialist</span>
+                  )}
+                </p>
+                <p className="text-slate-400 truncate">{p.base_url} • {p.commission_pct}% • ?{p.tracking_param}={p.tracking_id || '(no id)'}</p>
+              </div>
+              <div className="flex gap-1.5 flex-shrink-0">
+                <button onClick={() => togglePartner(p)} className="bg-slate-700 px-2.5 py-1 rounded font-bold">
+                  {p.active ? 'Pause' : 'Activate'}
+                </button>
+                <button onClick={() => deletePartner(p.id)} className="bg-red-600 px-2.5 py-1 rounded font-bold">Remove</button>
+              </div>
+            </div>
+          ))}
+          {partners.length === 0 && (
+            <p className="text-slate-500">No partners yet. Add one above and the AI agents start attaching your tracking links automatically.</p>
+          )}
+        </div>
       </section>
 
       <section className="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
