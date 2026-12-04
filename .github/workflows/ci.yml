@@ -2,7 +2,10 @@ name: Veltora CI
 on:
   pull_request:
   push:
-    branches: [main, audit/veltora-readonly-review]
+    branches:
+      - main
+      - audit/veltora-readonly-review
+      - feature/marketing-autopilot-ad-banner
 jobs:
   build:
     runs-on: ubuntu-latest
