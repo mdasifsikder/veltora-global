@@ -21,6 +21,7 @@ export default function Storefront(){
     <a href="#catalog" className="hidden rounded-full bg-[#2457e6] px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/20 transition hover:bg-[#1744c7] sm:inline-flex">Explore products <ExternalLink size={14} className="ml-2"/></a>
    </div>
   </header>
+  <AdSenseBanner />
   <section className="relative isolate overflow-hidden bg-[#101d35] text-white">
    <div className="pointer-events-none absolute inset-0 -z-10"><div className="absolute -right-32 -top-48 h-[34rem] w-[34rem] rounded-full bg-[#2457e6]/30 blur-3xl"/><div className="absolute -bottom-64 left-1/4 h-[28rem] w-[28rem] rounded-full bg-cyan-400/10 blur-3xl"/></div>
    <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:py-20 lg:grid-cols-[1.1fr_.9fr] lg:px-8 lg:py-24">
