@@ -25,10 +25,11 @@ export async function GET(req) {
     tasks: db.from('ai_tasks').select('*').order('created_at', { ascending: false }).limit(100),
     logs: db.from('agent_logs').select('*').order('created_at', { ascending: false }).limit(50),
     clicks: db.from('affiliate_clicks').select('*').order('clicked_at', { ascending: false }).limit(100),
-    conversions: db.from('affiliate_conversions').select('*').order('created_at', { ascending: false }).limit(200)
+    conversions: db.from('affiliate_conversions').select('*').order('created_at', { ascending: false }).limit(200),
+    agents: db.from('agent_settings').select('*').order('display_name', { ascending: true })
   };
   if (type !== 'overview' && !queries[type]) return fail('Unknown data type.');
-  const selected = type === 'overview' ? ['products','partners','tasks','logs','clicks','conversions'] : [type];
+  const selected = type === 'overview' ? ['products','partners','tasks','logs','clicks','conversions','agents'] : [type];
   const entries = await Promise.all(selected.map(async key => [key, await queries[key]]));
   const data = Object.fromEntries(entries.map(([key, result]) => [key, result.data || []]));
   const error = entries.find(([, result]) => result.error)?.[1].error;
@@ -140,6 +141,16 @@ export async function PATCH(req) {
   if (response) return response;
   try {
     const body = await req.json();
+    if (body.type === 'agent-control') {
+      const allowed = ['ceo-orchestrator','affiliate-auditor','catalog-manager','analytics-agent','security-auditor','market-research','product-research','supplier-verification','seo-agent','content-agent','social-agent','traffic-growth','developer-agent'];
+      if (!allowed.includes(body.id) || typeof body.enabled !== 'boolean') return fail('Invalid agent control request.');
+      const { data: agent, error: lookupError } = await db.from('agent_settings').select('id,integration_status').eq('id', body.id).single();
+      if (lookupError || !agent) return fail('Agent configuration not found.', 404);
+      if (body.enabled && agent.integration_status !== 'ready') return fail('This agent cannot be enabled until its required integration or owner approval is completed.', 409);
+      const { data, error } = await db.from('agent_settings').update({ enabled: body.enabled, updated_at: new Date().toISOString() }).eq('id', body.id).select().single();
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ agent: data });
+    }
     if (body.type === 'conversion-status') {
       if (!['pending','approved','rejected'].includes(body.status)) return fail('Invalid conversion status.');
       const { data, error } = await db.from('affiliate_conversions').update({
