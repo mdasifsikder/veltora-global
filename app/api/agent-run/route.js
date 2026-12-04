@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
 export const runtime='nodejs';
-function authorized(req){const token=cookies().get(adminCookieName())?.value;if(verifyAdminSession(token))return true;const secret=process.env.CRON_SECRET;const auth=req.headers.get('authorization')||'';return !!secret&&safeEqual(auth,`Bearer ${secret}`);}
+function authorized(req){
+ const token=cookies().get(adminCookieName())?.value;
+ if(verifyAdminSession(token))return true;
+ const secret=process.env.CRON_SECRET,auth=req.headers.get('authorization')||'';
+ return !!secret&&safeEqual(auth,`Bearer ${secret}`);
+}
 export async function GET(){return NextResponse.json({error:'Use POST to run queued tasks.'},{status:405});}
 export async function POST(req){
  if(!authorized(req))return NextResponse.json({error:'Unauthorized'},{status:401});
@@ -13,7 +18,8 @@ export async function POST(req){
   const results=[];
   for(const task of tasks||[]){
    await db.from('ai_tasks').update({status:'running',updated_at:new Date().toISOString()}).eq('id',task.id);
-   const command=task.command.toLowerCase();let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
+   const command=String(task.command||'').toLowerCase();
+   let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
    if(/affiliate|tracking link|deep link|link audit|link check/.test(command)){
     agent='affiliate-auditor';
     const {data:products,error:e}=await db.from('products').select('id,title,affiliate_url,is_published').limit(1000);if(e)throw e;
@@ -22,7 +28,7 @@ export async function POST(req){
     status='completed';result=`Affiliate link audit complete. Products checked: ${products?.length||0}. HTTPS affiliate links: ${(products||[]).length-invalid.length}. Invalid or missing links: ${invalid.length}. Draft products: ${drafts.length}. No product records were changed.`;
    }else if(/catalog|product inventory|product report/.test(command)){
     agent='catalog-manager';const {data:p,error:e}=await db.from('products').select('id,is_published');if(e)throw e;
-    const total=p?.length||0,published=(p||[]).filter(x=>x.is_published!==false).length;status='completed';result=`Catalog report complete. Total products: ${total}. Published: ${published}. Draft: ${total-published}. Read-only report; no records changed.`;
+    const total=p?.length||0,published=(p||[]).filter(x=>x.is_published===true).length;status='completed';result=`Catalog report complete. Total products: ${total}. Published: ${published}. Draft: ${total-published}. Read-only report; no records changed.`;
    }else if(/click|traffic|analytics|performance report/.test(command)){
     agent='analytics-agent';const {data:c,error:e}=await db.from('affiliate_clicks').select('id,clicked_at');if(e)throw e;
     status='completed';result=`Affiliate click report complete. Recorded outbound clicks: ${c?.length||0}. Approved conversions and commission income are not available unless imported from the affiliate network.`;
@@ -30,7 +36,7 @@ export async function POST(req){
     agent='security-auditor';status='needs_approval';result='Security review requires a separate verified database-policy inspection. No settings were changed.';
    }
    await db.from('ai_tasks').update({agent_name:agent,status,result,updated_at:new Date().toISOString()}).eq('id',task.id);
-   if(status==='completed')await db.from('agent_logs').insert({agent_name:agent,products_added:0,note:result});
+   if(status==='completed')await db.from('agent_logs').insert({agent_name:agent,action_summary:result});
    results.push({id:task.id,agent,status,result});
   }
   return NextResponse.json({ok:true,processed:results.length,results});
