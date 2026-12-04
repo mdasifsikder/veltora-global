@@ -35,8 +35,46 @@ export default function OwnerNetworksPage() {
   const [credentialBusy, setCredentialBusy] = useState(false);
 
   const load = async () => {
-    const result = await request('/api/admin/networks');
+    const [result, credentialResult] = await Promise.all([
+      request('/api/admin/networks'),
+      request('/api/admin/networks/credentials')
+    ]);
     setNetworks(result.networks || []);
+    setCredentialStatuses(credentialResult.credentials || []);
+  };
+  const openCredentials = network => {
+    setCredentialTarget(network);
+    setCredentialDraft({});
+    setError('');
+    setNotice('');
+  };
+  const saveCredentials = async event => {
+    event.preventDefault();
+    if (!credentialTarget) return;
+    setCredentialBusy(true); setError(''); setNotice('');
+    try {
+      await request('/api/admin/networks/credentials', {
+        method:'PUT',
+        body:JSON.stringify({ network_account_id:credentialTarget.id, credentials:credentialDraft })
+      });
+      setCredentialTarget(null); setCredentialDraft({});
+      setNotice('Encrypted credentials saved. Provider authentication is not yet verified.');
+      await load();
+    } catch (err) { setError(err.message); }
+    finally { setCredentialBusy(false); }
+  };
+  const removeCredentials = async network => {
+    if (!window.confirm('Clear the encrypted API/feed credentials for '+network.display_name+'?')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await request('/api/admin/networks/credentials', {
+        method:'DELETE',
+        body:JSON.stringify({ network_account_id:network.id })
+      });
+      setNotice('Encrypted credentials cleared for '+network.display_name+'.');
+      await load();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
   };
   useEffect(() => {
     request('/api/auth').then(async result => {
@@ -83,7 +121,7 @@ export default function OwnerNetworksPage() {
   return <main className="min-h-screen bg-slate-950 text-white">
     <header className="border-b border-slate-800 bg-slate-950"><div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5"><div><p className="text-xs font-black tracking-[.2em] text-amber-400">VELTORA GLOBAL</p><h1 className="mt-1 text-xl font-black">Multi-Network Control</h1></div><a href="/" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs"><ArrowLeft size={15}/> Store</a></div></header>
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6">
-      <section className="rounded-2xl border border-amber-700/40 bg-slate-900 p-5"><div className="flex items-center gap-3"><Network className="text-amber-400"/><h2 className="text-lg font-bold">One dashboard, multiple affiliate networks</h2></div><p className="mt-2 text-sm leading-6 text-slate-300">Manage multiple publisher accounts independently. Each network keeps its own approval status, publisher ID and enable switch. A network is not treated as connected just because its signup link is listed.</p><p className="mt-2 text-xs leading-5 text-amber-200">Security: this panel stores account reference details only. Never enter passwords, OTPs, API secrets, access tokens, bank details or identity documents here. Real API/OAuth connections must be added separately for each provider.</p></section>
+      <section className="rounded-2xl border border-amber-700/40 bg-slate-900 p-5"><div className="flex items-center gap-3"><Network className="text-amber-400"/><h2 className="text-lg font-bold">One dashboard, multiple affiliate networks</h2></div><p className="mt-2 text-sm leading-6 text-slate-300">Manage multiple publisher accounts independently. Each network keeps its own approval status, publisher ID and enable switch. A network is not treated as connected just because its signup link is listed.</p><p className="mt-2 text-xs leading-5 text-amber-200">Security: API credentials can only be entered in the dedicated encrypted setup form. Never enter account passwords, OTPs, bank details or identity documents. Provider authentication and data sync remain separate steps.</p></section>
       {error && <div className="rounded-xl border border-red-900 bg-red-950/50 p-3 text-sm text-red-300">{error}</div>}
       {notice && <div className="rounded-xl border border-emerald-900 bg-emerald-950/40 p-3 text-sm text-emerald-300">{notice}</div>}
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Affiliate account directory</h2><p className="text-xs text-slate-400">{networks.length} network account records · {networks.filter(n=>n.enabled).length} enabled</p></div><div className="flex gap-2"><button onClick={()=>load().catch(e=>setError(e.message))} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs"><RefreshCw size={14}/> Refresh</button><button onClick={()=>setShowForm(!showForm)} className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950"><PlusCircle size={14}/> Add network</button></div></div>
