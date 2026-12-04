@@ -24,7 +24,7 @@ Generate random secrets with a password manager or a secure local generator. Nev
 
 ## Database setup
 
-Apply the SQL migration files in `supabase/migrations` to the same Supabase project, in timestamp order. The newest migration, `20261204100000_secure_affiliate_platform.sql`, restricts public database access: the public can read the product catalog, while product management, partner records, task queues, click records, customer leads and historical orders are server-only.
+Apply the SQL migration files in `supabase/migrations` to the same Supabase project, in timestamp order. The migrations `20261204100000_secure_affiliate_platform.sql`, `20261204110000_limit_public_product_columns.sql` and `20261204120000_affiliate_conversion_ledger.sql` establish the secure affiliate platform: public visitors can read only storefront-safe product columns, while supplier costs, product management, partner records, task queues, click records, conversion records, customer leads and historical orders are server-only.
 
 The newest migration is a security boundary. Do not deploy the new admin panel without applying it and setting `SUPABASE_SERVICE_ROLE_KEY`. Existing payment/order tables are retained for historical compatibility but are no longer part of the Veltora customer journey.
 
