@@ -4,7 +4,7 @@ import { Search, ExternalLink, Sparkles, ShieldCheck, Globe2, Menu, X } from 'lu
 import { supabase } from '../lib/supabase';
 
 const CATEGORIES=['All','Fashion & Shirts','Tech Gadgets','Watches & Luxury','Home & Lifestyle','Software & AI'];
-const FALLBACK='https://images.pexels.com/photos/3921817/pexels-photo-3921817.jpeg?auto=compress&cs=tinysrgb&w=900';
+const FALLBACK='https://placehold.co/600x450/e2e8f0/64748b?text=Product+image+not+available';
 export default function Storefront(){
  const [products,setProducts]=useState([]),[loading,setLoading]=useState(true),[query,setQuery]=useState(''),[category,setCategory]=useState('All'),[error,setError]=useState('');
  useEffect(()=>{let live=true;(async()=>{const {data,error}=await supabase.from('products').select('id,title,description,category,image_url,affiliate_url,partner_name,is_published').eq('is_published',true).order('created_at',{ascending:false}).limit(120);if(!live)return;if(error)setError('Product catalog is temporarily unavailable.');else setProducts((data||[]).filter(p=>p.affiliate_url&&/^https:\/\//i.test(p.affiliate_url)));setLoading(false);})();return()=>{live=false;};},[]);
