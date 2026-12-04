@@ -1,10 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ExternalLink, RefreshCw, PlusCircle, ShieldCheck, Network } from 'lucide-react';
+import { ArrowLeft, ExternalLink, RefreshCw, PlusCircle, ShieldCheck, Network, KeyRound } from 'lucide-react';
 
 const empty = { network_key:'', display_name:'', signup_url:'https://', dashboard_url:'https://', publisher_id:'', account_email:'', status:'not_connected', enabled:false, notes:'' };
 const statusLabel = { not_connected:'Not connected', applied:'Application submitted', approved:'Approved', rejected:'Not approved', paused:'Paused' };
+const credentialFields = {
+  awin:[['api_token','Awin API access token','secret'],['publisher_id','Publisher ID','text'],['product_feed_url','Product feed URL (if issued)','url']],
+  cj:[['api_token','CJ Personal Access Token','secret'],['publisher_id','Publisher ID','text']],
+  impact:[['client_id','Impact API Client ID','text'],['client_secret','Impact API Client Secret','secret']],
+  amazon_associates:[['client_id','Creators API Client ID','text'],['client_secret','Creators API Client Secret','secret'],['tracking_id','Associates Tracking ID','text'],['marketplace','Marketplace (e.g. www.amazon.com)','text']],
+  ebay_partner_network:[['client_id','eBay Developer Client ID','text'],['client_secret','eBay Developer Client Secret','secret'],['campaign_id','10-digit EPN Campaign ID','text'],['marketplace','Marketplace (e.g. ebay.com)','text'],['rotation_id','Marketplace Rotation ID','text'],['tool_id','EPN Tool ID','text']],
+  rakuten_advertising:[['api_token','Rakuten API access token','secret'],['publisher_id','Publisher ID','text'],['product_feed_url','Product feed URL (if issued)','url'],['report_feed_url','Reporting API URL (if issued)','url']]
+};
 async function request(url, options = {}) {
   const response = await fetch(url, { ...options, headers: { 'Content-Type':'application/json', ...(options.headers || {}) } });
   const result = await response.json().catch(() => ({}));
@@ -21,6 +29,10 @@ export default function OwnerNetworksPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [credentialStatuses, setCredentialStatuses] = useState([]);
+  const [credentialTarget, setCredentialTarget] = useState(null);
+  const [credentialDraft, setCredentialDraft] = useState({});
+  const [credentialBusy, setCredentialBusy] = useState(false);
 
   const load = async () => {
     const result = await request('/api/admin/networks');
@@ -91,9 +103,15 @@ export default function OwnerNetworksPage() {
         <div className="mt-3 flex flex-wrap gap-2"><a target="_blank" rel="noreferrer" href={network.signup_url} className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-2 text-xs">Signup <ExternalLink size={12}/></a><a target="_blank" rel="noreferrer" href={network.dashboard_url} className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-2 text-xs">Publisher dashboard <ExternalLink size={12}/></a></div>
         {network.account_email && <p className="mt-3 text-xs text-slate-400">Account email: {network.account_email}</p>}
         {network.notes && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-400">{network.notes}</p>}
-        <div className="mt-4 flex items-center justify-between border-t border-slate-800 pt-3"><span className={network.enabled?'text-xs text-emerald-300':'text-xs text-slate-500'}>{network.enabled?'Enabled for operations':'Not enabled'}</span><div className="flex gap-2"><button disabled={busy || network.status!=='approved'} onClick={()=>toggle(network)} className="rounded-lg bg-slate-800 px-3 py-2 text-xs disabled:opacity-40">{network.enabled?'Disable':'Enable'}</button><button disabled={busy} onClick={()=>remove(network)} className="rounded-lg bg-red-950 px-3 py-2 text-xs text-red-300">Remove</button></div></div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3"><span className={network.enabled?'text-xs text-emerald-300':'text-xs text-slate-500'}>{network.enabled?'Enabled for operations':'Not enabled'}</span><div className="flex flex-wrap gap-2"><button disabled={busy} onClick={()=>openCredentials(network)} className="inline-flex items-center gap-1 rounded-lg bg-indigo-950 px-3 py-2 text-xs text-indigo-200"><KeyRound size={12}/> API / Feed setup</button><button disabled={busy || network.status!=='approved'} onClick={()=>toggle(network)} className="rounded-lg bg-slate-800 px-3 py-2 text-xs disabled:opacity-40">{network.enabled?'Disable':'Enable'}</button><button disabled={busy} onClick={()=>removeCredentials(network)} className="rounded-lg bg-slate-800 px-3 py-2 text-xs text-amber-200">Clear keys</button><button disabled={busy} onClick={()=>remove(network)} className="rounded-lg bg-red-950 px-3 py-2 text-xs text-red-300">Remove</button></div></div>
+        <p className="mt-2 text-[10px] text-slate-500">{credentialStatuses.some(s=>s.network_account_id===network.id)?'Encrypted API/feed details saved · not tested':'No API/feed credentials saved'}</p>
       </article>)}</div>
       {!networks.length && <div className="rounded-xl border border-slate-800 bg-slate-900 p-6 text-center text-sm text-slate-400">No network records loaded. Apply the database migration and refresh.</div>}
+      {credentialTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"><form onSubmit={saveCredentials} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5"><div><h2 className="text-lg font-bold">Secure API / Feed setup · {credentialTarget.display_name}</h2><p className="mt-1 text-xs leading-5 text-slate-400">Credentials are encrypted on the server before storage. They are never returned to this screen after saving. Enter only official provider-issued values. Never enter your account password, email OTP or bank details.</p></div>
+        {(credentialFields[credentialTarget.network_key] || [['api_token','Provider API token','secret'],['product_feed_url','Official product feed URL','url']]).map(([key,label,type])=><label key={key} className="block text-xs font-semibold text-slate-300">{label}<input required={key==='api_token'||key==='client_id'||key==='campaign_id'} type={type==='secret'?'password':type==='url'?'url':'text'} autoComplete="off" value={credentialDraft[key]||''} onChange={e=>setCredentialDraft({...credentialDraft,[key]:e.target.value})} className="mt-1 w-full rounded-lg bg-slate-800 p-3 text-sm" placeholder={type==='secret'?'Paste provider-issued secret here':'Enter provider-issued value'}/></label>)}
+        <p className="rounded-lg border border-amber-800/50 bg-amber-950/30 p-3 text-[11px] leading-5 text-amber-200">Saving stores credentials securely, but does not prove they work. The connection will remain “not tested” until a provider-specific API verification and data-sync adapter is implemented and run. Never paste these values into chat or GitHub.</p>
+        <div className="flex gap-2"><button disabled={credentialBusy} className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950">{credentialBusy?'Encrypting…':'Encrypt and save'}</button><button type="button" onClick={()=>{setCredentialTarget(null);setCredentialDraft({});}} className="rounded-lg bg-slate-700 px-4 py-2 text-sm">Cancel</button></div>
+      </form></div>}
       <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs leading-6 text-slate-400"><p className="flex items-center gap-2 font-bold text-slate-200"><ShieldCheck size={15}/> Honest connection status</p><p className="mt-2">“Approved” is an owner-entered account status, not a live verification from the affiliate provider. “Enabled” currently controls Veltora's internal network registry only. Product feed imports, click tracking templates, conversion postbacks and OAuth/API sync are separate integrations and must be implemented and tested provider by provider.</p></div>
     </div>
   </main>;
