@@ -1,0 +1,47 @@
+name: Next.js security upgrade verification
+
+on:
+  push:
+    branches:
+      - security/next-15.5.29
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out security branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Regenerate lockfile for patched Next.js
+        run: npm install --package-lock-only --ignore-scripts --no-audit
+
+      - name: Install exact locked dependencies
+        run: npm ci
+
+      - name: Production build
+        run: npm run build
+
+      - name: Audit all dependencies
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+      - name: Commit regenerated lockfile
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "Lockfile already matches package.json."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore: refresh lockfile for Next.js 15.5.29"
+          git push
