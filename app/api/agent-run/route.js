@@ -8,7 +8,7 @@ function authorized(req){
  const secret=process.env.CRON_SECRET,auth=req.headers.get('authorization')||'';
  return !!secret&&safeEqual(auth,`Bearer ${secret}`);
 }
-export async function GET(){return NextResponse.json({error:'Use POST to run queued tasks.'},{status:405});}
+export async function GET(req){return POST(req);}
 export async function POST(req){
  if(!authorized(req))return NextResponse.json({error:'Unauthorized'},{status:401});
  try{
