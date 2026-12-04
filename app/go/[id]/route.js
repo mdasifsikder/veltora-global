@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabase } from '../../../lib/supabase';
 import { adminDb } from '../../../lib/server-admin';
 export const runtime='nodejs';
+export const dynamic='force-dynamic';
 export async function GET(_req,{params}){
  const id=Number(params.id);
  if(!Number.isSafeInteger(id)||id<=0)return NextResponse.json({error:'Invalid product.'},{status:400});
