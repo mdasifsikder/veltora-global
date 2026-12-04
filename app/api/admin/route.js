@@ -40,6 +40,7 @@ export async function POST(req) {
     if (type === 'product') {
       const p = body.product || {};
       if (!p.title?.trim() || !p.affiliate_url?.trim() || !/^https:\/\//i.test(p.affiliate_url)) return fail('A title and valid HTTPS affiliate destination are required.');
+      if (p.commission_rate !== '' && p.commission_rate != null && (!Number.isFinite(Number(p.commission_rate)) || Number(p.commission_rate) < 0 || Number(p.commission_rate) > 100)) return fail('Commission rate must be between 0 and 100.');
       const payload = {
         title: p.title.trim(), description: String(p.description || '').trim(),
         category: p.category || 'Other', image_url: p.image_url || '',
@@ -65,6 +66,7 @@ export async function POST(req) {
     if (type === 'partner') {
       const p = body.partner || {};
       if (!p.name?.trim() || !/^https:\/\//i.test(p.base_url || '')) return fail('Partner name and HTTPS website are required.');
+      if (!Number.isFinite(Number(p.commission_pct || 0)) || Number(p.commission_pct || 0) < 0 || Number(p.commission_pct || 0) > 100) return fail('Partner commission must be between 0 and 100.');
       const payload = { name: p.name.trim(), base_url: p.base_url.trim(), tracking_id: p.tracking_id || '', tracking_param: p.tracking_param || '', category_specialty: p.category_specialty || 'All', commission_pct: Number(p.commission_pct || 0), active: p.active !== false };
       const result = p.id ? await db.from('affiliate_partners').update(payload).eq('id', p.id).select().single() : await db.from('affiliate_partners').insert(payload).select().single();
       if (result.error) return fail(result.error.message, 500);
@@ -79,6 +81,7 @@ export async function POST(req) {
       const c = body.conversion || {};
       const amount = Number(c.commission_amount);
       if (!c.network_name?.trim() || !c.external_conversion_id?.trim() || !Number.isFinite(amount) || amount < 0) return fail('Network, external conversion ID and a non-negative commission amount are required.');
+      if (!['USD','EUR','GBP','BDT','JPY','CAD','AUD'].includes((c.currency || 'USD').toUpperCase())) return fail('Unsupported commission currency.');
       const status = ['pending','approved','rejected'].includes(c.status) ? c.status : 'pending';
       const { data, error } = await db.from('affiliate_conversions').insert({
         network_name: c.network_name.trim(), external_conversion_id: c.external_conversion_id.trim(),
