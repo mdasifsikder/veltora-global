@@ -42,7 +42,7 @@ export async function POST(req) {
       if (!p.title?.trim() || !p.affiliate_url?.trim() || !/^https:\/\//i.test(p.affiliate_url)) return fail('A title and valid HTTPS affiliate destination are required.');
       if (p.commission_rate !== '' && p.commission_rate != null && (!Number.isFinite(Number(p.commission_rate)) || Number(p.commission_rate) < 0 || Number(p.commission_rate) > 100)) return fail('Commission rate must be between 0 and 100.');
       if (p.image_url && !/^https:\/\//i.test(p.image_url)) return fail('Product image URL must use HTTPS.');
-      if (p.checkout_url && !/^https:\/\//i.test(p.checkout_url)) return fail('Embedded checkout URL must use HTTPS.');
+      if (p.checkout_url) { try { if (new URL(p.checkout_url).protocol !== 'https:') return fail('Embedded checkout URL must use HTTPS.'); } catch { return fail('Embedded checkout URL must be a valid HTTPS URL.'); } }
       if (p.checkout_embed_enabled === true && !p.checkout_url) return fail('A merchant-approved HTTPS checkout URL is required before enabling embedded checkout.');
       if (p.checkout_url && !/^https:\/\//i.test(p.checkout_url)) return fail('Embedded checkout URL must use HTTPS.');
       if (p.checkout_embed_enabled === true && !p.checkout_url) return fail('A merchant-approved HTTPS checkout URL is required before enabling embedded checkout.');
