@@ -33,6 +33,10 @@ export default function OwnerNetworksPage() {
   const [credentialTarget, setCredentialTarget] = useState(null);
   const [credentialDraft, setCredentialDraft] = useState({});
   const [credentialBusy, setCredentialBusy] = useState(false);
+  const [ebayQuery, setEbayQuery] = useState('');
+  const [ebayMarketplace, setEbayMarketplace] = useState('EBAY_US');
+  const [ebayResults, setEbayResults] = useState([]);
+  const [ebaySearchBusy, setEbaySearchBusy] = useState(false);
 
   const load = async () => {
     const [result, credentialResult] = await Promise.all([
@@ -62,6 +66,19 @@ export default function OwnerNetworksPage() {
       await load();
     } catch (err) { setError(err.message); }
     finally { setCredentialBusy(false); }
+  };
+  const searchEbay = async event => {
+    event.preventDefault();
+    setEbaySearchBusy(true); setError(''); setNotice(''); setEbayResults([]);
+    try {
+      const result = await request('/api/admin/networks/ebay/search', {
+        method:'POST',
+        body:JSON.stringify({ q:ebayQuery, marketplace:ebayMarketplace })
+      });
+      setEbayResults(result.items || []);
+      setNotice('eBay API returned '+(result.count || 0)+' products with official affiliate URLs. These are search results only; not yet added to the Veltora catalog.');
+    } catch (err) { setError(err.message); }
+    finally { setEbaySearchBusy(false); }
   };
   const removeCredentials = async network => {
     if (!window.confirm('Clear the encrypted API/feed credentials for '+network.display_name+'?')) return;
@@ -122,6 +139,18 @@ export default function OwnerNetworksPage() {
     <header className="border-b border-slate-800 bg-slate-950"><div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5"><div><p className="text-xs font-black tracking-[.2em] text-amber-400">VELTORA GLOBAL</p><h1 className="mt-1 text-xl font-black">Multi-Network Control</h1></div><a href="/" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs"><ArrowLeft size={15}/> Store</a></div></header>
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6">
       <section className="rounded-2xl border border-amber-700/40 bg-slate-900 p-5"><div className="flex items-center gap-3"><Network className="text-amber-400"/><h2 className="text-lg font-bold">One dashboard, multiple affiliate networks</h2></div><p className="mt-2 text-sm leading-6 text-slate-300">Manage multiple publisher accounts independently. Each network keeps its own approval status, publisher ID and enable switch. A network is not treated as connected just because its signup link is listed.</p><p className="mt-2 text-xs leading-5 text-amber-200">Security: API credentials can only be entered in the dedicated encrypted setup form. Never enter account passwords, OTPs, bank details or identity documents. Provider authentication and data sync remain separate steps.</p></section>
+      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+        <h2 className="font-bold">eBay product API test</h2>
+        <p className="mt-1 text-xs leading-5 text-slate-400">After your eBay publisher account is approved/enabled and API credentials are saved, search the live eBay Browse API. Only eBay-generated affiliate URLs are shown. No products are published automatically.</p>
+        <form onSubmit={searchEbay} className="mt-3 flex flex-wrap gap-2">
+          <input required minLength={2} value={ebayQuery} onChange={e=>setEbayQuery(e.target.value)} placeholder="Search eBay products" className="min-w-[180px] flex-1 rounded-lg bg-slate-800 p-3 text-sm"/>
+          <select value={ebayMarketplace} onChange={e=>setEbayMarketplace(e.target.value)} className="rounded-lg bg-slate-800 p-3 text-sm">
+            <option value="EBAY_US">United States</option><option value="EBAY_GB">United Kingdom</option><option value="EBAY_DE">Germany</option><option value="EBAY_AU">Australia</option><option value="EBAY_CA">Canada</option><option value="EBAY_FR">France</option><option value="EBAY_IT">Italy</option><option value="EBAY_ES">Spain</option>
+          </select>
+          <button disabled={ebaySearchBusy} className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950">{ebaySearchBusy?'Searching…':'Test eBay API'}</button>
+        </form>
+        {ebayResults.length>0 && <div className="mt-4 grid gap-2 md:grid-cols-2">{ebayResults.map(item=><article key={item.itemId} className="rounded-xl border border-slate-700 p-3"><p className="text-sm font-semibold">{item.title}</p><p className="mt-1 text-xs text-slate-400">{item.price?.value ? item.price.value+' '+(item.price.currency||'') : 'Price not provided'} · {item.condition}</p><a href={item.affiliateUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-amber-300 underline">Open official affiliate listing</a></article>)}</div>}
+      </section>
       {error && <div className="rounded-xl border border-red-900 bg-red-950/50 p-3 text-sm text-red-300">{error}</div>}
       {notice && <div className="rounded-xl border border-emerald-900 bg-emerald-950/40 p-3 text-sm text-emerald-300">{notice}</div>}
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Affiliate account directory</h2><p className="text-xs text-slate-400">{networks.length} network account records · {networks.filter(n=>n.enabled).length} enabled</p></div><div className="flex gap-2"><button onClick={()=>load().catch(e=>setError(e.message))} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs"><RefreshCw size={14}/> Refresh</button><button onClick={()=>setShowForm(!showForm)} className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950"><PlusCircle size={14}/> Add network</button></div></div>
