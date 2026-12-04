@@ -11,7 +11,9 @@ export function middleware(request) {
   const panelPath = normalizePanelPath(process.env.ADMIN_PANEL_PATH);
 
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
-    return new NextResponse('Not Found', { status: 404 });
+    const hidden = new NextResponse('Not Found', { status: 404 });
+    hidden.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    return hidden;
   }
 
   if (!panelPath) return NextResponse.next();
@@ -19,7 +21,9 @@ export function middleware(request) {
   if (pathname === panelPath || pathname.startsWith(panelPath + '/')) {
     const destination = request.nextUrl.clone();
     destination.pathname = '/admin' + pathname.slice(panelPath.length);
-    return NextResponse.rewrite(destination);
+    const response = NextResponse.rewrite(destination);
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    return response;
   }
 
   return NextResponse.next();
