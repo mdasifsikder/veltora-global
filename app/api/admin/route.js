@@ -1,0 +1,98 @@
+import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { adminCookieName, verifyAdminSession, adminDb } from '../../../lib/server-admin';
+
+export const runtime = 'nodejs';
+const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
+async function dbOrError() {
+  const token = cookies().get(adminCookieName())?.value;
+  if (!verifyAdminSession(token)) return { response: fail('Unauthorized', 401) };
+  try { return { db: adminDb() }; } catch (e) { return { response: fail(e.message, 503) }; }
+}
+
+export async function GET(req) {
+  const { db, response } = await dbOrError();
+  if (response) return response;
+  const type = new URL(req.url).searchParams.get('type') || 'overview';
+  const queries = {
+    products: db.from('products').select('*').order('created_at', { ascending: false }).limit(500),
+    partners: db.from('affiliate_partners').select('*').order('created_at', { ascending: false }).limit(200),
+    tasks: db.from('ai_tasks').select('*').order('created_at', { ascending: false }).limit(100),
+    logs: db.from('agent_logs').select('*').order('created_at', { ascending: false }).limit(50),
+    clicks: db.from('affiliate_clicks').select('*').order('clicked_at', { ascending: false }).limit(100)
+  };
+  if (type !== 'overview' && !queries[type]) return fail('Unknown data type.');
+  const selected = type === 'overview' ? ['products','partners','tasks','logs','clicks'] : [type];
+  const entries = await Promise.all(selected.map(async key => [key, await queries[key]]));
+  const data = Object.fromEntries(entries.map(([key, result]) => [key, result.data || []]));
+  const error = entries.find(([, result]) => result.error)?.[1].error;
+  if (error) return fail(error.message, 500);
+  return NextResponse.json(data);
+}
+
+export async function POST(req) {
+  const { db, response } = await dbOrError();
+  if (response) return response;
+  try {
+    const body = await req.json();
+    const type = body.type;
+    if (type === 'product') {
+      const p = body.product || {};
+      if (!p.title?.trim() || !p.affiliate_url?.trim() || !/^https:\/\//i.test(p.affiliate_url)) return fail('A title and valid HTTPS affiliate destination are required.');
+      const payload = {
+        title: p.title.trim(), description: String(p.description || '').trim(),
+        category: p.category || 'Other', image_url: p.image_url || '',
+        affiliate_url: p.affiliate_url.trim(), merchant_url: p.merchant_url || p.affiliate_url.trim(),
+        affiliate_network: p.affiliate_network || '', commission_rate: p.commission_rate === '' ? null : Number(p.commission_rate),
+        commission_type: p.commission_type || 'unknown', is_published: p.is_published !== false,
+        link_verified_at: p.link_verified_at || null, disclosure: 'As an affiliate, Veltora Global may earn a commission from qualifying purchases.'
+      };
+      if (p.id) {
+        const { data, error } = await db.from('products').update(payload).eq('id', p.id).select().single();
+        if (error) return fail(error.message, 500);
+        return NextResponse.json({ product: data });
+      }
+      const { data, error } = await db.from('products').insert(payload).select().single();
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ product: data }, { status: 201 });
+    }
+    if (type === 'delete-product') {
+      const { error } = await db.from('products').delete().eq('id', body.id);
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ ok: true });
+    }
+    if (type === 'partner') {
+      const p = body.partner || {};
+      if (!p.name?.trim() || !/^https:\/\//i.test(p.base_url || '')) return fail('Partner name and HTTPS website are required.');
+      const payload = { name: p.name.trim(), base_url: p.base_url.trim(), tracking_id: p.tracking_id || '', tracking_param: p.tracking_param || '', category_specialty: p.category_specialty || 'All', commission_pct: Number(p.commission_pct || 0), active: p.active !== false };
+      const result = p.id ? await db.from('affiliate_partners').update(payload).eq('id', p.id).select().single() : await db.from('affiliate_partners').insert(payload).select().single();
+      if (result.error) return fail(result.error.message, 500);
+      return NextResponse.json({ partner: result.data });
+    }
+    if (type === 'delete-partner') {
+      const { error } = await db.from('affiliate_partners').delete().eq('id', body.id);
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ ok: true });
+    }
+    if (type === 'task') {
+      const command = String(body.command || '').trim();
+      if (!command) return fail('Command is required.');
+      const { data, error } = await db.from('ai_tasks').insert({ title: command.slice(0, 120), command, agent_name: 'ceo', status: 'queued' }).select().single();
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ task: data }, { status: 201 });
+    }
+    return fail('Unsupported action.');
+  } catch (error) { return fail(error.message || 'Request failed.', 500); }
+}
+
+export async function PATCH(req) {
+  const { db, response } = await dbOrError();
+  if (response) return response;
+  try {
+    const body = await req.json();
+    if (body.type !== 'task-status') return fail('Unsupported action.');
+    const { data, error } = await db.from('ai_tasks').update({ status: body.status, result: body.result || '', updated_at: new Date().toISOString() }).eq('id', body.id).select().single();
+    if (error) return fail(error.message, 500);
+    return NextResponse.json({ task: data });
+  } catch (error) { return fail(error.message || 'Request failed.', 500); }
+}
