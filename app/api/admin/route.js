@@ -14,6 +14,11 @@ export async function GET(req) {
   const { db, response } = await dbOrError();
   if (response) return response;
   const type = new URL(req.url).searchParams.get('type') || 'overview';
+  if (type === 'ads') {
+    const { data, error } = await db.from('site_settings').select('value').eq('key','adsense').maybeSingle();
+    if (error) return fail(error.message, 500);
+    return NextResponse.json({ ads: data?.value || { enabled:false, client_id:'', slot_id:'' } });
+  }
   const queries = {
     products: db.from('products').select('*').order('created_at', { ascending: false }).limit(500),
     partners: db.from('affiliate_partners').select('*').order('created_at', { ascending: false }).limit(200),
@@ -39,20 +44,19 @@ export async function POST(req) {
     const type = body.type;
     if (type === 'product') {
       const p = body.product || {};
-      if (!p.title?.trim() || !p.affiliate_url?.trim() || !/^https:\/\//i.test(p.affiliate_url)) return fail('A title and valid HTTPS affiliate destination are required.');
+      if (!p.title?.trim()) return fail('A product title is required.');
+      const affiliateUrl = String(p.affiliate_url || '').trim();
+      if (affiliateUrl && !/^https:\/\//i.test(affiliateUrl)) return fail('Affiliate destination must use HTTPS.');
+      if (p.is_published === true && !affiliateUrl) return fail('Add a real HTTPS affiliate link before publishing this product.');
       if (p.commission_rate !== '' && p.commission_rate != null && (!Number.isFinite(Number(p.commission_rate)) || Number(p.commission_rate) < 0 || Number(p.commission_rate) > 100)) return fail('Commission rate must be between 0 and 100.');
       if (p.image_url && !/^https:\/\//i.test(p.image_url)) return fail('Product image URL must use HTTPS.');
       if (p.checkout_url) { try { if (new URL(p.checkout_url).protocol !== 'https:') return fail('Embedded checkout URL must use HTTPS.'); } catch { return fail('Embedded checkout URL must be a valid HTTPS URL.'); } }
       if (p.checkout_embed_enabled === true && !p.checkout_url) return fail('A merchant-approved HTTPS checkout URL is required before enabling embedded checkout.');
-      if (p.checkout_url && !/^https:\/\//i.test(p.checkout_url)) return fail('Embedded checkout URL must use HTTPS.');
-      if (p.checkout_embed_enabled === true && !p.checkout_url) return fail('A merchant-approved HTTPS checkout URL is required before enabling embedded checkout.');
       const payload = {
         title: p.title.trim(), description: String(p.description || '').trim(),
         category: p.category || 'Other', image_url: p.image_url || '',
-        affiliate_url: p.affiliate_url.trim(), partner_name: p.partner_name || '',
-        merchant_url: p.merchant_url || p.affiliate_url.trim(),
-        checkout_url: String(p.checkout_url || '').trim(),
-        checkout_embed_enabled: p.checkout_embed_enabled === true,
+        affiliate_url: affiliateUrl || null, partner_name: p.partner_name || '',
+        merchant_url: p.merchant_url || affiliateUrl,
         checkout_url: String(p.checkout_url || '').trim(),
         checkout_embed_enabled: p.checkout_embed_enabled === true,
         affiliate_network: p.affiliate_network || '',
@@ -71,6 +75,18 @@ export async function POST(req) {
       const { data, error } = await db.from('products').insert(payload).select().single();
       if (error) return fail(error.message, 500);
       return NextResponse.json({ product: data }, { status: 201 });
+    }
+    if (type === 'ads-settings') {
+      const a = body.ads || {};
+      const clientId = String(a.client_id || '').trim();
+      const slotId = String(a.slot_id || '').trim();
+      if (clientId && !/^ca-pub-[0-9]{10,24}$/.test(clientId)) return fail('Enter a valid Google AdSense publisher ID beginning with ca-pub-.');
+      if (slotId && !/^[0-9]{5,20}$/.test(slotId)) return fail('Ad unit ID must contain digits only.');
+      if (a.enabled === true && (!clientId || !slotId)) return fail('Publisher ID and ad unit ID are both required to enable ads.');
+      const value = { enabled:a.enabled === true, client_id:clientId, slot_id:slotId };
+      const { error } = await db.from('site_settings').upsert({ key:'adsense', value, updated_at:new Date().toISOString() }, { onConflict:'key' });
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ ads:value });
     }
     if (type === 'delete-product') {
       const { error } = await db.from('products').delete().eq('id', body.id);
