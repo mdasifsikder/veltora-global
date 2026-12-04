@@ -1,0 +1,100 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { ArrowLeft, ExternalLink, RefreshCw, PlusCircle, ShieldCheck, Network } from 'lucide-react';
+
+const empty = { network_key:'', display_name:'', signup_url:'https://', dashboard_url:'https://', publisher_id:'', account_email:'', status:'not_connected', enabled:false, notes:'' };
+const statusLabel = { not_connected:'Not connected', applied:'Application submitted', approved:'Approved', rejected:'Not approved', paused:'Paused' };
+async function request(url, options = {}) {
+  const response = await fetch(url, { ...options, headers: { 'Content-Type':'application/json', ...(options.headers || {}) } });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Request failed');
+  return result;
+}
+
+export default function OwnerNetworksPage() {
+  const [authenticated, setAuthenticated] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [networks, setNetworks] = useState([]);
+  const [form, setForm] = useState(empty);
+  const [showForm, setShowForm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const load = async () => {
+    const result = await request('/api/admin/networks');
+    setNetworks(result.networks || []);
+  };
+  useEffect(() => {
+    request('/api/auth').then(async result => {
+      if (result.authenticated) {
+        setAuthenticated(true);
+        await load();
+      }
+    }).catch(err => setError(err.message)).finally(() => setChecking(false));
+  }, []);
+
+  const save = async event => {
+    event.preventDefault();
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await request('/api/admin/networks', { method:'POST', body:JSON.stringify({ network:form }) });
+      setForm(empty); setShowForm(false);
+      setNotice('Network account record saved. Approval is owner-entered and has not been independently verified by Veltora.');
+      await load();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  };
+  const toggle = async network => {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await request('/api/admin/networks', { method:'PATCH', body:JSON.stringify({ action:'toggle', id:network.id, enabled:!network.enabled }) });
+      await load();
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  };
+  const remove = async network => {
+    if (!window.confirm('Remove this network account record? Existing product and conversion history will not be deleted.')) return;
+    setBusy(true);
+    try {
+      await request('/api/admin/networks', { method:'PATCH', body:JSON.stringify({ action:'delete', id:network.id }) });
+      await load();
+      setNotice('Network account record removed. Existing product and commission history was not changed.');
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  };
+
+  if (checking) return <main className="min-h-screen bg-slate-950 p-8 text-slate-300">Checking owner session…</main>;
+  if (!authenticated) return <main className="min-h-screen bg-slate-950 p-8 text-white"><div className="mx-auto max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6"><h1 className="text-xl font-bold">Owner sign-in required</h1><p className="mt-2 text-sm text-slate-400">Sign in to the private Veltora Admin Panel first, then open this page again.</p><a className="mt-4 inline-flex rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950" href="/">Back to Veltora</a></div></main>;
+
+  return <main className="min-h-screen bg-slate-950 text-white">
+    <header className="border-b border-slate-800 bg-slate-950"><div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5"><div><p className="text-xs font-black tracking-[.2em] text-amber-400">VELTORA GLOBAL</p><h1 className="mt-1 text-xl font-black">Multi-Network Control</h1></div><a href="/" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs"><ArrowLeft size={15}/> Store</a></div></header>
+    <div className="mx-auto max-w-6xl space-y-5 px-4 py-6">
+      <section className="rounded-2xl border border-amber-700/40 bg-slate-900 p-5"><div className="flex items-center gap-3"><Network className="text-amber-400"/><h2 className="text-lg font-bold">One dashboard, multiple affiliate networks</h2></div><p className="mt-2 text-sm leading-6 text-slate-300">Manage multiple publisher accounts independently. Each network keeps its own approval status, publisher ID and enable switch. A network is not treated as connected just because its signup link is listed.</p><p className="mt-2 text-xs leading-5 text-amber-200">Security: this panel stores account reference details only. Never enter passwords, OTPs, API secrets, access tokens, bank details or identity documents here. Real API/OAuth connections must be added separately for each provider.</p></section>
+      {error && <div className="rounded-xl border border-red-900 bg-red-950/50 p-3 text-sm text-red-300">{error}</div>}
+      {notice && <div className="rounded-xl border border-emerald-900 bg-emerald-950/40 p-3 text-sm text-emerald-300">{notice}</div>}
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Affiliate account directory</h2><p className="text-xs text-slate-400">{networks.length} network account records · {networks.filter(n=>n.enabled).length} enabled</p></div><div className="flex gap-2"><button onClick={()=>load().catch(e=>setError(e.message))} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs"><RefreshCw size={14}/> Refresh</button><button onClick={()=>setShowForm(!showForm)} className="inline-flex items-center gap-2 rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950"><PlusCircle size={14}/> Add network</button></div></div>
+      {showForm && <form onSubmit={save} className="grid gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4 md:grid-cols-2"><h3 className="font-bold md:col-span-2">Add or update a network account</h3>
+        <input required placeholder="Unique key e.g. partner_name" value={form.network_key} onChange={e=>setForm({...form,network_key:e.target.value.toLowerCase().replace(/\s+/g,'_')})} className="rounded-lg bg-slate-800 p-3 text-sm"/>
+        <input required placeholder="Network display name" value={form.display_name} onChange={e=>setForm({...form,display_name:e.target.value})} className="rounded-lg bg-slate-800 p-3 text-sm"/>
+        <input required type="url" placeholder="Official signup URL (HTTPS)" value={form.signup_url} onChange={e=>setForm({...form,signup_url:e.target.value})} className="rounded-lg bg-slate-800 p-3 text-sm"/>
+        <input required type="url" placeholder="Publisher dashboard URL (HTTPS)" value={form.dashboard_url} onChange={e=>setForm({...form,dashboard_url:e.target.value})} className="rounded-lg bg-slate-800 p-3 text-sm"/>
+        <input placeholder="Publisher ID (after approval)" value={form.publisher_id} onChange={e=>setForm({...form,publisher_id:e.target.value})} className="rounded-lg bg-slate-800 p-3 text-sm"/>
+        <input type="email" placeholder="Account email (optional)" value={form.account_email} onChange={e=>setForm({...form,account_email:e.target.value})} className="rounded-lg bg-slate-800 p-3 text-sm"/>
+        <select value={form.status} onChange={e=>setForm({...form,status:e.target.value,enabled:e.target.value==='approved'?form.enabled:false})} className="rounded-lg bg-slate-800 p-3 text-sm"><option value="not_connected">Not connected</option><option value="applied">Application submitted</option><option value="approved">Approved</option><option value="rejected">Not approved</option><option value="paused">Paused</option></select>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.enabled} onChange={e=>setForm({...form,enabled:e.target.checked})}/> Enable (approved accounts only)</label>
+        <textarea placeholder="Notes (no secrets or sensitive documents)" value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} className="min-h-20 rounded-lg bg-slate-800 p-3 text-sm md:col-span-2"/>
+        <div className="flex gap-2 md:col-span-2"><button disabled={busy} className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950">{busy?'Saving…':'Save network account'}</button><button type="button" onClick={()=>{setShowForm(false);setForm(empty);}} className="rounded-lg bg-slate-700 px-4 py-2 text-sm">Cancel</button></div>
+      </form>}
+      <div className="grid gap-3 md:grid-cols-2">{networks.map(network=><article key={network.id} className="rounded-2xl border border-slate-800 bg-slate-900 p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="font-bold">{network.display_name}</h3><p className="mt-1 text-xs text-slate-400">{network.publisher_id ? 'Publisher ID: '+network.publisher_id : 'Publisher ID not added'}</p></div><span className={`rounded-full px-2 py-1 text-[10px] ${network.status==='approved'?'bg-emerald-950 text-emerald-300':'bg-slate-800 text-slate-300'}`}>{statusLabel[network.status] || network.status}</span></div>
+        <div className="mt-3 flex flex-wrap gap-2"><a target="_blank" rel="noreferrer" href={network.signup_url} className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-2 text-xs">Signup <ExternalLink size={12}/></a><a target="_blank" rel="noreferrer" href={network.dashboard_url} className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-2 text-xs">Publisher dashboard <ExternalLink size={12}/></a></div>
+        {network.account_email && <p className="mt-3 text-xs text-slate-400">Account email: {network.account_email}</p>}
+        {network.notes && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-400">{network.notes}</p>}
+        <div className="mt-4 flex items-center justify-between border-t border-slate-800 pt-3"><span className={network.enabled?'text-xs text-emerald-300':'text-xs text-slate-500'}>{network.enabled?'Enabled for operations':'Not enabled'}</span><div className="flex gap-2"><button disabled={busy || network.status!=='approved'} onClick={()=>toggle(network)} className="rounded-lg bg-slate-800 px-3 py-2 text-xs disabled:opacity-40">{network.enabled?'Disable':'Enable'}</button><button disabled={busy} onClick={()=>remove(network)} className="rounded-lg bg-red-950 px-3 py-2 text-xs text-red-300">Remove</button></div></div>
+      </article>)}</div>
+      {!networks.length && <div className="rounded-xl border border-slate-800 bg-slate-900 p-6 text-center text-sm text-slate-400">No network records loaded. Apply the database migration and refresh.</div>}
+      <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs leading-6 text-slate-400"><p className="flex items-center gap-2 font-bold text-slate-200"><ShieldCheck size={15}/> Honest connection status</p><p className="mt-2">“Approved” is an owner-entered account status, not a live verification from the affiliate provider. “Enabled” currently controls Veltora's internal network registry only. Product feed imports, click tracking templates, conversion postbacks and OAuth/API sync are separate integrations and must be implemented and tested provider by provider.</p></div>
+    </div>
+  </main>;
+}
