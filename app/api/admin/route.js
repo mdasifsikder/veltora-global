@@ -41,6 +41,7 @@ export async function POST(req) {
       const p = body.product || {};
       if (!p.title?.trim() || !p.affiliate_url?.trim() || !/^https:\/\//i.test(p.affiliate_url)) return fail('A title and valid HTTPS affiliate destination are required.');
       if (p.commission_rate !== '' && p.commission_rate != null && (!Number.isFinite(Number(p.commission_rate)) || Number(p.commission_rate) < 0 || Number(p.commission_rate) > 100)) return fail('Commission rate must be between 0 and 100.');
+      if (p.image_url && !/^https:\/\//i.test(p.image_url)) return fail('Product image URL must use HTTPS.');
       const payload = {
         title: p.title.trim(), description: String(p.description || '').trim(),
         category: p.category || 'Other', image_url: p.image_url || '',
