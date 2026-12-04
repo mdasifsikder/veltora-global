@@ -1,30 +1,103 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
+
 export const runtime='nodejs';
+
 function authorized(req){
  const token=cookies().get(adminCookieName())?.value;
  if(verifyAdminSession(token))return true;
  const secret=process.env.CRON_SECRET,auth=req.headers.get('authorization')||'';
  return !!secret&&safeEqual(auth,`Bearer ${secret}`);
 }
+
+async function buildMarketingDraft(products,clicks){
+ const key=process.env.GEMINI_API_KEY;
+ const safeProducts=products.slice(0,12).map(p=>({
+  title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),seller:p.partner_name||'Partner seller'
+ }));
+ if(key){
+  try{
+   const model=new GoogleGenerativeAI(key).getGenerativeModel({model:'gemini-2.5-flash'});
+   const prompt=`You are Veltora Global's organic growth strategist for a US-focused affiliate discovery storefront.
+Create a practical daily marketing pack using ONLY the verified product facts below.
+Do not invent prices, discounts, ratings, reviews, shipping promises, product benefits, availability, certifications, or seller claims.
+Do not claim Veltora sells or fulfils products. The partner seller handles checkout and delivery.
+Write in natural US English. Include:
+1) today's growth objective and target audience;
+2) one SEO title (max 60 chars) and meta description (max 155 chars);
+3) one ready-to-review Instagram/Facebook caption with a clear CTA and relevant hashtags;
+4) a 20-second short-video script;
+5) three organic actions for today and a simple KPI to watch.
+Mark every social item as DRAFT — DO NOT PUBLISH AUTOMATICALLY.
+Do not recommend paid ads or paid tools.
+Verified published products: ${JSON.stringify(safeProducts)}
+Outbound affiliate clicks in last 7 days: ${clicks}`;
+   const response=await model.generateContent(prompt);
+   const generated=String(response.response.text()||'').trim().slice(0,6000);
+   if(generated)return {text:generated,mode:'Gemini AI generated draft'};
+  }catch(e){
+   return {text:makeFallback(safeProducts,clicks)+`\n\nAI provider attempt failed; this is a template-based fallback. Error: ${String(e.message||'provider unavailable').slice(0,180)}`,mode:'Template fallback'};
+  }
+ }
+ return {text:makeFallback(safeProducts,clicks)+'\n\nGemini API key is not configured; this is a template-based draft, not model-generated AI copy.',mode:'Template fallback'};
+}
+
+function makeFallback(products,clicks){
+ const p=products.slice(0,3);
+ const lines=[
+  'DAILY ORGANIC GROWTH PLAN — REVIEW BEFORE PUBLISHING',
+  `Published products available: ${products.length}`,
+  `Tracked outbound clicks in the last 7 days: ${clicks}`,
+  '',
+  'SEO DRAFT'
+ ];
+ p.forEach(item=>{
+  lines.push(`Title: Discover ${item.title} | Veltora Global`);
+  lines.push(`Meta: Explore ${item.title} in ${item.category} from ${item.seller}. Review the seller's details and terms before purchasing.`);
+ });
+ lines.push('','SOCIAL CAPTION DRAFT — DO NOT PUBLISH AUTOMATICALLY');
+ lines.push(p.map(item=>`Discover ${item.title} in ${item.category}. Explore the details on Veltora Global and review the partner seller's information before you buy.`).join('\n\n'));
+ lines.push('','SHORT VIDEO SCRIPT DRAFT','Hook: Looking for your next good find?','Show: Display the real product listing and its published details.','CTA: Explore the collection on Veltora Global and check the seller terms.');
+ lines.push('','TODAY’S ORGANIC ACTIONS','1. Review product titles, descriptions and image quality.','2. Share one approved product draft through an owner-connected social account.','3. Check outbound clicks and compare with the previous 7-day period.','KPI: qualified outbound clicks; do not treat clicks as sales or commissions.');
+ return lines.join('\n');
+}
+
 export async function GET(req){return POST(req);}
+
 export async function POST(req){
  if(!authorized(req))return NextResponse.json({error:'Unauthorized'},{status:401});
  try{
   const db=adminDb();
-  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').order('created_at',{ascending:true}).limit(5);
-  if(error)throw error;
   const {data:agentSettings,error:settingsError}=await db.from('agent_settings').select('id,display_name,enabled,integration_status');
   if(settingsError)throw settingsError;
   const settings=new Map((agentSettings||[]).map(agent=>[agent.id,agent]));
+  const marketingControl=settings.get('marketing-agent');
+  // The daily cron creates one durable review task, but never runs if the owner pauses the agent.
+  if(marketingControl?.enabled&&marketingControl.integration_status==='ready'){
+   const cutoff=new Date(Date.now()-23*60*60*1000).toISOString();
+   const {data:recent,error:recentError}=await db.from('ai_tasks').select('id').eq('agent_name','marketing-agent').gte('created_at',cutoff).limit(1);
+   if(recentError)throw recentError;
+   if(!recent?.length){
+    const {error:insertError}=await db.from('ai_tasks').insert({
+     title:'Daily Marketing Growth Review',
+     command:'Daily marketing autopilot: review published affiliate products, SEO readiness, social content and organic growth. Prepare campaign drafts only; do not publish, spend money or change product data.',
+     agent_name:'marketing-agent',status:'queued'
+    });
+    if(insertError)throw insertError;
+   }
+  }
+  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').order('created_at',{ascending:true}).limit(8);
+  if(error)throw error;
   const results=[];
   for(const task of tasks||[]){
    await db.from('ai_tasks').update({status:'running',updated_at:new Date().toISOString()}).eq('id',task.id);
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
    let agentId='ceo-orchestrator';
-   if(/affiliate|tracking link|deep link|link audit|link check/.test(command))agentId='affiliate-auditor';
+   if(/marketing|campaign|seo|social|content|growth/.test(command))agentId='marketing-agent';
+   else if(/affiliate|tracking link|deep link|link audit|link check/.test(command))agentId='affiliate-auditor';
    else if(/catalog|product inventory|product report/.test(command))agentId='catalog-manager';
    else if(/click|traffic|analytics|performance report/.test(command))agentId='analytics-agent';
    else if(/security|permission|privacy|rls/.test(command))agentId='security-auditor';
@@ -33,23 +106,41 @@ export async function POST(req){
     agent=control?.id||agentId;
     status='needs_approval';
     result=`${control?.display_name||agentId} is disabled or not integration-ready in Admin > AI Agent Management. The task was not executed.`;
-   }else if(/affiliate|tracking link|deep link|link audit|link check/.test(command)){
+   }else if(agentId==='marketing-agent'){
+    agent='marketing-agent';
+    const {data:products,error:productError}=await db.from('products')
+     .select('id,title,description,category,image_url,affiliate_url,partner_name')
+     .eq('is_published',true).limit(100);
+    if(productError)throw productError;
+    const valid=(products||[]).filter(p=>/^https:\/\//i.test(p.affiliate_url||''));
+    const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
+    const {count:clickCount,error:clickError}=await db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since);
+    if(clickError)throw clickError;
+    if(!valid.length){
+     status='completed';
+     result='Daily marketing review completed. No campaign was drafted because the store has no published products with verified HTTPS affiliate links. Next required action: add real affiliate partners and publish verified products. No external posts, messages or paid campaigns were made.';
+    }else{
+     const draft=await buildMarketingDraft(valid,clickCount||0);
+     status='completed';
+     result=`Marketing review completed (${draft.mode}).\n\n${draft.text}\n\nAUTOMATION SAFETY: Drafts are saved for owner review only. No social account is connected for publishing; no emails were sent; no paid ads or spend were initiated; no product or affiliate records were changed.`;
+    }
+   }else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
     const {data:products,error:e}=await db.from('products').select('id,title,affiliate_url,is_published').limit(1000);if(e)throw e;
     const invalid=(products||[]).filter(p=>!/^https:\/\//i.test(p.affiliate_url||''));
     const drafts=(products||[]).filter(p=>p.is_published===false);
     status='completed';result=`Affiliate link audit complete. Products checked: ${products?.length||0}. HTTPS affiliate links: ${(products||[]).length-invalid.length}. Invalid or missing links: ${invalid.length}. Draft products: ${drafts.length}. No product records were changed.`;
-   }else if(/catalog|product inventory|product report/.test(command)){
+   }else if(agentId==='catalog-manager'){
     agent='catalog-manager';const {data:p,error:e}=await db.from('products').select('id,is_published');if(e)throw e;
     const total=p?.length||0,published=(p||[]).filter(x=>x.is_published===true).length;status='completed';result=`Catalog report complete. Total products: ${total}. Published: ${published}. Draft: ${total-published}. Read-only report; no records changed.`;
-   }else if(/click|traffic|analytics|performance report/.test(command)){
+   }else if(agentId==='analytics-agent'){
     agent='analytics-agent';const {data:c,error:e}=await db.from('affiliate_clicks').select('id,clicked_at');if(e)throw e;
     status='completed';result=`Affiliate click report complete. Recorded outbound clicks: ${c?.length||0}. Approved conversions and commission income are not available unless imported from the affiliate network.`;
-   }else if(/security|permission|privacy|rls/.test(command)){
+   }else if(agentId==='security-auditor'){
     agent='security-auditor';status='needs_approval';result='Security review requires a separate verified database-policy inspection. No settings were changed.';
    }
    await db.from('ai_tasks').update({agent_name:agent,status,result,updated_at:new Date().toISOString()}).eq('id',task.id);
-   if(status==='completed')await db.from('agent_logs').insert({agent_name:agent,action_summary:result});
+   if(status==='completed')await db.from('agent_logs').insert({agent_name:agent,action_summary:result.slice(0,4000)});
    results.push({id:task.id,agent,status,result});
   }
   return NextResponse.json({ok:true,processed:results.length,results});
