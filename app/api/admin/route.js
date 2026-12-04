@@ -42,11 +42,15 @@ export async function POST(req) {
       if (!p.title?.trim() || !p.affiliate_url?.trim() || !/^https:\/\//i.test(p.affiliate_url)) return fail('A title and valid HTTPS affiliate destination are required.');
       if (p.commission_rate !== '' && p.commission_rate != null && (!Number.isFinite(Number(p.commission_rate)) || Number(p.commission_rate) < 0 || Number(p.commission_rate) > 100)) return fail('Commission rate must be between 0 and 100.');
       if (p.image_url && !/^https:\/\//i.test(p.image_url)) return fail('Product image URL must use HTTPS.');
+      if (p.checkout_url && !/^https:\/\//i.test(p.checkout_url)) return fail('Embedded checkout URL must use HTTPS.');
+      if (p.checkout_embed_enabled === true && !p.checkout_url) return fail('A merchant-approved HTTPS checkout URL is required before enabling embedded checkout.');
       const payload = {
         title: p.title.trim(), description: String(p.description || '').trim(),
         category: p.category || 'Other', image_url: p.image_url || '',
         affiliate_url: p.affiliate_url.trim(), partner_name: p.partner_name || '',
         merchant_url: p.merchant_url || p.affiliate_url.trim(),
+        checkout_url: String(p.checkout_url || '').trim(),
+        checkout_embed_enabled: p.checkout_embed_enabled === true,
         affiliate_network: p.affiliate_network || '',
         commission_rate: p.commission_rate === '' || p.commission_rate == null ? null : Number(p.commission_rate),
         commission_type: p.commission_type || 'unknown', is_published: p.is_published === true,
