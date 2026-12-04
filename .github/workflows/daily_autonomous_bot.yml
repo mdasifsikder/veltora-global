@@ -1,17 +1,24 @@
-name: Veltora 24/7 Autonomous Agents
+name: Veltora Affiliate Task Worker
 on:
   schedule:
-    - cron: '0 */2 * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 jobs:
-  run-6-agents:
+  process-queued-tasks:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Autonomous Product Agent on Veltora Global
+      - name: Process queued owner-approved tasks
+        env:
+          SITE: ${{ secrets.VELTORA_SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          SITE="${{ secrets.VELTORA_SITE_URL }}"
-          if [ -z "$SITE" ]; then
-            echo "VELTORA_SITE_URL secret not set; skipping agent run."
-            exit 0
+          set -euo pipefail
+          if [ -z "$SITE" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Missing VELTORA_SITE_URL or CRON_SECRET repository secret."
+            exit 1
           fi
-          curl -f -s --max-time 120 "${SITE}/api/agent-run" || echo "Agent run failed; will retry next cycle."
+          curl --fail-with-body --silent --show-error --max-time 90 \
+            -X POST "${SITE%/}/api/agent-run" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            -H "Content-Type: application/json" \
+            -d '{}'
