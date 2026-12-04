@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Search, ExternalLink, Sparkles, ShieldCheck, Globe2, Menu } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import AdSenseBanner from '../components/AdSenseBanner';
 
 const CATEGORIES=['All','Fashion & Shirts','Tech Gadgets','Watches & Luxury','Home & Lifestyle','Software & AI'];
 const FALLBACK='https://placehold.co/600x450/e2e8f0/64748b?text=Product+image+not+available';
