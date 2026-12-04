@@ -19,10 +19,11 @@ export async function GET(req) {
     partners: db.from('affiliate_partners').select('*').order('created_at', { ascending: false }).limit(200),
     tasks: db.from('ai_tasks').select('*').order('created_at', { ascending: false }).limit(100),
     logs: db.from('agent_logs').select('*').order('created_at', { ascending: false }).limit(50),
-    clicks: db.from('affiliate_clicks').select('*').order('clicked_at', { ascending: false }).limit(100)
+    clicks: db.from('affiliate_clicks').select('*').order('clicked_at', { ascending: false }).limit(100),
+    conversions: db.from('affiliate_conversions').select('*').order('created_at', { ascending: false }).limit(200)
   };
   if (type !== 'overview' && !queries[type]) return fail('Unknown data type.');
-  const selected = type === 'overview' ? ['products','partners','tasks','logs','clicks'] : [type];
+  const selected = type === 'overview' ? ['products','partners','tasks','logs','clicks','conversions'] : [type];
   const entries = await Promise.all(selected.map(async key => [key, await queries[key]]));
   const data = Object.fromEntries(entries.map(([key, result]) => [key, result.data || []]));
   const error = entries.find(([, result]) => result.error)?.[1].error;
@@ -74,6 +75,21 @@ export async function POST(req) {
       if (error) return fail(error.message, 500);
       return NextResponse.json({ ok: true });
     }
+    if (type === 'conversion') {
+      const c = body.conversion || {};
+      const amount = Number(c.commission_amount);
+      if (!c.network_name?.trim() || !c.external_conversion_id?.trim() || !Number.isFinite(amount) || amount < 0) return fail('Network, external conversion ID and a non-negative commission amount are required.');
+      const status = ['pending','approved','rejected'].includes(c.status) ? c.status : 'pending';
+      const { data, error } = await db.from('affiliate_conversions').insert({
+        network_name: c.network_name.trim(), external_conversion_id: c.external_conversion_id.trim(),
+        product_id: c.product_id ? Number(c.product_id) : null, commission_amount: amount,
+        currency: (c.currency || 'USD').toUpperCase(), status,
+        occurred_at: c.occurred_at || null, approved_at: status === 'approved' ? new Date().toISOString() : null,
+        notes: String(c.notes || '').trim()
+      }).select().single();
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ conversion: data }, { status: 201 });
+    }
     if (type === 'task') {
       const command = String(body.command || '').trim();
       if (!command) return fail('Command is required.');
@@ -90,6 +106,14 @@ export async function PATCH(req) {
   if (response) return response;
   try {
     const body = await req.json();
+    if (body.type === 'conversion-status') {
+      if (!['pending','approved','rejected'].includes(body.status)) return fail('Invalid conversion status.');
+      const { data, error } = await db.from('affiliate_conversions').update({
+        status: body.status, approved_at: body.status === 'approved' ? new Date().toISOString() : null
+      }).eq('id', body.id).select().single();
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ conversion: data });
+    }
     if (body.type !== 'task-status') return fail('Unsupported action.');
     const { data, error } = await db.from('ai_tasks').update({ status: body.status, result: body.result || '', updated_at: new Date().toISOString() }).eq('id', body.id).select().single();
     if (error) return fail(error.message, 500);
