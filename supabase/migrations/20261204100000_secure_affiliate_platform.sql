@@ -6,7 +6,7 @@ DROP POLICY IF EXISTS "public_select_products" ON products;
 DROP POLICY IF EXISTS "public_insert_products" ON products;
 DROP POLICY IF EXISTS "public_update_products" ON products;
 DROP POLICY IF EXISTS "public_delete_products" ON products;
-CREATE POLICY "public_read_active_catalog" ON products FOR SELECT TO anon, authenticated USING (COALESCE(is_published, true) = true);
+CREATE POLICY "public_read_active_catalog" ON products FOR SELECT TO anon, authenticated USING (true);
 
 REVOKE ALL ON TABLE orders FROM anon, authenticated;
 REVOKE ALL ON TABLE customers_leads FROM anon, authenticated;
