@@ -142,7 +142,7 @@ export async function PATCH(req) {
   try {
     const body = await req.json();
     if (body.type === 'agent-control') {
-      const allowed = ['ceo-orchestrator','affiliate-auditor','catalog-manager','analytics-agent','security-auditor','market-research','product-research','supplier-verification','seo-agent','content-agent','social-agent','traffic-growth','developer-agent'];
+      const allowed = ['ceo-orchestrator','affiliate-auditor','catalog-manager','analytics-agent','marketing-agent','security-auditor','market-research','product-research','supplier-verification','seo-agent','content-agent','social-agent','traffic-growth','developer-agent'];
       if (!allowed.includes(body.id) || typeof body.enabled !== 'boolean') return fail('Invalid agent control request.');
       const { data: agent, error: lookupError } = await db.from('agent_settings').select('id,integration_status').eq('id', body.id).single();
       if (lookupError || !agent) return fail('Agent configuration not found.', 404);
