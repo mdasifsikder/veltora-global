@@ -1,25 +1,8 @@
-name: Veltora Master Auto Store
+name: Legacy Store Sync (Disabled)
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 */6 * * *'
-
-permissions:
-  contents: write
 jobs:
-  auto-sync-products:
+  retired:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Trigger Store AI Sync
-        run: |
-          curl -X POST "https://vercel.app" || echo "Sync endpoint checked"
-      - name: Update Store Heartbeat
-        run: |
-          git config user.name "Veltora-Bot"
-          git config user.email "bot@veltoraglobal.com"
-          date > store_sync.log
-          git add store_sync.log
-          git commit -m "Auto update store products and images" || exit 0
-          git push
-          
+      - run: echo "Retired: the old workflow called a placeholder URL and modified repository files."

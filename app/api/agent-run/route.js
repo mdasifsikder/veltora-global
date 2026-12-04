@@ -1,59 +1,44 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { NextResponse } from 'next/server';
-import { supabase } from '../../../lib/supabase';
-import { getActivePartners, productWithPartner } from '../../../lib/partners';
-
-const SEED_PHOTO = 'https://images.pexels.com/photos/3921817/pexels-photo-3921817.jpeg?auto=compress&cs=tinysrgb&h=650&w=940';
-
-const CATEGORY_PHOTOS = {
-  'fashion & shirts': 'https://images.pexels.com/photos/16390576/pexels-photo-16390576.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-  'tech gadgets': 'https://images.pexels.com/photos/3921817/pexels-photo-3921817.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-  'watches & luxury': 'https://images.pexels.com/photos/190819/pexels-photo-190819.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-  'home & lifestyle': 'https://images.pexels.com/photos/8359466/pexels-photo-8359466.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-  'software & ai': 'https://images.pexels.com/photos/34804011/pexels-photo-34804011.jpeg?auto=compress&cs=tinysrgb&h=650&w=940'
-};
-
-const photoFor = (category) => CATEGORY_PHOTOS[(category || '').toLowerCase()] || SEED_PHOTO;
-
-export async function GET() {
-  try {
-    let items = [];
-    const key = process.env.GEMINI_API_KEY;
-    if (key) {
-      const gen = new GoogleGenerativeAI(key);
-      const model = gen.getGenerativeModel({ model: 'gemini-2.5-flash' });
-      const p = 'Return ONLY a JSON array of 4 unique trending global dropshipping or affiliate products with keys: title, description, category (must be one of: Fashion & Shirts, Tech Gadgets, Watches & Luxury, Home & Lifestyle, Software & AI), supplier_price (number 15-70), affiliate_url (empty string "" if this is a direct dropshipping product; otherwise a real partner product URL). No markdown.';
-      const res = await model.generateContent(p);
-      const clean = res.response.text().replace(/\`\`\`json|\`\`\`/g, '').trim();
-      const parsed = JSON.parse(clean);
-      const partners = await getActivePartners();
-      items = parsed.map((x) => {
-        const base = Number(x.supplier_price || 25);
-        const raw = {
-          title: x.title,
-          description: x.description,
-          category: x.category || 'Tech Gadgets',
-          supplier_price: base,
-          selling_price: Number((base * 1.45).toFixed(2)),
-          rating: Number((4.5 + Math.random() * 0.5).toFixed(1)),
-          review_count: Math.floor(120 + Math.random() * 800),
-          image_url: photoFor(x.category)
-        };
-        return productWithPartner(raw, partners);
-      });
-    }
-
-    if (items.length > 0) {
-      await supabase.from('products').insert(items);
-      await supabase.from('agent_logs').insert([{
-        agent_name: 'product-discovery',
-        products_added: items.length,
-        note: `gemini-2.5-flash discovery across ${(await getActivePartners()).length} active partners`
-      }]);
-    }
-
-    return NextResponse.json({ success: true, added: items.length });
-  } catch (e) {
-    return NextResponse.json({ success: false, error: e.message }, { status: 500 });
+import { cookies } from 'next/headers';
+import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
+export const runtime='nodejs';
+function authorized(req){
+ const token=cookies().get(adminCookieName())?.value;
+ if(verifyAdminSession(token))return true;
+ const secret=process.env.CRON_SECRET,auth=req.headers.get('authorization')||'';
+ return !!secret&&safeEqual(auth,`Bearer ${secret}`);
+}
+export async function GET(){return NextResponse.json({error:'Use POST to run queued tasks.'},{status:405});}
+export async function POST(req){
+ if(!authorized(req))return NextResponse.json({error:'Unauthorized'},{status:401});
+ try{
+  const db=adminDb();
+  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').order('created_at',{ascending:true}).limit(5);
+  if(error)throw error;
+  const results=[];
+  for(const task of tasks||[]){
+   await db.from('ai_tasks').update({status:'running',updated_at:new Date().toISOString()}).eq('id',task.id);
+   const command=String(task.command||'').toLowerCase();
+   let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
+   if(/affiliate|tracking link|deep link|link audit|link check/.test(command)){
+    agent='affiliate-auditor';
+    const {data:products,error:e}=await db.from('products').select('id,title,affiliate_url,is_published').limit(1000);if(e)throw e;
+    const invalid=(products||[]).filter(p=>!/^https:\/\//i.test(p.affiliate_url||''));
+    const drafts=(products||[]).filter(p=>p.is_published===false);
+    status='completed';result=`Affiliate link audit complete. Products checked: ${products?.length||0}. HTTPS affiliate links: ${(products||[]).length-invalid.length}. Invalid or missing links: ${invalid.length}. Draft products: ${drafts.length}. No product records were changed.`;
+   }else if(/catalog|product inventory|product report/.test(command)){
+    agent='catalog-manager';const {data:p,error:e}=await db.from('products').select('id,is_published');if(e)throw e;
+    const total=p?.length||0,published=(p||[]).filter(x=>x.is_published===true).length;status='completed';result=`Catalog report complete. Total products: ${total}. Published: ${published}. Draft: ${total-published}. Read-only report; no records changed.`;
+   }else if(/click|traffic|analytics|performance report/.test(command)){
+    agent='analytics-agent';const {data:c,error:e}=await db.from('affiliate_clicks').select('id,clicked_at');if(e)throw e;
+    status='completed';result=`Affiliate click report complete. Recorded outbound clicks: ${c?.length||0}. Approved conversions and commission income are not available unless imported from the affiliate network.`;
+   }else if(/security|permission|privacy|rls/.test(command)){
+    agent='security-auditor';status='needs_approval';result='Security review requires a separate verified database-policy inspection. No settings were changed.';
+   }
+   await db.from('ai_tasks').update({agent_name:agent,status,result,updated_at:new Date().toISOString()}).eq('id',task.id);
+   if(status==='completed')await db.from('agent_logs').insert({agent_name:agent,action_summary:result});
+   results.push({id:task.id,agent,status,result});
   }
+  return NextResponse.json({ok:true,processed:results.length,results});
+ }catch(e){return NextResponse.json({error:e.message||'Worker failed.'},{status:500});}
 }

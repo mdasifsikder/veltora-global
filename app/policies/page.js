@@ -1,64 +1,10 @@
-export default function PoliciesPage() {
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 py-10 px-4">
-      <div className="max-w-3xl mx-auto bg-white p-6 sm:p-10 rounded-2xl border space-y-8">
-        <div className="flex justify-between items-center border-b pb-4">
-          <h1 className="text-2xl font-black text-slate-900">Veltora Global — Store Policies</h1>
-          <a href="/" className="text-xs bg-slate-900 text-white px-4 py-2 rounded-full font-bold">Back to Store</a>
-        </div>
-
-        <section id="about" className="space-y-2 bg-slate-50 p-4 rounded-xl border">
-          <h2 className="text-lg font-bold text-slate-900">About & Contact Support</h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Veltora Global is an automated international marketplace connecting buyers in 180+ countries with
-            verified global suppliers. Our AI-powered platform curates trending products around the clock,
-            inspects supplier reliability, and calculates transparent pricing — so you always pay a fair,
-            all-inclusive price with buyer protection on every order.
-          </p>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Need help? Our support team responds within 24 hours:
-            <br />
-            <b>Email:</b> <a href="mailto:support@veltora.global" className="text-indigo-600 underline">support@veltora.global</a>
-            <br />
-            <b>Order Support:</b> use the <a href="/track" className="text-indigo-600 underline">order tracker</a> with your receipt code (VLT-XXXXX).
-          </p>
-        </section>
-
-        <section id="shipping" className="space-y-2">
-          <h2 className="text-lg font-bold text-slate-900">1. Worldwide Shipping Policy</h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Veltora Global ships to over 180 countries worldwide. Orders are processed within 24-48 hours at our global fulfillment centers. Standard insured international delivery takes 6-12 business days with full tracking. Every shipment is insured against loss and damage in transit.
-          </p>
-        </section>
-
-        <section id="refund" className="space-y-2">
-          <h2 className="text-lg font-bold text-slate-900">2. 30-Day Refund & Return Policy</h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            We stand behind every product. If your item arrives damaged, defective, or not as described, you are eligible for a 100% full refund or free replacement within 30 days of delivery — no questions asked. Refunds are issued to the original payment method within 5-10 business days.
-          </p>
-        </section>
-
-        <section id="privacy" className="space-y-2">
-          <h2 className="text-lg font-bold text-slate-900">3. Privacy & Data Protection Policy</h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Your privacy is protected under international GDPR & CCPA standards. Customer information is encrypted via 256-bit SSL and used strictly for order fulfillment, shipping updates, and requested offers. We never sell your personal data to third parties.
-          </p>
-        </section>
-
-        <section id="terms" className="space-y-2">
-          <h2 className="text-lg font-bold text-slate-900">4. Terms of Service</h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            By placing an order on Veltora Global, you agree to our transparent pricing and fulfillment terms. Some listings may link to trusted affiliate partners; in that case you complete your purchase on the partner's platform under their buyer protections. All prices are displayed in your chosen currency and charged in USD at checkout.
-          </p>
-        </section>
-
-        <section id="affiliate" className="space-y-2">
-          <h2 className="text-lg font-bold text-slate-900">5. Affiliate & Advertising Disclosure</h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Veltora Global earns commissions on qualifying purchases made through partner links, and may display third-party advertisements (Google AdSense / Monetag). Advertisements are clearly labeled as "Sponsored" and never affect our 30-day buyer guarantee on direct purchases.
-          </p>
-        </section>
-      </div>
-    </div>
-  );
+export default function PoliciesPage(){
+ return <main className="min-h-screen bg-slate-50 px-4 py-12 text-slate-800"><article className="mx-auto max-w-3xl space-y-7 rounded-3xl border bg-white p-6 sm:p-10"><header className="flex items-center justify-between border-b pb-5"><div><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">Veltora Global</p><h1 className="mt-1 text-2xl font-black">Affiliate disclosure & policies</h1></div><a href="/" className="rounded-full bg-slate-950 px-4 py-2 text-xs font-bold text-white">Store</a></header>
+ <section className="space-y-2"><h2 className="font-bold">What Veltora Global does</h2><p className="text-sm leading-7 text-slate-600">Veltora Global is a product discovery and affiliate referral website. For merchants that explicitly authorize embedded checkout, their checkout page may be displayed inside Veltora. The merchant remains the seller and processes the payment. For other merchants, embedded checkout is not available.</p></section>
+ <section className="space-y-2"><h2 className="font-bold">Affiliate commission disclosure</h2><p className="text-sm leading-7 text-slate-600">Some links are affiliate links. If you click an affiliate link and make a qualifying purchase, Veltora Global may receive a commission from the merchant or affiliate network. This generally does not increase the price you pay. Commission rates and eligibility depend on each partner’s terms. A click is not a sale, and a reported conversion is not income until the network approves it.</p></section>
+ <section className="space-y-2"><h2 className="font-bold">Orders, payments, shipping and returns</h2><p className="text-sm leading-7 text-slate-600">When you use an embedded checkout, you interact with the merchant’s checkout page displayed within Veltora. The merchant is responsible for product accuracy, final prices, availability, checkout, payment processing, taxes, delivery, customer service, returns, refunds and warranties. Please read the seller’s terms before buying. Veltora does not collect or store payment credentials and cannot guarantee seller order status.</p></section>
+ <section className="space-y-2"><h2 className="font-bold">Product information and availability</h2><p className="text-sm leading-7 text-slate-600">Product details, images, prices and availability may change. The merchant’s listing at the time of purchase is authoritative. We aim to publish genuine product and tracking links and do not promise a particular commission, discount, delivery time or product outcome.</p></section>
+ <section className="space-y-2"><h2 className="font-bold">Privacy</h2><p className="text-sm leading-7 text-slate-600">Veltora may record basic outbound referral events such as the product and destination domain to understand site performance. The merchant may collect personal and payment information under its own privacy policy after you leave this website. Do not submit payment credentials to Veltora.</p></section>
+ <section className="space-y-2"><h2 className="font-bold">Contact</h2><p className="text-sm leading-7 text-slate-600">For questions about this website, contact the site owner through the contact details published on the official Veltora Global channels. For an order, payment, shipment or refund, contact the merchant directly using the details on your seller receipt.</p></section>
+ </article></main>;
 }
