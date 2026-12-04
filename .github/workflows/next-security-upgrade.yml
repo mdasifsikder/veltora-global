@@ -30,9 +30,9 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Report production dependency advisories
+      - name: Audit all dependencies
         continue-on-error: true
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --audit-level=high
 
       - name: Commit regenerated lockfile
         run: |
