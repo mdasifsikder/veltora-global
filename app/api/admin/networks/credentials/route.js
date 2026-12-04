@@ -58,17 +58,24 @@ export async function PUT(req) {
     const accountId = String(body.network_account_id || '');
     const credentials = body.credentials || {};
     if (!accountId || typeof credentials !== 'object' || Array.isArray(credentials)) return fail('Network account and credential fields are required.');
-    const clean = {};
+    const updates = {};
     for (const [key, value] of Object.entries(credentials)) {
       if (!allowedFields.has(key)) return fail('Unsupported credential field: ' + key);
       if (typeof value !== 'string' || value.length > 12000) return fail('Credential values must be text up to 12000 characters.');
-      if (value.trim()) clean[key] = value.trim();
+      if (value.trim()) updates[key] = value.trim();
     }
-    if (!Object.keys(clean).length) return fail('Enter at least one credential or feed setting.');
+    if (!Object.keys(updates).length) return fail('Enter at least one new credential or feed setting.');
     const { data: account, error: accountError } = await db.from('affiliate_network_accounts')
-      .select('id,status').eq('id', accountId).single();
+      .select('id').eq('id', accountId).single();
     if (accountError || !account) return fail('Affiliate network account not found.', 404);
-    const encrypted_payload = encrypt(clean);
+
+    // Preserve previously saved fields when the owner adds or updates only part of a provider setup.
+    const { data: existing, error: existingError } = await db.from('affiliate_network_credentials')
+      .select('encrypted_payload').eq('network_account_id', accountId).maybeSingle();
+    if (existingError) return fail('Could not read the existing encrypted credential record.', 500);
+    let merged = {};
+    if (existing?.encrypted_payload) merged = decrypt(existing.encrypted_payload);
+    const encrypted_payload = encrypt({ ...merged, ...updates });
     const { error } = await db.from('affiliate_network_credentials').upsert({
       network_account_id: accountId,
       encrypted_payload,
@@ -79,7 +86,7 @@ export async function PUT(req) {
       updated_at: new Date().toISOString()
     }, { onConflict: 'network_account_id' });
     if (error) return fail(error.message, 500);
-    return NextResponse.json({ ok: true, configured: true, connection_status: 'not_tested', message: 'Credentials encrypted and stored. Provider authentication has not been tested.' });
+    return NextResponse.json({ ok: true, configured: true, connection_status: 'not_tested', message: 'Credentials encrypted and stored. Existing saved fields were preserved; provider authentication has not been tested.' });
   } catch (error) {
     return fail(error.message || 'Credential save failed.', 500);
   }
