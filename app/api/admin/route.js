@@ -45,10 +45,15 @@ export async function POST(req) {
       const payload = {
         title: p.title.trim(), description: String(p.description || '').trim(),
         category: p.category || 'Other', image_url: p.image_url || '',
-        affiliate_url: p.affiliate_url.trim(), merchant_url: p.merchant_url || p.affiliate_url.trim(),
-        affiliate_network: p.affiliate_network || '', commission_rate: p.commission_rate === '' ? null : Number(p.commission_rate),
-        commission_type: p.commission_type || 'unknown', is_published: p.is_published !== false,
-        link_verified_at: p.link_verified_at || null, disclosure: 'As an affiliate, Veltora Global may earn a commission from qualifying purchases.'
+        affiliate_url: p.affiliate_url.trim(), partner_name: p.partner_name || '',
+        merchant_url: p.merchant_url || p.affiliate_url.trim(),
+        affiliate_network: p.affiliate_network || '',
+        commission_rate: p.commission_rate === '' || p.commission_rate == null ? null : Number(p.commission_rate),
+        commission_type: p.commission_type || 'unknown', is_published: p.is_published === true,
+        link_verified_at: p.link_verified_at || null,
+        disclosure: 'As an affiliate, Veltora Global may earn a commission from qualifying purchases.',
+        // Legacy columns are required by the existing database but are not used for affiliate income.
+        supplier_price: 0, selling_price: 0
       };
       if (p.id) {
         const { data, error } = await db.from('products').update(payload).eq('id', p.id).select().single();
@@ -84,9 +89,10 @@ export async function POST(req) {
       if (!c.network_name?.trim() || !c.external_conversion_id?.trim() || !Number.isFinite(amount) || amount < 0) return fail('Network, external conversion ID and a non-negative commission amount are required.');
       if (!['USD','EUR','GBP','BDT','JPY','CAD','AUD'].includes((c.currency || 'USD').toUpperCase())) return fail('Unsupported commission currency.');
       const status = ['pending','approved','rejected'].includes(c.status) ? c.status : 'pending';
+      const productId = c.product_id ? String(c.product_id) : null;
       const { data, error } = await db.from('affiliate_conversions').insert({
         network_name: c.network_name.trim(), external_conversion_id: c.external_conversion_id.trim(),
-        product_id: c.product_id ? Number(c.product_id) : null, commission_amount: amount,
+        product_id: productId, commission_amount: amount,
         currency: (c.currency || 'USD').toUpperCase(), status,
         occurred_at: c.occurred_at || null, approved_at: status === 'approved' ? new Date().toISOString() : null,
         notes: String(c.notes || '').trim()
