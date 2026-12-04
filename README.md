@@ -52,3 +52,8 @@ The GitHub Actions workflow calls `/api/agent-run` every 15 minutes only when `V
 ## Validation
 
 GitHub Actions runs `npm ci` and `npm run build` on pushes to the implementation branch and pull requests. Database migration application, environment secrets and Vercel deployment are separate steps and must be verified in their respective services.
+
+
+## Embedded seller checkout
+
+The storefront opens checkout inside Veltora only when a product has a valid HTTPS `checkout_url` and `checkout_embed_enabled=true`. The owner must confirm that the merchant explicitly permits embedding. Many merchants block iframe embedding or require an official checkout API/SDK; those sellers remain unavailable for in-site checkout until an approved integration exists. Veltora never imitates a seller payment form, collects payment credentials, or bypasses merchant security. Apply migration `20261205100000_merchant_embedded_checkout.sql` before deploying this feature. The browser may refuse an iframe when the merchant sends frame-blocking headers; test each merchant integration before publishing the product.
