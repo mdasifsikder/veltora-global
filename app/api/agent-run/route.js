@@ -68,8 +68,10 @@ export async function GET(req){return POST(req);}
 
 export async function POST(req){
  if(!authorized(req))return NextResponse.json({error:'Unauthorized'},{status:401});
+ let activeDb=null,activeTaskId=null;
  try{
   const db=adminDb();
+  activeDb=db;
   const {data:agentSettings,error:settingsError}=await db.from('agent_settings').select('id,display_name,enabled,integration_status');
   if(settingsError)throw settingsError;
   const settings=new Map((agentSettings||[]).map(agent=>[agent.id,agent]));
@@ -92,7 +94,14 @@ export async function POST(req){
   if(error)throw error;
   const results=[];
   for(const task of tasks||[]){
-   await db.from('ai_tasks').update({status:'running',updated_at:new Date().toISOString()}).eq('id',task.id);
+   // Atomically claim only tasks that are still queued. This prevents a manual run
+   // and the scheduled worker from executing the same task at the same time.
+   const {data:claimed,error:claimError}=await db.from('ai_tasks')
+    .update({status:'running',updated_at:new Date().toISOString()})
+    .eq('id',task.id).eq('status','queued').select('id').maybeSingle();
+   if(claimError)throw claimError;
+   if(!claimed)continue;
+   activeTaskId=task.id;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
    let agentId='ceo-orchestrator';
@@ -139,10 +148,18 @@ export async function POST(req){
    }else if(agentId==='security-auditor'){
     agent='security-auditor';status='needs_approval';result='Security review requires a separate verified database-policy inspection. No settings were changed.';
    }
-   await db.from('ai_tasks').update({agent_name:agent,status,result,updated_at:new Date().toISOString()}).eq('id',task.id);
+   const {error:finishError}=await db.from('ai_tasks').update({agent_name:agent,status,result,updated_at:new Date().toISOString()}).eq('id',task.id).eq('status','running');
+   if(finishError)throw finishError;
+   activeTaskId=null;
    if(status==='completed')await db.from('agent_logs').insert({agent_name:agent,action_summary:result.slice(0,4000)});
    results.push({id:task.id,agent,status,result});
   }
   return NextResponse.json({ok:true,processed:results.length,results});
- }catch(e){return NextResponse.json({error:e.message||'Worker failed.'},{status:500});}
+ }catch(e){
+  if(activeDb&&activeTaskId){
+   const safeMessage=String(e?.message||'Unexpected worker error.').slice(0,300);
+   await activeDb.from('ai_tasks').update({status:'failed',result:'Worker failed: '+safeMessage,updated_at:new Date().toISOString()}).eq('id',activeTaskId).eq('status','running');
+  }
+  return NextResponse.json({error:e.message||'Worker failed.'},{status:500});
+ }
 }
