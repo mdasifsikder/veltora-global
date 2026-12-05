@@ -44,10 +44,12 @@ export async function POST(req) {
       status, enabled, notes: String(network.notes || '').trim().slice(0, 2000),
       updated_at: new Date().toISOString()
     };
-    const { data, error } = await db.from('affiliate_network_accounts')
-      .upsert(payload, { onConflict: 'network_key' }).select().single();
-    if (error) return fail(error.message, 500);
-    return NextResponse.json({ network: data });
+    const accountId = String(network.id || '').trim();
+    const result = accountId
+      ? await db.from('affiliate_network_accounts').update(payload).eq('id', accountId).select().single()
+      : await db.from('affiliate_network_accounts').insert(payload).select().single();
+    if (result.error) return fail(result.error.message, 500);
+    return NextResponse.json({ network: result.data });
   } catch (error) { return fail(error.message || 'Request failed.', 500); }
 }
 
