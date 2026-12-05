@@ -162,7 +162,7 @@ export async function POST(req){
     const approved=networks.filter(n=>n.status==='approved'&&n.enabled===true);
     const pending=networks.filter(n=>n.status==='applied');
     const products=productResult.data||[];
-    const published=products.filter(p=>p.is_published===true&&/^https:\\/\\//i.test(p.affiliate_url||''));
+    const published=products.filter(p=>p.is_published===true&&String(p.affiliate_url||'').startsWith('https://'));
     const lines=[
      'AFFILIATE PARTNER RECRUITMENT PLAN — LOCAL DATABASE REVIEW',
      'Research mode: local account/catalog review only. No live external brand search was performed.',
