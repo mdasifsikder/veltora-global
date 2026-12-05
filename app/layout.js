@@ -2,13 +2,16 @@ import './globals.css';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://veltora-global.vercel.app';
 
+const siteDescription = 'Discover products from independent sellers. Review product details and choose where to shop.';
+const socialDescription = 'Explore products from independent sellers on Veltora Global. Review each seller’s details before buying.';
+
 export const metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'Veltora Global | Discover Products, Shop Direct',
+    default: 'Veltora Global | Independent Product Discovery',
     template: '%s | Veltora Global',
   },
-  description: 'Discover selected products from independent sellers. Explore verified affiliate offers with transparent seller-led checkout.',
+  description: siteDescription,
   alternates: {
     canonical: '/',
   },
@@ -16,13 +19,13 @@ export const metadata = {
     type: 'website',
     url: siteUrl,
     siteName: 'Veltora Global',
-    title: 'Veltora Global | Discover Products, Shop Direct',
-    description: 'Discover selected products from independent sellers and shop with transparent seller-led checkout.',
+    title: 'Veltora Global | Independent Product Discovery',
+    description: socialDescription,
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Veltora Global | Discover Products, Shop Direct',
-    description: 'Discover selected products from independent sellers and shop with transparent seller-led checkout.',
+    title: 'Veltora Global | Independent Product Discovery',
+    description: socialDescription,
   },
   robots: {
     index: true,
