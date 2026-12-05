@@ -10,18 +10,19 @@ export function middleware(request) {
   const pathname = request.nextUrl.pathname;
   const panelPath = normalizePanelPath(process.env.ADMIN_PANEL_PATH);
 
-  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
-    const hidden = new NextResponse('Not Found', { status: 404 });
-    hidden.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-    return hidden;
-  }
-
-  if (!panelPath) return NextResponse.next();
-
-  if (pathname === panelPath || pathname.startsWith(panelPath + '/')) {
+  // The standard /admin route serves the existing password-protected login.
+  // The admin API independently verifies the signed, HttpOnly owner session.
+  // Keep the optional private alias working for owners who use it.
+  if (panelPath && (pathname === panelPath || pathname.startsWith(panelPath + '/'))) {
     const destination = request.nextUrl.clone();
     destination.pathname = '/admin' + pathname.slice(panelPath.length);
     const response = NextResponse.rewrite(destination);
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    return response;
+  }
+
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    const response = NextResponse.next();
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     return response;
   }
