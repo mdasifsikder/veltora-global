@@ -1,19 +1,10 @@
-name: Fix Product HD Images
+name: Retired legacy workflow (safe disabled)
 on:
-  push:
-    paths: ['.github/workflows/fix_images.yml']
-permissions:
-  contents: write
+  workflow_dispatch:
 jobs:
-  fix-img:
+  retired:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - run: |
-          sed -i 's|https://pollinations.ai|https://unsplash.com|g' app/page.js
-          sed -i 's|https://pollinations.ai|https://unsplash.com|g' app/page.js
-          sed -i 's|https://pollinations.ai|https://unsplash.com|g' app/page.js
-          git config user.name "Veltora Bot"
-          git config user.email "bot@veltora.global"
-          git add . && git commit -m "Fix HD product images" && git push
-          
+      - run: echo "Disabled: legacy self-mutating workflow retired. Use reviewed application code and pull requests instead."
