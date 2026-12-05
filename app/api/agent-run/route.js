@@ -187,7 +187,7 @@ export async function POST(req){
      '',
      'SAFETY: No brand was contacted, no application was submitted, no account status or product data was changed, and no approval or commission is claimed.'
     ];
-    status='completed';result=lines.join('\\n');
+    status='completed';result=lines.join('\n');
    }else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
     const {data:products,error:e}=await db.from('products').select('id,title,affiliate_url,is_published').limit(1000);if(e)throw e;
