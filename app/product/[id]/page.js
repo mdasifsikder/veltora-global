@@ -1,0 +1,86 @@
+import { notFound } from "next/navigation";
+import { adminDb } from "../../../lib/server-admin";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://veltora-global.vercel.app";
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function getProduct(id) {
+  if (!uuidPattern.test(String(id || ""))) return null;
+  try {
+    const { data, error } = await adminDb()
+      .from("products")
+      .select("id,title,description,category,image_url,affiliate_url,partner_name,checkout_url,checkout_embed_enabled,is_published")
+      .eq("id", id)
+      .eq("is_published", true)
+      .maybeSingle();
+    if (error || !data || !/^https:\\/\\//i.test(data.affiliate_url || "")) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  const product = await getProduct(id);
+  if (!product) return { title: "Product unavailable | Veltora Global", robots: { index: false, follow: false } };
+  const description = String(product.description || ("Explore " + product.title + " from " + (product.partner_name || "an independent seller") + " on Veltora Global. Review the seller's details before purchasing.")).slice(0, 155);
+  const image = /^https:\\/\\//i.test(product.image_url || "") ? product.image_url : undefined;
+  return {
+    title: product.title,
+    description,
+    alternates: { canonical: "/product/" + product.id },
+    openGraph: { type: "website", title: product.title, description, url: siteUrl + "/product/" + product.id, images: image ? [{ url: image, alt: product.title }] : [] },
+    twitter: { card: image ? "summary_large_image" : "summary", title: product.title, description, images: image ? [image] : [] },
+    robots: { index: true, follow: true }
+  };
+}
+
+export default async function ProductDetailPage({ params }) {
+  const { id } = await params;
+  const product = await getProduct(id);
+  if (!product) notFound();
+  const embedded = product.checkout_embed_enabled === true && /^https:\\/\\//i.test(product.checkout_url || "");
+  return (
+    <main className="min-h-screen bg-[#fafaf9] text-slate-900">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
+          <a href="/" className="text-lg font-black tracking-tight">VELTORA<span className="text-blue-600">.</span><span className="ml-1 text-[10px] tracking-widest text-slate-400">GLOBAL</span></a>
+          <a href="/" className="text-sm font-semibold text-slate-600 hover:text-blue-700">Back to discovery</a>
+        </div>
+      </header>
+      <article className="mx-auto grid max-w-5xl gap-8 px-5 py-10 md:grid-cols-2 md:py-16">
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
+          {product.image_url && /^https:\\/\\//i.test(product.image_url) ? (
+            <img src={product.image_url} alt={product.title} className="aspect-square w-full object-cover" />
+          ) : (
+            <div className="grid aspect-square place-items-center bg-slate-100 text-sm text-slate-500">Product image not provided</div>
+          )}
+        </div>
+        <div className="flex flex-col justify-center">
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-blue-700">{product.category || "Product discovery"}</p>
+          <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-4xl">{product.title}</h1>
+          <p className="mt-3 text-sm text-slate-500">Offered by {product.partner_name || "an independent partner seller"}</p>
+          <p className="mt-6 whitespace-pre-line text-base leading-7 text-slate-600">{product.description || "Review the seller's listing for current product details."}</p>
+          <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-4">
+            <p className="text-xs leading-6 text-slate-500">Final price, availability, payment, delivery, returns and customer support are determined by the seller. Veltora Global may earn a commission from qualifying purchases through affiliate links.</p>
+            {embedded ? (
+              <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
+                <p className="bg-slate-50 px-3 py-2 text-xs font-bold">Seller checkout</p>
+                <iframe title={product.title + " seller checkout"} src={product.checkout_url} className="min-h-[620px] w-full bg-white" sandbox="allow-forms allow-scripts allow-same-origin allow-popups" allow="payment *" referrerPolicy="strict-origin-when-cross-origin" />
+              </div>
+            ) : (
+              <a href={"/go/" + product.id} target="_blank" rel="sponsored nofollow noopener" className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-slate-950 px-5 py-4 text-sm font-bold text-white transition hover:bg-blue-700">
+                Continue to seller in a new tab
+              </a>
+            )}
+          </div>
+          <a href="/policies" className="mt-4 text-xs text-slate-500 underline">Affiliate disclosure & policies</a>
+        </div>
+      </article>
+    </main>
+  );
+}
