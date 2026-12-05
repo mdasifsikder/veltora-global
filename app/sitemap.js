@@ -1,9 +1,37 @@
-export default function sitemap() {
-  const base = process.env.NEXT_PUBLIC_SITE_URL || 'https://veltora-global.vercel.app';
-  const lastModified = new Date();
+import { adminDb } from "../lib/server-admin";
 
-  return [
-    { url: base, lastModified, changeFrequency: 'daily', priority: 1 },
-    { url: `${base}/policies`, lastModified, changeFrequency: 'monthly', priority: 0.4 },
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+export default async function sitemap() {
+  const base = process.env.NEXT_PUBLIC_SITE_URL || "https://veltora-global.vercel.app";
+  const now = new Date();
+  const entries = [
+    { url: base, lastModified: now, changeFrequency: "daily", priority: 1 },
+    { url: base + "/policies", lastModified: now, changeFrequency: "monthly", priority: 0.4 }
   ];
+
+  try {
+    const { data, error } = await adminDb()
+      .from("products")
+      .select("id,created_at,affiliate_url")
+      .eq("is_published", true)
+      .order("created_at", { ascending: false })
+      .limit(5000);
+    if (!error) {
+      for (const product of data || []) {
+        if (!product.id || !/^https:\/\//i.test(product.affiliate_url || "")) continue;
+        entries.push({
+          url: base + "/product/" + product.id,
+          lastModified: product.created_at ? new Date(product.created_at) : now,
+          changeFrequency: "weekly",
+          priority: 0.7
+        });
+      }
+    }
+  } catch {
+    // Keep the core sitemap available if the catalog database is temporarily unavailable.
+  }
+
+  return entries;
 }
