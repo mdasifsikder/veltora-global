@@ -76,6 +76,21 @@ export async function POST(req){
   if(settingsError)throw settingsError;
   const settings=new Map((agentSettings||[]).map(agent=>[agent.id,agent]));
   const marketingControl=settings.get('marketing-agent');
+  const recruitmentControl=settings.get('market-research');
+  // Daily partner-recruitment planning is local and read-only; it does not claim live web research.
+  if(recruitmentControl?.enabled&&recruitmentControl.integration_status==='ready'){
+   const cutoff=new Date(Date.now()-23*60*60*1000).toISOString();
+   const {data:recent,error:recentError}=await db.from('ai_tasks').select('id').eq('agent_name','market-research').gte('created_at',cutoff).limit(1);
+   if(recentError)throw recentError;
+   if(!recent?.length){
+    const {error:insertError}=await db.from('ai_tasks').insert({
+     title:'Daily Affiliate Partner Recruitment Plan',
+     command:'Affiliate partner recruitment planner: inspect current affiliate network account statuses, approved/enabled partners, published products and recent clicks. Prepare a factual next-step plan and brand outreach draft. Do not claim live web research, submit applications, contact brands, alter account status, create products, or spend money.',
+     agent_name:'market-research',status:'queued'
+    });
+    if(insertError)throw insertError;
+   }
+  }
   // The daily cron creates one durable review task, but never runs if the owner pauses the agent.
   if(marketingControl?.enabled&&marketingControl.integration_status==='ready'){
    const cutoff=new Date(Date.now()-23*60*60*1000).toISOString();
@@ -105,7 +120,8 @@ export async function POST(req){
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
    let agentId='ceo-orchestrator';
-   if(/marketing|campaign|seo|social|content|growth/.test(command))agentId='marketing-agent';
+   if(/affiliate partner|brand partnership|market research|recruitment|partner recruitment/.test(command))agentId='market-research';
+   else if(/marketing|campaign|seo|social|content|growth/.test(command))agentId='marketing-agent';
    else if(/affiliate|tracking link|deep link|link audit|link check/.test(command))agentId='affiliate-auditor';
    else if(/catalog|product inventory|product report/.test(command))agentId='catalog-manager';
    else if(/click|traffic|analytics|performance report/.test(command))agentId='analytics-agent';
@@ -133,6 +149,46 @@ export async function POST(req){
      status='completed';
      result=`Marketing review completed (${draft.mode}).\n\n${draft.text}\n\nAUTOMATION SAFETY: Drafts are saved for owner review only. No social account is connected for publishing; no emails were sent; no paid ads or spend were initiated; no product or affiliate records were changed.`;
     }
+   }else if(agentId==='market-research'){
+    agent='market-research';
+    const [networkResult,productResult,clickResult]=await Promise.all([
+     db.from('affiliate_network_accounts').select('display_name,network_key,publisher_id,status,enabled,notes').order('display_name',{ascending:true}),
+     db.from('products').select('id,is_published,affiliate_url'),
+     db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',new Date(Date.now()-7*24*60*60*1000).toISOString())
+    ]);
+    const failed=[networkResult,productResult,clickResult].find(x=>x.error);
+    if(failed)throw failed.error;
+    const networks=networkResult.data||[];
+    const approved=networks.filter(n=>n.status==='approved'&&n.enabled===true);
+    const pending=networks.filter(n=>n.status==='applied');
+    const products=productResult.data||[];
+    const published=products.filter(p=>p.is_published===true&&String(p.affiliate_url||'').startsWith('https://'));
+    const lines=[
+     'AFFILIATE PARTNER RECRUITMENT PLAN — LOCAL DATABASE REVIEW',
+     'Research mode: local account/catalog review only. No live external brand search was performed.',
+     'Network accounts recorded: '+networks.length+'. Approved and enabled: '+approved.length+'. Applications marked submitted: '+pending.length+'.',
+     'Published products with HTTPS affiliate destinations: '+published.length+'. Total products: '+products.length+'.',
+     'Tracked outbound clicks in the last 7 days: '+(clickResult.count||0)+'.',
+     '',
+     'PRIORITY ACTIONS',
+     approved.length?'1. Verify provider credentials and tracking-link generation for: '+approved.map(n=>n.display_name).join(', ')+'.':'1. Secure at least one real affiliate approval. Impact Marketplace access is not available on the current account; use brand-issued direct signup links or invitations where offered.',
+     pending.length?'2. Follow up on submitted applications: '+pending.map(n=>n.display_name).join(', ')+'.':'2. Apply only through official network or brand publisher portals; record the actual submitted status after you submit.',
+     published.length?'3. Audit the existing published catalog and confirm every link is a valid network-issued tracking link.':'3. Do not publish products yet. First obtain a genuine approved partner relationship and a working tracking URL.',
+     '4. After approval, add the publisher ID and provider-issued API/feed credentials through Multi-Network Control. Never paste secrets into task commands.',
+     '5. Import only real products from the approved merchant feed/API, then manually review facts, pricing and destination before publishing.',
+     '',
+     'BRAND INTRODUCTION DRAFT — OWNER REVIEW REQUIRED',
+     'Subject: Publisher partnership enquiry — Veltora Global',
+     'Hello Partnerships Team,',
+     'Veltora Global is an affiliate product-discovery website. We are interested in applying to your publisher or affiliate programme. Could you please share the official publisher application link and the requirements for publishers based in Bangladesh?',
+     'Website: https://veltora-global.vercel.app/',
+     'Publisher: Asif Sikder',
+     'Thank you,',
+     'Veltora Global Partnerships',
+     '',
+     'SAFETY: No brand was contacted, no application was submitted, no account status or product data was changed, and no approval or commission is claimed.'
+    ];
+    status='completed';result=lines.join('\n');
    }else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
     const {data:products,error:e}=await db.from('products').select('id,title,affiliate_url,is_published').limit(1000);if(e)throw e;
