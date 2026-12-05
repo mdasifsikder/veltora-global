@@ -121,7 +121,7 @@ export async function POST(req){
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
    let agentId='ceo-orchestrator';
    if(/affiliate partner|brand partnership|market research|recruitment|partner recruitment/.test(command))agentId='market-research';
-   if(/marketing|campaign|seo|social|content|growth/.test(command))agentId='marketing-agent';
+   else if(/marketing|campaign|seo|social|content|growth/.test(command))agentId='marketing-agent';
    else if(/affiliate|tracking link|deep link|link audit|link check/.test(command))agentId='affiliate-auditor';
    else if(/catalog|product inventory|product report/.test(command))agentId='catalog-manager';
    else if(/click|traffic|analytics|performance report/.test(command))agentId='analytics-agent';
