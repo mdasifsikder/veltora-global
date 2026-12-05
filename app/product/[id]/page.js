@@ -16,7 +16,7 @@ async function getProduct(id) {
       .eq("id", id)
       .eq("is_published", true)
       .maybeSingle();
-    if (error || !data || !/^https:\\/\\//i.test(data.affiliate_url || "")) return null;
+    if (error || !data || !/^https:\/\//i.test(data.affiliate_url || "")) return null;
     return data;
   } catch {
     return null;
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }) {
   const product = await getProduct(id);
   if (!product) return { title: "Product unavailable | Veltora Global", robots: { index: false, follow: false } };
   const description = String(product.description || ("Explore " + product.title + " from " + (product.partner_name || "an independent seller") + " on Veltora Global. Review the seller's details before purchasing.")).slice(0, 155);
-  const image = /^https:\\/\\//i.test(product.image_url || "") ? product.image_url : undefined;
+  const image = /^https:\/\//i.test(product.image_url || "") ? product.image_url : undefined;
   return {
     title: product.title,
     description,
@@ -43,7 +43,7 @@ export default async function ProductDetailPage({ params }) {
   const { id } = await params;
   const product = await getProduct(id);
   if (!product) notFound();
-  const embedded = product.checkout_embed_enabled === true && /^https:\\/\\//i.test(product.checkout_url || "");
+  const embedded = product.checkout_embed_enabled === true && /^https:\/\//i.test(product.checkout_url || "");
   return (
     <main className="min-h-screen bg-[#fafaf9] text-slate-900">
       <header className="border-b border-slate-200 bg-white">
@@ -54,7 +54,7 @@ export default async function ProductDetailPage({ params }) {
       </header>
       <article className="mx-auto grid max-w-5xl gap-8 px-5 py-10 md:grid-cols-2 md:py-16">
         <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
-          {product.image_url && /^https:\\/\\//i.test(product.image_url) ? (
+          {product.image_url && /^https:\/\//i.test(product.image_url) ? (
             <img src={product.image_url} alt={product.title} className="aspect-square w-full object-cover" />
           ) : (
             <div className="grid aspect-square place-items-center bg-slate-100 text-sm text-slate-500">Product image not provided</div>
