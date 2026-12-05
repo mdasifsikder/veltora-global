@@ -1,67 +1,10 @@
-name: Fix All Unique Real Photos
+name: Retired legacy workflow (safe disabled)
 on:
-  push:
-    paths: ['.github/workflows/unique_real_photos.yml']
-permissions:
-  contents: write
+  workflow_dispatch:
 jobs:
-  fix-unique:
+  retired:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - run: |
-          python3 - << 'EOF'
-          with open("app/page.js", "r") as f:
-              txt = f.read()
-
-          new_init = """const INIT = [
-            {
-              id: '1',
-              title: 'Milanese Oxford Slim-Fit Shirt',
-              description: 'Wrinkle-free 100% long-staple cotton luxury shirt.',
-              category: 'Fashion & Shirts',
-              supplier_price: 18,
-              selling_price: 29.99,
-              image_url: 'https://pexels.com'
-            },
-            {
-              id: '2',
-              title: 'ChronoApex Titanium Smart Watch',
-              description: 'AMOLED display, 14-day battery, waterproof edition.',
-              category: 'Watches & Luxury',
-              supplier_price: 35,
-              selling_price: 59.99,
-              image_url: 'https://pexels.com'
-            },
-            {
-              id: '3',
-              title: 'LuminaBeam Mini 4K Projector',
-              description: 'Portable 120-inch smart cinema for phones & laptops.',
-              category: 'Tech Gadgets',
-              supplier_price: 45,
-              selling_price: 69.99,
-              image_url: 'https://pexels.com'
-            },
-            {
-              id: '4',
-              title: 'AuraFloat Magnetic Moon Lamp',
-              description: '3D levitating lunar LED desk lamp with wireless base.',
-              category: 'Home & Lifestyle',
-              supplier_price: 28,
-              selling_price: 44.99,
-              image_url: 'https://pexels.com'
-            }
-          ];"""
-
-          start = txt.find("const INIT =")
-          end = txt.find("export default function HomePage()")
-          if start != -1 and end != -1:
-              txt = txt[:start] + new_init + "\n\n          " + txt[end:]
-              with open("app/page.js", "w") as f:
-                  f.write(txt)
-          EOF
-
-          git config user.name "Veltora Bot"
-          git config user.email "bot@veltora.global"
-          git add . && git commit -m "Set distinct real photos for every product" && git push
-          
+      - run: echo "Disabled: legacy self-mutating workflow retired. Use reviewed application code and pull requests instead."

@@ -1,45 +1,10 @@
-name: Build Step 2 Database Connection
+name: Retired legacy workflow (safe disabled)
 on:
-  push:
-    paths:
-      - '.github/workflows/setup_step2.yml'
-
-permissions:
-  contents: write
-
+  workflow_dispatch:
 jobs:
-  build-db-lib:
+  retired:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - name: Create Supabase Client & Global CSS
-        run: |
-          mkdir -p lib app
-          cat << 'EOF' > lib/supabase.js
-          import { createClient } from '@supabase/supabase-js';
-
-          const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://supabase.co';
-          const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key';
-
-          export const supabase = createClient(supabaseUrl, supabaseKey);
-          EOF
-
-          cat << 'EOF' > app/globals.css
-          @tailwind base;
-          @tailwind components;
-          @tailwind utilities;
-
-          body {
-            background-color: #f8fafc;
-            color: #0f172a;
-          }
-          EOF
-
-      - name: Auto Save Step 2
-        run: |
-          git config user.name "Veltora Bot"
-          git config user.email "bot@veltora.global"
-          git add .
-          git commit -m "Auto-created Step 2 Database & CSS" || exit 0
-          git push
-          
+      - run: echo "Disabled: legacy self-mutating workflow retired. Use reviewed application code and pull requests instead."
