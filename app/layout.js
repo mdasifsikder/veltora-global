@@ -31,6 +31,10 @@ export const metadata = {
     index: true,
     follow: true,
   },
+  // Google Search Console site ownership verification.
+  other: {
+    'google-site-verification': 'ia-wt4AGti8Bmd31eQ1ITF5jZg_8-8sw_-jgG5ZiKrg',
+  },
 };
 
 export default function RootLayout({ children }) {
