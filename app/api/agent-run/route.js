@@ -171,25 +171,7 @@ export async function POST(req){
      'Catalog: '+(products.count||0)+' total product(s); '+published+' published.',
      'Affiliate networks: '+networkRows.length+' registered; '+enabledNetworks+' marked approved and enabled.',
      'Tracked outbound clicks (last 7 days): '+(clicks.count||0)+'.',
-     'Approved conversions: '+(approved.count||0)+'; approved USD commission recorded: 
-    agent='security-auditor';status='needs_approval';result='Security review requires a separate verified database-policy inspection. No settings were changed.';
-   }
-   const {error:finishError}=await db.from('ai_tasks').update({agent_name:agent,status,result,updated_at:new Date().toISOString()}).eq('id',task.id).eq('status','running');
-   if(finishError)throw finishError;
-   activeTaskId=null;
-   if(status==='completed')await db.from('agent_logs').insert({agent_name:agent,action_summary:result.slice(0,4000)});
-   results.push({id:task.id,agent,status,result});
-  }
-  return NextResponse.json({ok:true,processed:results.length,results});
- }catch(e){
-  if(activeDb&&activeTaskId){
-   const safeMessage=String(e?.message||'Unexpected worker error.').slice(0,300);
-   await activeDb.from('ai_tasks').update({status:'failed',result:'Worker failed: '+safeMessage,updated_at:new Date().toISOString()}).eq('id',activeTaskId).eq('status','running');
-  }
-  return NextResponse.json({error:e.message||'Worker failed.'},{status:500});
- }
-}
-+approvedUsd.toFixed(2)+'.',
+     'Approved conversions: '+(approved.count||0)+'; approved USD commission recorded: $'+approvedUsd.toFixed(2)+'.',
      'Pending conversions: '+(pending.count||0)+'.',
      'Display ads: '+(adsEnabled?'enabled in settings (publisher approval/serving still must be verified)':'not enabled in settings')+'.',
      'AI tasks created in last 7 days: '+taskRows.length+'; queued: '+taskRows.filter(x=>x.status==='queued').length+'; failed: '+taskRows.filter(x=>x.status==='failed').length+'.',
