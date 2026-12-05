@@ -145,6 +145,57 @@ export async function POST(req){
    }else if(agentId==='analytics-agent'){
     agent='analytics-agent';const {data:c,error:e}=await db.from('affiliate_clicks').select('id,clicked_at');if(e)throw e;
     status='completed';result=`Affiliate click report complete. Recorded outbound clicks: ${c?.length||0}. Approved conversions and commission income are not available unless imported from the affiliate network.`;
+   }else if(agentId==='ceo-orchestrator'){
+    agent='ceo-orchestrator';
+    const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
+    const [products,networks,clicks,approved,pending,ads,tasks]=await Promise.all([
+     db.from('products').select('id,is_published',{count:'exact'}),
+     db.from('affiliate_network_accounts').select('id,display_name,status,enabled'),
+     db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since),
+     db.from('affiliate_conversions').select('id,commission_amount,currency',{count:'exact'}).eq('status','approved'),
+     db.from('affiliate_conversions').select('id',{count:'exact',head:true}).eq('status','pending'),
+     db.from('site_settings').select('value').eq('key','adsense').maybeSingle(),
+     db.from('ai_tasks').select('id,status').gte('created_at',since)
+    ]);
+    const failed=[products,networks,clicks,approved,pending,ads,tasks].find(x=>x.error);
+    if(failed)throw failed.error;
+    const published=(products.data||[]).filter(p=>p.is_published===true).length;
+    const networkRows=networks.data||[];
+    const enabledNetworks=networkRows.filter(n=>n.enabled===true&&n.status==='approved').length;
+    const approvedUsd=(approved.data||[]).filter(x=>x.currency==='USD').reduce((sum,x)=>sum+Number(x.commission_amount||0),0);
+    const adsEnabled=ads.data?.value?.enabled===true;
+    const taskRows=tasks.data||[];
+    status='completed';
+    result=[
+     'CEO OPERATIONS SNAPSHOT — READ ONLY',
+     'Catalog: '+(products.count||0)+' total product(s); '+published+' published.',
+     'Affiliate networks: '+networkRows.length+' registered; '+enabledNetworks+' marked approved and enabled.',
+     'Tracked outbound clicks (last 7 days): '+(clicks.count||0)+'.',
+     'Approved conversions: '+(approved.count||0)+'; approved USD commission recorded: 
+    agent='security-auditor';status='needs_approval';result='Security review requires a separate verified database-policy inspection. No settings were changed.';
+   }
+   const {error:finishError}=await db.from('ai_tasks').update({agent_name:agent,status,result,updated_at:new Date().toISOString()}).eq('id',task.id).eq('status','running');
+   if(finishError)throw finishError;
+   activeTaskId=null;
+   if(status==='completed')await db.from('agent_logs').insert({agent_name:agent,action_summary:result.slice(0,4000)});
+   results.push({id:task.id,agent,status,result});
+  }
+  return NextResponse.json({ok:true,processed:results.length,results});
+ }catch(e){
+  if(activeDb&&activeTaskId){
+   const safeMessage=String(e?.message||'Unexpected worker error.').slice(0,300);
+   await activeDb.from('ai_tasks').update({status:'failed',result:'Worker failed: '+safeMessage,updated_at:new Date().toISOString()}).eq('id',activeTaskId).eq('status','running');
+  }
+  return NextResponse.json({error:e.message||'Worker failed.'},{status:500});
+ }
+}
++approvedUsd.toFixed(2)+'.',
+     'Pending conversions: '+(pending.count||0)+'.',
+     'Display ads: '+(adsEnabled?'enabled in settings (publisher approval/serving still must be verified)':'not enabled in settings')+'.',
+     'AI tasks created in last 7 days: '+taskRows.length+'; queued: '+taskRows.filter(x=>x.status==='queued').length+'; failed: '+taskRows.filter(x=>x.status==='failed').length+'.',
+     'Priority: connect and verify at least one approved affiliate network, publish real products with verified tracking links, then build measurable organic traffic.',
+     'No records or settings were changed by this report.'
+    ].join('\\n');
    }else if(agentId==='security-auditor'){
     agent='security-auditor';status='needs_approval';result='Security review requires a separate verified database-policy inspection. No settings were changed.';
    }
