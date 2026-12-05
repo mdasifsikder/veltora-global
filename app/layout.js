@@ -41,6 +41,12 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
+      <head>
+        <meta
+          name="impact-site-verification"
+          value="92ee1da3-67ba-4ca1-925f-edd130ed42c0"
+        />
+      </head>
       <body className="bg-slate-50 text-slate-900">
         <noscript>
           <iframe
