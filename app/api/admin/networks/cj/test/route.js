@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createDecipheriv } from 'node:crypto';
-import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../lib/server-admin';
+import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
