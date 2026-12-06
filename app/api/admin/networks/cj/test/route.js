@@ -45,7 +45,8 @@ export async function POST() {
       return fail('CJ PAT, numeric Publisher Company ID (CID), and numeric Property ID (PID) are required.', 409);
     }
 
-    const query = `{ productFeeds: shoppingProductFeeds(companyId: "${cid}") { totalCount count resultList { adId feedName advertiserId productCount advertiserCountry lastUpdated advertiserName language currency sourceFeedType } } }`;
+    // Publisher accounts must use productFeeds; shoppingProductFeeds is the advertiser-side query.
+    const query = `{ productFeeds: productFeeds(companyId: "${cid}") { totalCount count resultList { adId feedName advertiserId productCount advertiserCountry lastUpdated advertiserName language currency sourceFeedType } } }`;
     const apiResponse = await fetch('https://ads.api.cj.com/query', {
       method: 'POST',
       headers: {
