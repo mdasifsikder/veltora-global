@@ -76,7 +76,7 @@ export async function POST() {
         three_month_epc: xmlValue(block, 'three-month-epc'),
         category: [...block.matchAll(/<child>([\s\S]*?)<\/child>/gi)].map(x => x[1].replace(/&amp;/g, '&'))
       };
-    }).filter(item => /^\\d+$/.test(item.advertiser_id) && item.relationship_status.toLowerCase() === 'joined');
+    }).filter(item => /^\d+$/.test(item.advertiser_id) && item.relationship_status.toLowerCase() === 'joined');
 
     let feeds = [];
     if (advertisers.length) {
