@@ -28,7 +28,8 @@ function decrypt(value) {
   return JSON.parse(Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8'));
 }
 async function context() {
-  const token = cookies().get(adminCookieName())?.value;
+  const cookieStore = await cookies();
+  const token = cookieStore.get(adminCookieName())?.value;
   if (!verifyAdminSession(token)) return { response: fail('Unauthorized', 401) };
   try { return { db: adminDb() }; }
   catch (error) { return { response: fail(error.message || 'Database unavailable', 503) }; }
