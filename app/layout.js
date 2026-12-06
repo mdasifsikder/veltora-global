@@ -16,6 +16,11 @@ export const metadata = {
   alternates: {
     canonical: '/',
   },
+  icons: {
+    icon: '/veltora-global-logo.svg',
+    shortcut: '/veltora-global-logo.svg',
+    apple: '/veltora-global-logo.svg',
+  },
   openGraph: {
     type: 'website',
     url: siteUrl,
