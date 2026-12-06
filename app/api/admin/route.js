@@ -5,7 +5,8 @@ import { adminCookieName, verifyAdminSession, adminDb } from '../../../lib/serve
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
 async function dbOrError() {
-  const token = cookies().get(adminCookieName())?.value;
+  const cookieStore = await cookies();
+  const token = cookieStore.get(adminCookieName())?.value;
   if (!verifyAdminSession(token)) return { response: fail('Unauthorized', 401) };
   try { return { db: adminDb() }; } catch (e) { return { response: fail(e.message, 503) }; }
 }
