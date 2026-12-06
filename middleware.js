@@ -21,7 +21,7 @@ export function middleware(request) {
     return response;
   }
 
-  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+  if (pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/owner-networks' || pathname.startsWith('/owner-networks/')) {
     const response = NextResponse.next();
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     return response;
