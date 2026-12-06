@@ -32,6 +32,7 @@ async function ownerDb() {
 }
 
 export async function POST() {
+  let externalStage = 'CJ Advertiser Lookup';
   const { db, response } = await ownerDb();
   if (response) return response;
   try {
@@ -81,6 +82,7 @@ export async function POST() {
 
     let feeds = [];
     if (advertisers.length) {
+      externalStage = 'CJ Product Feed';
       const partnerIds = advertisers.map(item => item.advertiser_id).slice(0, 100);
       const idsLiteral = partnerIds.map(id => '"' + id + '"').join(', ');
       const query = `{ productFeeds: productFeeds(companyId: "${cid}", partnerIds: [${idsLiteral}]) { totalCount count resultList { adId feedName advertiserId productCount advertiserCountry lastUpdated advertiserName language currency sourceFeedType } } }`;
@@ -123,8 +125,10 @@ export async function POST() {
     });
   } catch (error) {
     const message = String(error?.message || 'CJ advertiser discovery failed.');
-    return fail(message.includes('fetch failed') || message.toLowerCase().includes('timeout')
-      ? 'CJ advertiser lookup could not be reached. No catalog data was changed.'
+    const causeCode = String(error?.cause?.code || error?.code || error?.name || 'unknown').slice(0, 60);
+    const networkFailure = message.toLowerCase().includes('fetch failed') || message.toLowerCase().includes('timeout') || causeCode.toLowerCase().includes('timeout');
+    return fail(networkFailure
+      ? `${externalStage} connection failed (${causeCode}). No catalog data was changed; retry after checking CJ API reachability.`
       : message.slice(0, 240), 502);
   }
 }
