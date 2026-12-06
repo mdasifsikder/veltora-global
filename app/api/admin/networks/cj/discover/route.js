@@ -24,7 +24,8 @@ function xmlValue(block, tag) {
 }
 
 async function ownerDb() {
-  const token = cookies().get(adminCookieName())?.value;
+  const cookieStore = await cookies();
+  const token = cookieStore.get(adminCookieName())?.value;
   if (!verifyAdminSession(token)) return { response: fail('Unauthorized', 401) };
   try { return { db: adminDb() }; }
   catch { return { response: fail('Admin database is unavailable.', 503) }; }
