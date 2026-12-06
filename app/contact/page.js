@@ -1,4 +1,9 @@
-export const metadata = { title: 'Contact Veltora Global', description: 'Contact Veltora Global for website and affiliate partnership enquiries.' };
+export const metadata = {
+  title: 'Contact Veltora Global',
+  description: 'Contact Veltora Global for website and affiliate partnership enquiries.',
+  alternates: { canonical: '/contact' },
+  openGraph: { url: '/contact' },
+};
 
 export default function ContactPage() {
   return <main className="min-h-screen bg-slate-50 px-4 py-12 text-slate-800"><article className="mx-auto max-w-2xl space-y-6 rounded-3xl border bg-white p-6 sm:p-10">
