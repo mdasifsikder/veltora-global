@@ -7,7 +7,7 @@ const empty = { id:'', network_key:'', display_name:'', signup_url:'https://', d
 const statusLabel = { not_connected:'Not connected', applied:'Application submitted', approved:'Approved', rejected:'Not approved', paused:'Paused' };
 const credentialFields = {
   awin:[['api_token','Awin API access token','secret'],['publisher_id','Publisher ID','text'],['product_feed_url','Product feed URL (if issued)','url']],
-  cj:[['api_token','CJ Personal Access Token','secret'],['publisher_id','Publisher ID','text']],
+  cj:[['api_token','CJ Personal Access Token (PAT)','secret'],['company_id','Publisher Company ID (CID)','text'],['promotional_property_id','Promotional Property ID (PID)','text']],
   impact:[['client_id','Impact API Client ID','text'],['client_secret','Impact API Client Secret','secret']],
   amazon_associates:[['client_id','Creators API Client ID','text'],['client_secret','Creators API Client Secret','secret'],['tracking_id','Associates Tracking ID','text'],['marketplace','Marketplace (e.g. www.amazon.com)','text']],
   ebay_partner_network:[['client_id','eBay Developer Client ID','text'],['client_secret','eBay Developer Client Secret','secret'],['campaign_id','10-digit EPN Campaign ID','text'],['marketplace','Marketplace (e.g. ebay.com)','text'],['rotation_id','Marketplace Rotation ID','text'],['tool_id','EPN Tool ID','text']],
