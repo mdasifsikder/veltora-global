@@ -89,7 +89,7 @@ export async function POST() {
         relationship: xmlText(block, 'relationship-status').toLowerCase(),
         accountStatus: xmlText(block, 'account-status').toLowerCase(),
         category: xmlText(categoryBlock, 'child') || xmlText(categoryBlock, 'parent') || 'Other',
-        epc: Number.parseFloat(xmlText(block, 'three-month-epc')) || 0
+        epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)/) || [0])[0]) || 0
       };
     }).filter(item => item.id && item.relationship === 'joined' && item.accountStatus === 'active');
 
@@ -167,13 +167,17 @@ export async function POST() {
         currency: String(product.price.currency || 'USD').toUpperCase(),
         disclosure: 'As an affiliate, Veltora Global may earn a commission from qualifying purchases.'
       };
-      const { error: insertError } = await db.from('products').upsert(payload, {
+      const { data: insertedRows, error: insertError } = await db.from('products').upsert(payload, {
         onConflict: 'affiliate_network,network_advertiser_id,network_product_id',
         ignoreDuplicates: true
-      });
+      }).select('id');
       if (insertError) throw new Error('Product import stopped safely: ' + insertError.message);
-      imported += 1;
-      importedTitles.push(payload.title);
+      if (insertedRows?.length) {
+        imported += 1;
+        importedTitles.push(payload.title);
+      } else {
+        skipped += 1;
+      }
     }
 
     return NextResponse.json({
