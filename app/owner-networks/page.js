@@ -39,6 +39,8 @@ export default function OwnerNetworksPage() {
   const [ebaySearchBusy, setEbaySearchBusy] = useState(false);
   const [cjTestBusy, setCjTestBusy] = useState(false);
   const [cjTestResult, setCjTestResult] = useState(null);
+  const [awinTestBusy, setAwinTestBusy] = useState(false);
+  const [awinTestResult, setAwinTestResult] = useState(null);
   const [cjImportBusy, setCjImportBusy] = useState(false);
   const [cjImportResult, setCjImportResult] = useState(null);
 
@@ -81,6 +83,17 @@ export default function OwnerNetworksPage() {
     } catch (err) { setError(err.message); await load().catch(()=>{}); }
     finally { setCjTestBusy(false); }
   };
+  const testAwin = async () => {
+    setAwinTestBusy(true); setError(''); setNotice(''); setAwinTestResult(null);
+    try {
+      const result = await request('/api/admin/networks/awin/test', { method:'POST', body:JSON.stringify({}) });
+      setAwinTestResult(result);
+      setNotice('Awin API connected · '+result.active_partnership_count+' active advertiser partnerships found. Product-feed access is a separate check.');
+      await load();
+    } catch (err) { setError(err.message); await load().catch(()=>{}); }
+    finally { setAwinTestBusy(false); }
+  };
+
   const importCJProducts = async () => {
     setCjImportBusy(true); setError(''); setNotice(''); setCjImportResult(null);
     try {
@@ -197,6 +210,7 @@ export default function OwnerNetworksPage() {
         {network.notes && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-400">{network.notes}</p>}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3"><span className={network.enabled?'text-xs text-emerald-300':'text-xs text-slate-500'}>{network.enabled?'Enabled for operations':'Not enabled'}</span><div className="flex flex-wrap gap-2"><button disabled={busy} onClick={()=>{setForm({...empty,...network});setShowForm(true);window.scrollTo({top:0,behavior:'smooth'});}} className="rounded-lg bg-slate-800 px-3 py-2 text-xs">Edit</button><button disabled={busy} onClick={()=>openCredentials(network)} className="inline-flex items-center gap-1 rounded-lg bg-indigo-950 px-3 py-2 text-xs text-indigo-200"><KeyRound size={12}/> API / Feed setup</button><button disabled={busy || network.status!=='approved'} onClick={()=>toggle(network)} className="rounded-lg bg-slate-800 px-3 py-2 text-xs disabled:opacity-40">{network.enabled?'Disable':'Enable'}</button><button disabled={busy} onClick={()=>removeCredentials(network)} className="rounded-lg bg-slate-800 px-3 py-2 text-xs text-amber-200">Clear keys</button><button disabled={busy} onClick={()=>remove(network)} className="rounded-lg bg-red-950 px-3 py-2 text-xs text-red-300">Remove</button></div></div>
         <p className="mt-2 text-[10px] text-slate-500">{(() => { const saved=credentialStatuses.find(s=>s.network_account_id===network.id); return saved ? 'Encrypted credentials saved · '+(saved.connection_status || 'not tested')+(saved.last_tested_at ? ' · tested '+new Date(saved.last_tested_at).toLocaleString() : '') : 'No API/feed credentials saved'; })()}</p>
+        {network.network_key==='awin' && <div className="mt-3"><button disabled={awinTestBusy || !credentialStatuses.some(s=>s.network_account_id===network.id)} onClick={testAwin} className="rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-40">{awinTestBusy?'Testing Awin API…':'Test Awin API connection'}</button><p className="mt-1 text-[10px] text-slate-500">Read-only test: checks the Publisher API token and lists active advertiser partnerships. Product-feed access is checked separately.</p>{awinTestResult && <p className="mt-1 text-xs text-emerald-300">Connected · {awinTestResult.active_partnership_count} active partnerships</p>}</div>}
         {network.network_key==='cj' && <div className="mt-3"><button disabled={cjTestBusy || !credentialStatuses.some(s=>s.network_account_id===network.id)} onClick={testCJ} className="rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-40">{cjTestBusy?'Testing CJ API…':'Test CJ API connection'}</button><p className="mt-1 text-[10px] text-slate-500">Read-only test: verifies PAT/CID access to CJ Product Feed API. Does not apply to advertiser programs or publish products.</p></div>}
         {network.network_key==='cj' && <div className="mt-3"><a href="/owner-networks/cj" className="inline-flex rounded-lg bg-indigo-900 px-3 py-2 text-xs font-semibold text-indigo-100">Discover joined advertisers & feeds</a><p className="mt-1 text-[10px] text-slate-500">Read-only advertiser approval and feed discovery. Does not import or publish products.</p></div>}
         {network.network_key==='cj' && <div className="mt-3 rounded-xl border border-slate-700 p-3">
