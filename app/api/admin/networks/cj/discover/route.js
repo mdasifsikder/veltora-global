@@ -46,7 +46,7 @@ export async function POST() {
     const credentials = decrypt(saved.encrypted_payload);
     const pat = String(credentials.api_token || '').trim();
     const cid = String(credentials.company_id || '').trim();
-    if (!pat || !/^\\d+$/.test(cid)) return fail('CJ PAT and numeric Publisher Company ID are required.', 409);
+    if (!pat || !/^\d+$/.test(cid)) return fail('CJ PAT and numeric Publisher Company ID are required.', 409);
 
     const lookupUrl = new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
     lookupUrl.searchParams.set('requestor-cid', cid);
@@ -62,9 +62,9 @@ export async function POST() {
     const xml = await lookupResponse.text();
     if (!lookupResponse.ok) return fail('CJ Advertiser Lookup returned HTTP ' + lookupResponse.status + '.', 502);
 
-    const totalMatch = xml.match(/<advertisers\\b[^>]*total-matched="(\\d+)"/i);
+    const totalMatch = xml.match(/<advertisers\b[^>]*total-matched="(\d+)"/i);
     const totalJoined = totalMatch ? Number(totalMatch[1]) : 0;
-    const advertisers = [...xml.matchAll(/<advertiser>([\\s\\S]*?)<\\/advertiser>/gi)].map((match) => {
+    const advertisers = [...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map((match) => {
       const block = match[1];
       return {
         advertiser_id: xmlValue(block, 'advertiser-id'),
@@ -74,7 +74,7 @@ export async function POST() {
         relationship_status: xmlValue(block, 'relationship-status'),
         seven_day_epc: xmlValue(block, 'seven-day-epc'),
         three_month_epc: xmlValue(block, 'three-month-epc'),
-        category: [...block.matchAll(/<child>([\\s\\S]*?)<\\/child>/gi)].map(x => x[1].replace(/&amp;/g, '&'))
+        category: [...block.matchAll(/<child>([\s\S]*?)<\/child>/gi)].map(x => x[1].replace(/&amp;/g, '&'))
       };
     }).filter(item => /^\\d+$/.test(item.advertiser_id) && item.relationship_status.toLowerCase() === 'joined');
 
