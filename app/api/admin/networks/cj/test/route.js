@@ -41,7 +41,7 @@ export async function POST() {
     const pat = String(credentials.api_token || '').trim();
     const cid = String(credentials.company_id || '').trim();
     const pid = String(credentials.promotional_property_id || '').trim();
-    if (!pat || !/^\\d+$/.test(cid) || !/^\\d+$/.test(pid)) {
+    if (!pat || !/^\d+$/.test(cid) || !/^\d+$/.test(pid)) {
       return fail('CJ PAT, numeric Publisher Company ID (CID), and numeric Property ID (PID) are required.', 409);
     }
 
@@ -63,7 +63,7 @@ export async function POST() {
     const apiErrors = Array.isArray(result?.errors) ? result.errors : [];
     if (!apiResponse.ok || apiErrors.length || !feedData) {
       const detail = apiErrors[0]?.message || result?.message || 'CJ did not return the expected Product Feed API response.';
-      const safeMessage = 'CJ connection test failed: ' + String(detail).replace(/Bearer\\s+\\S+/gi, 'Bearer [redacted]').slice(0, 220);
+      const safeMessage = 'CJ connection test failed: ' + String(detail).replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 220);
       await db.from('affiliate_network_credentials').update({
         connection_status: 'error',
         last_tested_at: new Date().toISOString(),
