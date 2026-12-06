@@ -6,10 +6,20 @@ export const revalidate = 0;
 export default async function sitemap() {
   const base = process.env.NEXT_PUBLIC_SITE_URL || "https://veltora-global.vercel.app";
   const now = new Date();
-  const entries = [
-    { url: base, lastModified: now, changeFrequency: "daily", priority: 1 },
-    { url: base + "/policies", lastModified: now, changeFrequency: "monthly", priority: 0.4 }
+  const staticRoutes = [
+    ["", "daily", 1],
+    ["/about", "monthly", 0.5],
+    ["/contact", "monthly", 0.4],
+    ["/policies", "monthly", 0.5],
+    ["/privacy", "yearly", 0.3],
+    ["/terms", "yearly", 0.3],
   ];
+  const entries = staticRoutes.map(([path, changeFrequency, priority]) => ({
+    url: base + path,
+    lastModified: now,
+    changeFrequency,
+    priority,
+  }));
 
   try {
     const { data, error } = await adminDb()
@@ -25,12 +35,12 @@ export default async function sitemap() {
           url: base + "/product/" + product.id,
           lastModified: product.created_at ? new Date(product.created_at) : now,
           changeFrequency: "weekly",
-          priority: 0.7
+          priority: 0.7,
         });
       }
     }
   } catch {
-    // Keep the core sitemap available if the catalog database is temporarily unavailable.
+    // Keep the public sitemap available if the catalog database is temporarily unavailable.
   }
 
   return entries;
