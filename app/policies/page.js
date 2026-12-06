@@ -1,3 +1,9 @@
+export const metadata = {
+  title: 'Affiliate disclosure & policies',
+  alternates: { canonical: '/policies' },
+  openGraph: { url: '/policies' },
+};
+
 export default function PoliciesPage(){
  return <main className="min-h-screen bg-slate-50 px-4 py-12 text-slate-800"><article className="mx-auto max-w-3xl space-y-7 rounded-3xl border bg-white p-6 sm:p-10"><header className="flex items-center justify-between border-b pb-5"><div><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">Veltora Global</p><h1 className="mt-1 text-2xl font-black">Affiliate disclosure & policies</h1></div><a href="/" className="rounded-full bg-slate-950 px-4 py-2 text-xs font-bold text-white">Store</a></header>
  <section className="space-y-2"><h2 className="font-bold">What Veltora Global does</h2><p className="text-sm leading-7 text-slate-600">Veltora Global is a product discovery and affiliate referral website. For merchants that explicitly authorize embedded checkout, their checkout page may be displayed inside Veltora. The merchant remains the seller and processes the payment. For other merchants, embedded checkout is not available.</p></section>
@@ -5,6 +11,6 @@ export default function PoliciesPage(){
  <section className="space-y-2"><h2 className="font-bold">Orders, payments, shipping and returns</h2><p className="text-sm leading-7 text-slate-600">When you use an embedded checkout, you interact with the merchant’s checkout page displayed within Veltora. The merchant is responsible for product accuracy, final prices, availability, checkout, payment processing, taxes, delivery, customer service, returns, refunds and warranties. Please read the seller’s terms before buying. Veltora does not collect or store payment credentials and cannot guarantee seller order status.</p></section>
  <section className="space-y-2"><h2 className="font-bold">Product information and availability</h2><p className="text-sm leading-7 text-slate-600">Product details, images, prices and availability may change. The merchant’s listing at the time of purchase is authoritative. We aim to publish genuine product and tracking links and do not promise a particular commission, discount, delivery time or product outcome.</p></section>
  <section className="space-y-2"><h2 className="font-bold">Privacy</h2><p className="text-sm leading-7 text-slate-600">Veltora may record basic outbound referral events such as the product and destination domain to understand site performance. The merchant may collect personal and payment information under its own privacy policy after you leave this website. Do not submit payment credentials to Veltora.</p></section>
- <section className="space-y-2"><h2 className="font-bold">Contact</h2><p className="text-sm leading-7 text-slate-600">For questions about this website, contact the site owner through the contact details published on the official Veltora Global channels. For an order, payment, shipment or refund, contact the merchant directly using the details on your seller receipt.</p></section>
+ <section className="space-y-2"><h2 className="font-bold">Contact</h2><p className="text-sm leading-7 text-slate-600">For questions about this website, email asifsikder188@gmail.com. For an order, payment, shipment or refund, contact the merchant directly using the details on your seller receipt.</p></section>
  </article></main>;
 }
