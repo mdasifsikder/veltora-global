@@ -1,4 +1,9 @@
-export const metadata = { title: 'About Veltora Global', description: 'Learn about Veltora Global and how our product discovery and affiliate referral service works.' };
+export const metadata = {
+  title: 'About Veltora Global',
+  description: 'Learn about Veltora Global and how our product discovery and affiliate referral service works.',
+  alternates: { canonical: '/about' },
+  openGraph: { url: '/about' },
+};
 
 export default function AboutPage() {
   return <main className="min-h-screen bg-slate-50 px-4 py-12 text-slate-800"><article className="mx-auto max-w-3xl space-y-6 rounded-3xl border bg-white p-6 sm:p-10">
