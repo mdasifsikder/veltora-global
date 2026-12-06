@@ -1,4 +1,9 @@
-export const metadata = { title: 'Terms of Use', description: 'Terms for using the Veltora Global website.' };
+export const metadata = {
+  title: 'Terms of Use',
+  description: 'Terms for using the Veltora Global website.',
+  alternates: { canonical: '/terms' },
+  openGraph: { url: '/terms' },
+};
 
 export default function TermsPage() {
   return <main className="min-h-screen bg-slate-50 px-4 py-12 text-slate-800"><article className="mx-auto max-w-3xl space-y-6 rounded-3xl border bg-white p-6 sm:p-10">
