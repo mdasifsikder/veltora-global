@@ -45,7 +45,7 @@ export async function POST() {
       return fail('CJ PAT, numeric Publisher Company ID (CID), and numeric Property ID (PID) are required.', 409);
     }
 
-    const query = `{ shoppingProductFeeds(companyId: "${cid}") { totalCount count resultList { adId feedName advertiserId productCount advertiserCountry lastUpdated advertiserName language currency sourceFeedType } } }`;
+    const query = `{ productFeeds: shoppingProductFeeds(companyId: "${cid}") { totalCount count resultList { adId feedName advertiserId productCount advertiserCountry lastUpdated advertiserName language currency sourceFeedType } } }`;
     const apiResponse = await fetch('https://ads.api.cj.com/query', {
       method: 'POST',
       headers: {
@@ -58,7 +58,7 @@ export async function POST() {
       cache: 'no-store'
     });
     const result = await apiResponse.json().catch(() => ({}));
-    const feedData = result?.data?.shoppingProductFeeds;
+    const feedData = result?.data?.productFeeds;
     const apiErrors = Array.isArray(result?.errors) ? result.errors : [];
     if (!apiResponse.ok || apiErrors.length || !feedData) {
       const detail = apiErrors[0]?.message || result?.message || 'CJ did not return the expected Product Feed API response.';
