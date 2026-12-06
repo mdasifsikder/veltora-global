@@ -124,6 +124,9 @@ export async function POST(req){
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
    if(mentionsSocialPlatform&&requestsSocialAccount)agentId='social-agent';
    else if(/affiliate partner|brand partnership|market research|recruitment|partner recruitment/.test(command))agentId='market-research';
+   else if(/product research|research products|product opportunities|find products/.test(command))agentId='product-research';
+   else if(/seo audit|seo review|search optimization|search engine/.test(command))agentId='seo-agent';
+   else if(/content draft|write content|blog draft|product copy/.test(command))agentId='content-agent';
    else if(/marketing|campaign|seo|social|content|growth/.test(command))agentId='marketing-agent';
    else if(/affiliate|tracking link|deep link|link audit|link check/.test(command))agentId='affiliate-auditor';
    else if(/catalog|product inventory|product report/.test(command))agentId='catalog-manager';
@@ -241,6 +244,64 @@ export async function POST(req){
      'Priority: connect and verify at least one approved affiliate network, publish real products with verified tracking links, then build measurable organic traffic.',
      'No records or settings were changed by this report.'
     ].join('\n');
+   }else if(agentId==='product-research'){
+    agent='product-research';
+    const [productsResult,networksResult]=await Promise.all([
+     db.from('products').select('id,title,description,category,image_url,affiliate_url,is_published,partner_name').limit(500),
+     db.from('affiliate_network_accounts').select('display_name,status,enabled').order('display_name',{ascending:true})
+    ]);
+    if(productsResult.error)throw productsResult.error;
+    if(networksResult.error)throw networksResult.error;
+    const products=productsResult.data||[],networks=networksResult.data||[];
+    const approved=networks.filter(n=>n.status==='approved'&&n.enabled===true);
+    const published=products.filter(p=>p.is_published===true);
+    const gaps=products.filter(p=>!p.description||!p.image_url||!p.category||!/^https:\/\//.test(p.affiliate_url||''));
+    status='completed';
+    result=[
+     'PRODUCT RESEARCH REPORT — EXISTING VELTORA DATA ONLY',
+     'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
+     'Catalog gaps (missing description, image, category or HTTPS affiliate URL): '+gaps.length+'.',
+     'No live merchant discovery or supplier verification was performed; no product facts were invented.',
+     'NEXT ACTIONS',
+     approved.length?'1. Use approved network feeds or merchant-provided product data for candidate products.':'1. Obtain a genuine affiliate approval before sourcing or publishing products.',
+     '2. Prioritise products with complete merchant facts, usable images, clear category and official tracking links.',
+     '3. Manually verify product claims, current price and destination before publication.',
+     'No products were created, edited or published.'
+    ].join('\n');
+   }else if(agentId==='seo-agent'){
+    agent='seo-agent';
+    const {data:products,error}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,is_published').limit(1000);
+    if(error)throw error;
+    const rows=products||[],published=rows.filter(p=>p.is_published===true);
+    const missingTitle=published.filter(p=>!String(p.title||'').trim());
+    const missingDescription=published.filter(p=>String(p.description||'').trim().length<80);
+    const missingImage=published.filter(p=>!/^https:\/\//.test(p.image_url||''));
+    const missingLink=published.filter(p=>!/^https:\/\//.test(p.affiliate_url||''));
+    status='completed';
+    result=[
+     'SEO CATALOG AUDIT — DATABASE CHECK ONLY',
+     'Published products checked: '+published.length+'.',
+     'Missing/short descriptions (<80 characters): '+missingDescription.length+'. Missing HTTPS images: '+missingImage.length+'. Missing HTTPS affiliate links: '+missingLink.length+'.',
+     'Recommendations: write unique factual descriptions; use descriptive product titles; add valid HTTPS product images; publish only with real approved affiliate destinations.',
+     'Sitemap, robots.txt and public page HTTP status are not re-fetched by this worker, so this is not a full technical SEO crawl.',
+     'No metadata, product or site settings were changed.'
+    ].join('\n');
+   }else if(agentId==='content-agent'){
+    agent='content-agent';
+    const {data:products,error:productError}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,partner_name').eq('is_published',true).limit(100);
+    if(productError)throw productError;
+    const valid=(products||[]).filter(p=>/^https:\/\//.test(p.affiliate_url||''));
+    if(!valid.length){
+     status='completed';
+     result='CONTENT DRAFT REVIEW: No published products with verified HTTPS affiliate links are available. No product-specific article or social copy was generated to avoid invented claims. Add real approved affiliate products first. No content was published.';
+    }else{
+     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
+     const {count,error:clickError}=await db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since);
+     if(clickError)throw clickError;
+     const draft=await buildMarketingDraft(valid,count||0);
+     status='completed';
+     result='CONTENT DRAFT — OWNER REVIEW REQUIRED\n\n'+draft.text+'\n\nNo content was published and no external account was accessed.';
+    }
    }else if(agentId==='security-auditor'){
     agent='security-auditor';status='needs_approval';result='Security review requires a separate verified database-policy inspection. No settings were changed.';
    }
