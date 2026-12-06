@@ -64,7 +64,7 @@ export async function POST() {
     const pat = String(credentials.api_token || '').trim();
     const cid = String(credentials.company_id || '').trim();
     const pid = String(credentials.promotional_property_id || '').trim();
-    if (!pat || !/^\d+$/.test(cid) || !/^\\d+$/.test(pid)) return fail('CJ PAT, numeric CID and PID are required.', 409);
+    if (!pat || !/^\d+$/.test(cid) || !/^\d+$/.test(pid)) return fail('CJ PAT, numeric CID and PID are required.', 409);
 
     // CJ's publisher lookup is the source of truth for joined relationships.
     const lookupUrl = new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
