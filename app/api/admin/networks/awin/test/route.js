@@ -57,7 +57,7 @@ export async function POST() {
     const result = await apiResponse.json().catch(() => ({}));
     if (!apiResponse.ok) {
       const safe = String(result.detail || result.title || result.message || 'Awin rejected the API request.')
-        .replace(/Bearer\\s+\\S+/gi, 'Bearer [redacted]').slice(0, 220);
+        .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 220);
       const message = 'Awin API test failed (' + apiResponse.status + '): ' + safe;
       await db.from('affiliate_network_credentials').update({
         connection_status: 'error', last_tested_at: new Date().toISOString(),
