@@ -41,7 +41,7 @@ export async function POST() {
     const credentials = decrypt(saved.encrypted_payload);
     const token = String(credentials.api_token || '').trim();
     const publisherId = String(credentials.publisher_id || '').trim();
-    if (!token || !/^\\d+$/.test(publisherId)) {
+    if (!token || !/^\d+$/.test(publisherId)) {
       return fail('Awin Personal Access Token and numeric Publisher ID are required.', 409);
     }
 
