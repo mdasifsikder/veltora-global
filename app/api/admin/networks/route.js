@@ -6,7 +6,8 @@ export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
 
 async function getDb() {
-  const token = cookies().get(adminCookieName())?.value;
+  const cookieStore = await cookies();
+  const token = cookieStore.get(adminCookieName())?.value;
   if (!verifyAdminSession(token)) return { response: fail('Unauthorized', 401) };
   try { return { db: adminDb() }; }
   catch (error) { return { response: fail(error.message || 'Database unavailable', 503) }; }

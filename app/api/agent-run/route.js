@@ -5,8 +5,9 @@ import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../.
 
 export const runtime='nodejs';
 
-function authorized(req){
- const token=cookies().get(adminCookieName())?.value;
+async function authorized(req){
+ const cookieStore=await cookies();
+ const token=cookieStore.get(adminCookieName())?.value;
  if(verifyAdminSession(token))return true;
  const secret=process.env.CRON_SECRET,auth=req.headers.get('authorization')||'';
  return !!secret&&safeEqual(auth,`Bearer ${secret}`);
@@ -67,7 +68,7 @@ function makeFallback(products,clicks){
 export async function GET(req){return POST(req);}
 
 export async function POST(req){
- if(!authorized(req))return NextResponse.json({error:'Unauthorized'},{status:401});
+ if(!await authorized(req))return NextResponse.json({error:'Unauthorized'},{status:401});
  let activeDb=null,activeTaskId=null;
  try{
   const db=adminDb();
