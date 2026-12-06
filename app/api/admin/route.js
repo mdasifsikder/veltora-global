@@ -98,7 +98,15 @@ export async function POST(req) {
       const p = body.partner || {};
       if (!p.name?.trim() || !/^https:\/\//i.test(p.base_url || '')) return fail('Partner name and HTTPS website are required.');
       if (!Number.isFinite(Number(p.commission_pct || 0)) || Number(p.commission_pct || 0) < 0 || Number(p.commission_pct || 0) > 100) return fail('Partner commission must be between 0 and 100.');
-      const payload = { name: p.name.trim(), base_url: p.base_url.trim(), tracking_id: p.tracking_id || '', tracking_param: p.tracking_param || '', category_specialty: p.category_specialty || 'All', commission_pct: Number(p.commission_pct || 0), active: p.active !== false };
+      const sourceType = ['direct','network'].includes(p.source_type) ? p.source_type : 'direct';
+      const programStatus = ['not_applied','applied','approved','rejected','paused'].includes(p.program_status) ? p.program_status : 'not_applied';
+      const networkAccountId = sourceType === 'network' ? String(p.network_account_id || '').trim() : null;
+      if (sourceType === 'network' && !networkAccountId) return fail('Select the Veltora network account used for this affiliate program.');
+      if (networkAccountId) {
+        const { data: networkAccount, error: networkError } = await db.from('affiliate_network_accounts').select('id').eq('id', networkAccountId).maybeSingle();
+        if (networkError || !networkAccount) return fail('Selected affiliate network account was not found.', 404);
+      }
+      const payload = { name: p.name.trim(), base_url: p.base_url.trim(), tracking_id: p.tracking_id || '', tracking_param: p.tracking_param || '', category_specialty: p.category_specialty || 'All', commission_pct: Number(p.commission_pct || 0), source_type: sourceType, network_account_id: networkAccountId, program_status: programStatus, active: programStatus === 'approved' };
       const result = p.id ? await db.from('affiliate_partners').update(payload).eq('id', p.id).select().single() : await db.from('affiliate_partners').insert(payload).select().single();
       if (result.error) return fail(result.error.message, 500);
       return NextResponse.json({ partner: result.data });
