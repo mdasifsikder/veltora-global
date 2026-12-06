@@ -255,7 +255,7 @@ export async function POST(req){
     const products=productsResult.data||[],networks=networksResult.data||[];
     const approved=networks.filter(n=>n.status==='approved'&&n.enabled===true);
     const published=products.filter(p=>p.is_published===true);
-    const gaps=products.filter(p=>!p.description||!p.image_url||!p.category||!/^https:\/\/.test(p.affiliate_url||''));
+    const gaps=products.filter(p=>!p.description||!p.image_url||!p.category||!/^https:\/\//.test(p.affiliate_url||''));
     status='completed';
     result=[
      'PRODUCT RESEARCH REPORT — EXISTING VELTORA DATA ONLY',
@@ -275,8 +275,8 @@ export async function POST(req){
     const rows=products||[],published=rows.filter(p=>p.is_published===true);
     const missingTitle=published.filter(p=>!String(p.title||'').trim());
     const missingDescription=published.filter(p=>String(p.description||'').trim().length<80);
-    const missingImage=published.filter(p=>!/^https:\/\/.test(p.image_url||''));
-    const missingLink=published.filter(p=>!/^https:\/\/.test(p.affiliate_url||''));
+    const missingImage=published.filter(p=>!/^https:\/\//.test(p.image_url||''));
+    const missingLink=published.filter(p=>!/^https:\/\//.test(p.affiliate_url||''));
     status='completed';
     result=[
      'SEO CATALOG AUDIT — DATABASE CHECK ONLY',
@@ -290,7 +290,7 @@ export async function POST(req){
     agent='content-agent';
     const {data:products,error:productError}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,partner_name').eq('is_published',true).limit(100);
     if(productError)throw productError;
-    const valid=(products||[]).filter(p=>/^https:\/\/.test(p.affiliate_url||''));
+    const valid=(products||[]).filter(p=>/^https:\/\//.test(p.affiliate_url||''));
     if(!valid.length){
      status='completed';
      result='CONTENT DRAFT REVIEW: No published products with verified HTTPS affiliate links are available. No product-specific article or social copy was generated to avoid invented claims. Add real approved affiliate products first. No content was published.';
