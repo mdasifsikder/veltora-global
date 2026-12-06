@@ -19,7 +19,7 @@ function decrypt(value) {
 function xmlText(block, tag) {
   const match = block.match(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>','i'));
   if (!match) return '';
-  return match[1].replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, '$1')
+  return match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'").trim();
 }
@@ -42,7 +42,7 @@ async function cjGraphql(pat, query) {
   const result = await response.json().catch(() => ({}));
   if (!response.ok || result?.errors?.length) {
     const message = result?.errors?.[0]?.message || result?.message || 'CJ Product Feed API request failed.';
-    throw new Error(String(message).replace(/Bearer\\s+\\S+/gi, 'Bearer [redacted]').slice(0, 200));
+    throw new Error(String(message).replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 200));
   }
   return result?.data || {};
 }
@@ -64,7 +64,7 @@ export async function POST() {
     const pat = String(credentials.api_token || '').trim();
     const cid = String(credentials.company_id || '').trim();
     const pid = String(credentials.promotional_property_id || '').trim();
-    if (!pat || !/^\\d+$/.test(cid) || !/^\\d+$/.test(pid)) return fail('CJ PAT, numeric CID and PID are required.', 409);
+    if (!pat || !/^\d+$/.test(cid) || !/^\\d+$/.test(pid)) return fail('CJ PAT, numeric CID and PID are required.', 409);
 
     // CJ's publisher lookup is the source of truth for joined relationships.
     const lookupUrl = new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
@@ -79,9 +79,9 @@ export async function POST() {
     });
     const lookupXml = await lookupResponse.text();
     if (!lookupResponse.ok) throw new Error('CJ Advertiser Lookup returned HTTP ' + lookupResponse.status + '.');
-    const advertisers = [...lookupXml.matchAll(/<advertiser>([\\s\\S]*?)<\\/advertiser>/gi)].map(match => {
+    const advertisers = [...lookupXml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
       const block = match[1];
-      const categoryBlock = block.match(/<primary-category>([\\s\\S]*?)<\\/primary-category>/i)?.[1] || '';
+      const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
       return {
         id: xmlText(block, 'advertiser-id'),
         name: xmlText(block, 'advertiser-name'),
@@ -89,7 +89,7 @@ export async function POST() {
         relationship: xmlText(block, 'relationship-status').toLowerCase(),
         accountStatus: xmlText(block, 'account-status').toLowerCase(),
         category: xmlText(categoryBlock, 'child') || xmlText(categoryBlock, 'parent') || 'Other',
-        epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)/) || [0])[0]) || 0
+        epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/) || [0])[0]) || 0
       };
     }).filter(item => item.id && item.relationship === 'joined' && item.accountStatus === 'active');
 
