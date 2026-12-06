@@ -120,7 +120,10 @@ export async function POST(req){
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
    let agentId='ceo-orchestrator';
-   if(/affiliate partner|brand partnership|market research|recruitment|partner recruitment/.test(command))agentId='market-research';
+   const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
+   const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
+   if(mentionsSocialPlatform&&requestsSocialAccount)agentId='social-agent';
+   else if(/affiliate partner|brand partnership|market research|recruitment|partner recruitment/.test(command))agentId='market-research';
    else if(/marketing|campaign|seo|social|content|growth/.test(command))agentId='marketing-agent';
    else if(/affiliate|tracking link|deep link|link audit|link check/.test(command))agentId='affiliate-auditor';
    else if(/catalog|product inventory|product report/.test(command))agentId='catalog-manager';
@@ -130,7 +133,11 @@ export async function POST(req){
    if(!control||!control.enabled||control.integration_status!=='ready'){
     agent=control?.id||agentId;
     status='needs_approval';
-    result=`${control?.display_name||agentId} is disabled or not integration-ready in Admin > AI Agent Management. The task was not executed.`;
+    if(agentId==='social-agent'){
+     result='SOCIAL ACCOUNT SETUP — OWNER ACTION REQUIRED. The Social Media Agent is not connected or approved, so no Facebook, Instagram, TikTok, YouTube or other account was created. Connect the official platform through its supported authorization flow and complete any owner identity/phone/email verification. Never send passwords or one-time codes in a task. The agent can prepare a platform checklist and draft profile details, but cannot bypass platform verification.';
+    }else{
+     result=`${control?.display_name||agentId} is disabled or not integration-ready in Admin > AI Agent Management. The task was not executed.`;
+    }
    }else if(agentId==='marketing-agent'){
     agent='marketing-agent';
     const {data:products,error:productError}=await db.from('products')
