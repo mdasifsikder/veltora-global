@@ -39,6 +39,8 @@ export default function OwnerNetworksPage() {
   const [ebaySearchBusy, setEbaySearchBusy] = useState(false);
   const [cjTestBusy, setCjTestBusy] = useState(false);
   const [cjTestResult, setCjTestResult] = useState(null);
+  const [cjImportBusy, setCjImportBusy] = useState(false);
+  const [cjImportResult, setCjImportResult] = useState(null);
 
   const load = async () => {
     const [result, credentialResult] = await Promise.all([
@@ -79,6 +81,17 @@ export default function OwnerNetworksPage() {
     } catch (err) { setError(err.message); await load().catch(()=>{}); }
     finally { setCjTestBusy(false); }
   };
+  const importCJProducts = async () => {
+    setCjImportBusy(true); setError(''); setNotice(''); setCjImportResult(null);
+    try {
+      const result = await request('/api/admin/networks/cj/import', { method:'POST', body:JSON.stringify({}) });
+      setCjImportResult(result);
+      setNotice(result.message || ('CJ import complete: '+result.imported+' unpublished drafts.'));
+      await load();
+    } catch (err) { setError(err.message); await load().catch(()=>{}); }
+    finally { setCjImportBusy(false); }
+  };
+
   const searchEbay = async event => {
     event.preventDefault();
     setEbaySearchBusy(true); setError(''); setNotice(''); setEbayResults([]);
@@ -185,7 +198,13 @@ export default function OwnerNetworksPage() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3"><span className={network.enabled?'text-xs text-emerald-300':'text-xs text-slate-500'}>{network.enabled?'Enabled for operations':'Not enabled'}</span><div className="flex flex-wrap gap-2"><button disabled={busy} onClick={()=>{setForm({...empty,...network});setShowForm(true);window.scrollTo({top:0,behavior:'smooth'});}} className="rounded-lg bg-slate-800 px-3 py-2 text-xs">Edit</button><button disabled={busy} onClick={()=>openCredentials(network)} className="inline-flex items-center gap-1 rounded-lg bg-indigo-950 px-3 py-2 text-xs text-indigo-200"><KeyRound size={12}/> API / Feed setup</button><button disabled={busy || network.status!=='approved'} onClick={()=>toggle(network)} className="rounded-lg bg-slate-800 px-3 py-2 text-xs disabled:opacity-40">{network.enabled?'Disable':'Enable'}</button><button disabled={busy} onClick={()=>removeCredentials(network)} className="rounded-lg bg-slate-800 px-3 py-2 text-xs text-amber-200">Clear keys</button><button disabled={busy} onClick={()=>remove(network)} className="rounded-lg bg-red-950 px-3 py-2 text-xs text-red-300">Remove</button></div></div>
         <p className="mt-2 text-[10px] text-slate-500">{(() => { const saved=credentialStatuses.find(s=>s.network_account_id===network.id); return saved ? 'Encrypted credentials saved · '+(saved.connection_status || 'not tested')+(saved.last_tested_at ? ' · tested '+new Date(saved.last_tested_at).toLocaleString() : '') : 'No API/feed credentials saved'; })()}</p>
         {network.network_key==='cj' && <div className="mt-3"><button disabled={cjTestBusy || !credentialStatuses.some(s=>s.network_account_id===network.id)} onClick={testCJ} className="rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-40">{cjTestBusy?'Testing CJ API…':'Test CJ API connection'}</button><p className="mt-1 text-[10px] text-slate-500">Read-only test: verifies PAT/CID access to CJ Product Feed API. Does not apply to advertiser programs or publish products.</p></div>}
-        {network.network_key==='cj' && cjTestResult && <div className="mt-3 rounded-xl border border-slate-700 p-3"><p className="text-xs font-semibold text-emerald-300">CJ API connected · {cjTestResult.feed_count} feeds available</p><p className="mt-1 text-[10px] text-slate-400">Showing up to {cjTestResult.returned_feed_count} feed records. Products are not imported or published yet.</p>{cjTestResult.feeds?.slice(0,5).map((feed,i)=><p key={feed.advertiser_id+'-'+i} className="mt-2 text-xs text-slate-300">{feed.advertiser_name || 'Advertiser'} · {feed.feed_name || 'Product feed'} · {feed.product_count} products</p>)}</div>}
+        {network.network_key==='cj' && <div className="mt-3 rounded-xl border border-slate-700 p-3">
+          <p className="text-xs font-semibold text-slate-200">Approved CJ product import</p>
+          <p className="mt-1 text-[10px] leading-5 text-slate-400">Imports up to 25 products from joined, active advertiser programs only. Products remain unpublished drafts for review; no unapproved program or unverified commission is used.</p>
+          <button disabled={cjImportBusy || credentialStatuses.find(s=>s.network_account_id===network.id)?.connection_status!=='connected'} onClick={importCJProducts} className="mt-2 rounded-lg bg-indigo-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-40">{cjImportBusy?'Checking approved programs…':'Import up to 25 approved CJ products as drafts'}</button>
+          {cjImportResult && <div className="mt-2 text-[11px] text-slate-300">Joined active advertisers: {cjImportResult.joined_advertisers ?? 0} · Imported drafts: {cjImportResult.imported ?? 0} · Skipped: {cjImportResult.skipped ?? 0} · Published: 0</div>}
+        </div>}
+        {network.network_key==='cj' && cjTestResult && <div className="mt-3 rounded-xl border border-slate-700 p-3"><p className="text-xs font-semibold text-emerald-300">CJ API connected · {cjTestResult.feed_count} feeds available</p><p className="mt-1 text-[10px] text-slate-400">Showing up to {cjTestResult.returned_feed_count} feed records. {cjImportResult?.imported ? cjImportResult.imported+' products imported as unpublished drafts.' : 'Products are not imported or published yet.'}</p>{cjTestResult.feeds?.slice(0,5).map((feed,i)=><p key={feed.advertiser_id+'-'+i} className="mt-2 text-xs text-slate-300">{feed.advertiser_name || 'Advertiser'} · {feed.feed_name || 'Product feed'} · {feed.product_count} products</p>)}</div>}
       </article>)}</div>
       {!networks.length && <div className="rounded-xl border border-slate-800 bg-slate-900 p-6 text-center text-sm text-slate-400">No network records loaded. Apply the database migration and refresh.</div>}
       {credentialTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"><form onSubmit={saveCredentials} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5"><div><h2 className="text-lg font-bold">Secure API / Feed setup · {credentialTarget.display_name}</h2><p className="mt-1 text-xs leading-5 text-slate-400">Credentials are encrypted on the server before storage. They are never returned to this screen after saving. Enter only official provider-issued values. Never enter your account password, email OTP or bank details.</p></div>

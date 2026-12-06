@@ -1,0 +1,200 @@
+import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { createDecipheriv } from 'node:crypto';
+import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
+
+export const runtime = 'nodejs';
+const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
+
+function decrypt(value) {
+  const [version, iv, tag, data] = String(value || '').split('.');
+  if (version !== 'v1' || !iv || !tag || !data) throw new Error('Stored credentials have an unsupported format.');
+  const raw = Buffer.from(process.env.AFFILIATE_CREDENTIALS_ENCRYPTION_KEY || '', 'base64');
+  if (raw.length !== 32) throw new Error('Credential encryption is not configured correctly.');
+  const decipher = createDecipheriv('aes-256-gcm', raw, Buffer.from(iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(tag, 'base64'));
+  return JSON.parse(Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8'));
+}
+
+function xmlText(block, tag) {
+  const match = block.match(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>','i'));
+  if (!match) return '';
+  return match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").trim();
+}
+
+async function ownerDb() {
+  const token = cookies().get(adminCookieName())?.value;
+  if (!verifyAdminSession(token)) return { response: fail('Unauthorized', 401) };
+  try { return { db: adminDb() }; }
+  catch { return { response: fail('Admin database is unavailable.', 503) }; }
+}
+
+async function cjGraphql(pat, query) {
+  const response = await fetch('https://ads.api.cj.com/query', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + pat, 'Content-Type': 'application/graphql', Accept: 'application/json' },
+    body: query,
+    signal: AbortSignal.timeout(25000),
+    cache: 'no-store'
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result?.errors?.length) {
+    const message = result?.errors?.[0]?.message || result?.message || 'CJ Product Feed API request failed.';
+    throw new Error(String(message).replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 200));
+  }
+  return result?.data || {};
+}
+
+export async function POST() {
+  const { db, response } = await ownerDb();
+  if (response) return response;
+  try {
+    const { data: account, error: accountError } = await db.from('affiliate_network_accounts')
+      .select('id,network_key').eq('network_key', 'cj').single();
+    if (accountError || !account) return fail('CJ Affiliate account record was not found.', 404);
+
+    const { data: saved, error: savedError } = await db.from('affiliate_network_credentials')
+      .select('encrypted_payload,connection_status').eq('network_account_id', account.id).single();
+    if (savedError || !saved?.encrypted_payload) return fail('Save CJ API credentials in Secure API / Feed Setup first.', 409);
+    if (saved.connection_status !== 'connected') return fail('Run the CJ API connection test successfully before importing products.', 409);
+
+    const credentials = decrypt(saved.encrypted_payload);
+    const pat = String(credentials.api_token || '').trim();
+    const cid = String(credentials.company_id || '').trim();
+    const pid = String(credentials.promotional_property_id || '').trim();
+    if (!pat || !/^\d+$/.test(cid) || !/^\d+$/.test(pid)) return fail('CJ PAT, numeric CID and PID are required.', 409);
+
+    // CJ's publisher lookup is the source of truth for joined relationships.
+    const lookupUrl = new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
+    lookupUrl.searchParams.set('requestor-cid', cid);
+    lookupUrl.searchParams.set('advertiser-ids', 'joined');
+    lookupUrl.searchParams.set('records-per-page', '100');
+    lookupUrl.searchParams.set('page-number', '1');
+    const lookupResponse = await fetch(lookupUrl, {
+      headers: { Authorization: 'Bearer ' + pat, Accept: 'application/xml' },
+      signal: AbortSignal.timeout(20000),
+      cache: 'no-store'
+    });
+    const lookupXml = await lookupResponse.text();
+    if (!lookupResponse.ok) throw new Error('CJ Advertiser Lookup returned HTTP ' + lookupResponse.status + '.');
+    const advertisers = [...lookupXml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
+      const block = match[1];
+      const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
+      return {
+        id: xmlText(block, 'advertiser-id'),
+        name: xmlText(block, 'advertiser-name'),
+        url: xmlText(block, 'program-url'),
+        relationship: xmlText(block, 'relationship-status').toLowerCase(),
+        accountStatus: xmlText(block, 'account-status').toLowerCase(),
+        category: xmlText(categoryBlock, 'child') || xmlText(categoryBlock, 'parent') || 'Other',
+        epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/) || [0])[0]) || 0
+      };
+    }).filter(item => item.id && item.relationship === 'joined' && item.accountStatus === 'active');
+
+    if (!advertisers.length) {
+      return NextResponse.json({
+        ok: true, imported: 0, skipped: 0, joined_advertisers: 0,
+        message: 'CJ API is connected, but no joined and active advertiser programs were returned. No products were imported.'
+      });
+    }
+
+    // Limit the first live import to a small, reversible batch from joined advertisers only.
+    const selected = advertisers.sort((a, b) => b.epc - a.epc).slice(0, 20);
+    const partnerIds = selected.map(item => '"' + item.id.replace(/[^0-9]/g, '') + '"').join(', ');
+    const query = `{
+      products: products(companyId: "${cid}", partnerIds: [${partnerIds}], limit: 100) {
+        totalCount
+        count
+        resultList {
+          advertiserId
+          catalogId
+          id
+          title
+          description
+          price { amount currency }
+          linkCode(pid: "${pid}") { clickUrl }
+        }
+      }
+    }`;
+    const productData = await cjGraphql(pat, query);
+    const productResult = productData?.products;
+    if (!productResult || !Array.isArray(productResult.resultList)) {
+      return fail('CJ returned an unexpected product response. No products were imported.', 502);
+    }
+
+    const advertiserMap = new Map(selected.map(item => [item.id, item]));
+    const candidates = productResult.resultList.filter(product => {
+      const advertiser = advertiserMap.get(String(product.advertiserId || ''));
+      const clickUrl = String(product?.linkCode?.clickUrl || '');
+      let validUrl = false;
+      try { validUrl = new URL(clickUrl).protocol === 'https:'; } catch {}
+      const price = Number(product?.price?.amount);
+      return advertiser && product.id && product.title?.trim() && validUrl && Number.isFinite(price) && price > 0;
+    }).slice(0, 25);
+
+    let imported = 0;
+    let skipped = Math.max(0, productResult.resultList.length - candidates.length);
+    const importedTitles = [];
+    for (const product of candidates) {
+      const advertiser = advertiserMap.get(String(product.advertiserId));
+      const clickUrl = String(product.linkCode.clickUrl);
+      let merchantUrl = '';
+      try {
+        const decoded = new URL(clickUrl).searchParams.get('url') || '';
+        if (decoded && new URL(decoded).protocol === 'https:') merchantUrl = decoded;
+      } catch {}
+      const payload = {
+        title: String(product.title).trim().slice(0, 500),
+        description: String(product.description || '').trim().slice(0, 5000),
+        category: advertiser.category || 'Other',
+        supplier_price: Number(product.price.amount),
+        selling_price: Number(product.price.amount),
+        image_url: '',
+        supplier_url: merchantUrl,
+        affiliate_link: clickUrl,
+        affiliate_url: clickUrl,
+        partner_name: advertiser.name,
+        merchant_url: merchantUrl,
+        affiliate_network: 'CJ Affiliate',
+        commission_rate: null,
+        commission_type: 'unknown',
+        is_published: false,
+        network_product_id: String(product.id),
+        network_advertiser_id: String(product.advertiserId),
+        network_catalog_id: String(product.catalogId || ''),
+        currency: String(product.price.currency || 'USD').toUpperCase(),
+        disclosure: 'As an affiliate, Veltora Global may earn a commission from qualifying purchases.'
+      };
+      const { data: insertedRows, error: insertError } = await db.from('products').upsert(payload, {
+        onConflict: 'affiliate_network,network_advertiser_id,network_product_id',
+        ignoreDuplicates: true
+      }).select('id');
+      if (insertError) throw new Error('Product import stopped safely: ' + insertError.message);
+      if (insertedRows?.length) {
+        imported += 1;
+        importedTitles.push(payload.title);
+      } else {
+        skipped += 1;
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      joined_advertisers: advertisers.length,
+      advertisers_checked: selected.length,
+      products_returned: productResult.resultList.length,
+      imported,
+      skipped,
+      published: 0,
+      sample_titles: importedTitles.slice(0, 10),
+      message: 'Only products returned for joined, active CJ advertiser relationships with HTTPS CJ-generated click URLs and valid prices were imported. All imports remain unpublished drafts; no commission rate was assumed.'
+    });
+  } catch (error) {
+    const message = String(error?.message || 'CJ product import failed.');
+    return fail(message.includes('fetch failed') || message.toLowerCase().includes('timeout')
+      ? 'CJ service could not be reached. No products were imported.'
+      : message.slice(0, 260), 502);
+  }
+}
