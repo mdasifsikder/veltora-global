@@ -1,4 +1,9 @@
-export const metadata = { title: 'Privacy Policy', description: 'How Veltora Global handles website and referral information.' };
+export const metadata = {
+  title: 'Privacy Policy',
+  description: 'How Veltora Global handles website and referral information.',
+  alternates: { canonical: '/privacy' },
+  openGraph: { url: '/privacy' },
+};
 
 export default function PrivacyPage() {
   return <main className="min-h-screen bg-slate-50 px-4 py-12 text-slate-800"><article className="mx-auto max-w-3xl space-y-6 rounded-3xl border bg-white p-6 sm:p-10">
