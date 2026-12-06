@@ -37,6 +37,8 @@ export default function OwnerNetworksPage() {
   const [ebayMarketplace, setEbayMarketplace] = useState('EBAY_US');
   const [ebayResults, setEbayResults] = useState([]);
   const [ebaySearchBusy, setEbaySearchBusy] = useState(false);
+  const [cjTestBusy, setCjTestBusy] = useState(false);
+  const [cjTestResult, setCjTestResult] = useState(null);
 
   const load = async () => {
     const [result, credentialResult] = await Promise.all([
@@ -66,6 +68,16 @@ export default function OwnerNetworksPage() {
       await load();
     } catch (err) { setError(err.message); }
     finally { setCredentialBusy(false); }
+  };
+  const testCJ = async () => {
+    setCjTestBusy(true); setError(''); setNotice(''); setCjTestResult(null);
+    try {
+      const result = await request('/api/admin/networks/cj/test', { method:'POST', body:JSON.stringify({}) });
+      setCjTestResult(result);
+      setNotice('CJ API connection verified. '+result.feed_count+' product feeds are visible. Individual advertiser approval is still separate.');
+      await load();
+    } catch (err) { setError(err.message); await load().catch(()=>{}); }
+    finally { setCjTestBusy(false); }
   };
   const searchEbay = async event => {
     event.preventDefault();
@@ -171,12 +183,14 @@ export default function OwnerNetworksPage() {
         {network.account_email && <p className="mt-3 text-xs text-slate-400">Account email: {network.account_email}</p>}
         {network.notes && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-400">{network.notes}</p>}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3"><span className={network.enabled?'text-xs text-emerald-300':'text-xs text-slate-500'}>{network.enabled?'Enabled for operations':'Not enabled'}</span><div className="flex flex-wrap gap-2"><button disabled={busy} onClick={()=>{setForm({...empty,...network});setShowForm(true);window.scrollTo({top:0,behavior:'smooth'});}} className="rounded-lg bg-slate-800 px-3 py-2 text-xs">Edit</button><button disabled={busy} onClick={()=>openCredentials(network)} className="inline-flex items-center gap-1 rounded-lg bg-indigo-950 px-3 py-2 text-xs text-indigo-200"><KeyRound size={12}/> API / Feed setup</button><button disabled={busy || network.status!=='approved'} onClick={()=>toggle(network)} className="rounded-lg bg-slate-800 px-3 py-2 text-xs disabled:opacity-40">{network.enabled?'Disable':'Enable'}</button><button disabled={busy} onClick={()=>removeCredentials(network)} className="rounded-lg bg-slate-800 px-3 py-2 text-xs text-amber-200">Clear keys</button><button disabled={busy} onClick={()=>remove(network)} className="rounded-lg bg-red-950 px-3 py-2 text-xs text-red-300">Remove</button></div></div>
-        <p className="mt-2 text-[10px] text-slate-500">{credentialStatuses.some(s=>s.network_account_id===network.id)?'Encrypted API/feed details saved · not tested':'No API/feed credentials saved'}</p>
+        <p className="mt-2 text-[10px] text-slate-500">{(() => { const saved=credentialStatuses.find(s=>s.network_account_id===network.id); return saved ? 'Encrypted credentials saved · '+(saved.connection_status || 'not tested')+(saved.last_tested_at ? ' · tested '+new Date(saved.last_tested_at).toLocaleString() : '') : 'No API/feed credentials saved'; })()}</p>
+        {network.network_key==='cj' && <div className="mt-3"><button disabled={cjTestBusy || !credentialStatuses.some(s=>s.network_account_id===network.id)} onClick={testCJ} className="rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-40">{cjTestBusy?'Testing CJ API…':'Test CJ API connection'}</button><p className="mt-1 text-[10px] text-slate-500">Read-only test: verifies PAT/CID access to CJ Product Feed API. Does not apply to advertiser programs or publish products.</p></div>}
+        {network.network_key==='cj' && cjTestResult && <div className="mt-3 rounded-xl border border-slate-700 p-3"><p className="text-xs font-semibold text-emerald-300">CJ API connected · {cjTestResult.feed_count} feeds available</p><p className="mt-1 text-[10px] text-slate-400">Showing up to {cjTestResult.returned_feed_count} feed records. Products are not imported or published yet.</p>{cjTestResult.feeds?.slice(0,5).map((feed,i)=><p key={feed.advertiser_id+'-'+i} className="mt-2 text-xs text-slate-300">{feed.advertiser_name || 'Advertiser'} · {feed.feed_name || 'Product feed'} · {feed.product_count} products</p>)}</div>}
       </article>)}</div>
       {!networks.length && <div className="rounded-xl border border-slate-800 bg-slate-900 p-6 text-center text-sm text-slate-400">No network records loaded. Apply the database migration and refresh.</div>}
       {credentialTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"><form onSubmit={saveCredentials} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5"><div><h2 className="text-lg font-bold">Secure API / Feed setup · {credentialTarget.display_name}</h2><p className="mt-1 text-xs leading-5 text-slate-400">Credentials are encrypted on the server before storage. They are never returned to this screen after saving. Enter only official provider-issued values. Never enter your account password, email OTP or bank details.</p></div>
         {(credentialFields[credentialTarget.network_key] || [['api_token','Provider API token','secret'],['product_feed_url','Official product feed URL','url']]).map(([key,label,type])=><label key={key} className="block text-xs font-semibold text-slate-300">{label}<input required={key==='api_token'||key==='client_id'||key==='campaign_id'} type={type==='secret'?'password':type==='url'?'url':'text'} autoComplete="off" value={credentialDraft[key]||''} onChange={e=>setCredentialDraft({...credentialDraft,[key]:e.target.value})} className="mt-1 w-full rounded-lg bg-slate-800 p-3 text-sm" placeholder={type==='secret'?'Paste provider-issued secret here':'Enter provider-issued value'}/></label>)}
-        <p className="rounded-lg border border-amber-800/50 bg-amber-950/30 p-3 text-[11px] leading-5 text-amber-200">Saving stores credentials securely, but does not prove they work. The connection will remain “not tested” until a provider-specific API verification and data-sync adapter is implemented and run. Never paste these values into chat or GitHub.</p>
+        <p className="rounded-lg border border-amber-800/50 bg-amber-950/30 p-3 text-[11px] leading-5 text-amber-200">Saving encrypts the values. For CJ, after saving, close this window and use “Test CJ API connection” on the CJ account card. Never paste these values into chat or GitHub.</p>
         <div className="flex gap-2"><button disabled={credentialBusy} className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950">{credentialBusy?'Encrypting…':'Encrypt and save'}</button><button type="button" onClick={()=>{setCredentialTarget(null);setCredentialDraft({});}} className="rounded-lg bg-slate-700 px-4 py-2 text-sm">Cancel</button></div>
       </form></div>}
       <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs leading-6 text-slate-400"><p className="flex items-center gap-2 font-bold text-slate-200"><ShieldCheck size={15}/> Honest connection status</p><p className="mt-2">“Approved” is an owner-entered account status, not a live verification from the affiliate provider. “Enabled” currently controls Veltora's internal network registry only. Product feed imports, click tracking templates, conversion postbacks and OAuth/API sync are separate integrations and must be implemented and tested provider by provider.</p></div>
