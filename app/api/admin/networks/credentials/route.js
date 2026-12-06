@@ -5,7 +5,7 @@ import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../lib
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
-const allowedFields = new Set(['api_token','api_key','client_id','client_secret','publisher_id','campaign_id','tracking_id','product_feed_url','report_feed_url','advertiser_id','marketplace','rotation_id','tool_id']);
+const allowedFields = new Set(['api_token','api_key','client_id','client_secret','publisher_id','campaign_id','tracking_id','product_feed_url','report_feed_url','advertiser_id','marketplace','rotation_id','tool_id','company_id','promotional_property_id']);
 
 function encryptionKey() {
   const raw = process.env.AFFILIATE_CREDENTIALS_ENCRYPTION_KEY || '';
