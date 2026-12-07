@@ -52,7 +52,8 @@ export async function POST(request) {
     const credentials = decrypt(saved.encrypted_payload);
     const pat = String(credentials.api_token || '').trim();
     const cid = String(credentials.company_id || '').trim();
-    if (!pat || !/^\d+$/.test(cid)) return fail('CJ PAT and numeric Publisher Company ID are required.', 409);
+    const pid = String(credentials.promotional_property_id || '').trim();
+    if (!pat || !/^\\d+$/.test(cid) || !/^\\d+$/.test(pid)) return fail('CJ PAT, numeric Publisher Company ID and Property ID are required.', 409);
 
     const lookupUrl = new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
     lookupUrl.searchParams.set('requestor-cid', cid);
