@@ -153,7 +153,7 @@ async function syncJoinedCjDrafts(db){
  }
  const byId=new Map(selected.map(a=>[a.id,a]));
  let imported=0,skipped=0;
- for(const product of payload.data.products.resultList.slice(0,100)){
+ for(const product of productResult.resultList.slice(0,100)){
   const advertiser=byId.get(String(product.advertiserId||''));
   const clickUrl=String(product?.linkCode?.clickUrl||'');
   const price=Number(product?.price?.amount);
@@ -178,7 +178,7 @@ async function syncJoinedCjDrafts(db){
   if(rows?.length)imported++;else skipped++;
  }
  return {status:'synced',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
-  products_returned:payload.data.products.resultList.length,imported,skipped,
+  products_returned:productResult.resultList.length,imported,skipped,
   message:'Only joined and active CJ programmes were used. Valid HTTPS CJ click URLs were saved as unpublished drafts; no commission rate was invented.'};
 }
 
