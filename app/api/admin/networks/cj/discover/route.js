@@ -104,51 +104,47 @@ export async function POST(request) {
         currency: String(feed.currency || ''),
         last_updated: feed.lastUpdated || null
       }));
-      // CJ returns feed summaries across the network. The previous code checked
-      // only the first 10 feed IDs; scan up to 100 feed IDs in bounded batches.
+      // Check up to 100 high-volume feeds in one bounded CJ GraphQL request.
+      // This avoids serial serverless requests timing out and surfacing as "Failed to fetch".
       const rankedFeeds = [...allFeeds].filter(feed => /^\d+$/.test(feed.feed_id) && feed.product_count > 0)
         .sort((a,b) => b.product_count-a.product_count);
+      const adIds = rankedFeeds.slice(0,100).map(feed => feed.feed_id);
+      const scannedFeedCount = adIds.length;
       const feedByAdvertiser = new Map(allFeeds.map(feed => [feed.advertiser_id, feed]));
-      let scannedFeedCount = 0;
       let scanError = '';
-      for (let offset = 0; offset < Math.min(rankedFeeds.length, 100); offset += 10) {
-        const batch = rankedFeeds.slice(offset, offset + 10);
-        const adIds = batch.map(feed => feed.feed_id);
-        scannedFeedCount += adIds.length;
-        const productQuery = '{ products: products(companyId: "'+cid+'", adIds: ['+adIds.map(id => '"'+id+'"').join(', ')+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } } } }';
+      if (adIds.length) {
+        const productQuery = '{ products: products(companyId: "'+cid+'", adIds: ['+adIds.map(id => '"'+id+'"').join(', ')+'], limit: 500) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } } } }';
         try {
           const productResponse = await fetch('https://ads.api.cj.com/query', {
             method: 'POST',
             headers: { Authorization: 'Bearer ' + pat, 'Content-Type': 'application/graphql', Accept: 'application/json' },
             body: productQuery,
-            signal: AbortSignal.timeout(25000),
+            signal: AbortSignal.timeout(30000),
             cache: 'no-store'
           });
           const productPayload = await productResponse.json().catch(() => ({}));
           if (!productResponse.ok || productPayload.errors?.length || !productPayload.data?.products) {
-            scanError = 'CJ product lookup failed while checking feed batch '+(Math.floor(offset/10)+1)+'.';
-            continue;
+            scanError = 'CJ product lookup failed for the widened 100-feed sample.';
+          } else {
+            verifiedProducts = (productPayload.data.products.resultList || []).map(item => {
+              const clickUrl = String(item?.linkCode?.clickUrl || '');
+              let validClickUrl = false;
+              try { validClickUrl = new URL(clickUrl).protocol === 'https:'; } catch {}
+              return {
+                advertiser_id: String(item.advertiserId || ''),
+                advertiser_name: feedByAdvertiser.get(String(item.advertiserId || ''))?.advertiser_name || '',
+                product_id: String(item.id || ''),
+                catalog_id: String(item.catalogId || ''),
+                title: String(item.title || ''),
+                description: String(item.description || '').slice(0, 600),
+                price: String(item.price?.amount || ''),
+                currency: String(item.price?.currency || ''),
+                click_url: validClickUrl ? clickUrl : ''
+              };
+            }).filter(item => item.product_id && item.title && item.click_url);
           }
-          const batchVerified = (productPayload.data.products.resultList || []).map(item => {
-            const clickUrl = String(item?.linkCode?.clickUrl || '');
-            let validClickUrl = false;
-            try { validClickUrl = new URL(clickUrl).protocol === 'https:'; } catch {}
-            return {
-              advertiser_id: String(item.advertiserId || ''),
-              advertiser_name: feedByAdvertiser.get(String(item.advertiserId || ''))?.advertiser_name || '',
-              product_id: String(item.id || ''),
-              catalog_id: String(item.catalogId || ''),
-              title: String(item.title || ''),
-              description: String(item.description || '').slice(0, 600),
-              price: String(item.price?.amount || ''),
-              currency: String(item.price?.currency || ''),
-              click_url: validClickUrl ? clickUrl : ''
-            };
-          }).filter(item => item.product_id && item.title && item.click_url);
-          verifiedProducts.push(...batchVerified);
-          if (verifiedProducts.length >= 100) break;
         } catch {
-          scanError = 'CJ product lookup timed out while checking feed batch '+(Math.floor(offset/10)+1)+'.';
+          scanError = 'CJ product lookup timed out for the widened 100-feed sample.';
         }
       }
       if (!verifiedProducts.length) {
