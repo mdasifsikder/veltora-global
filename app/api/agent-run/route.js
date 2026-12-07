@@ -76,35 +76,31 @@ export async function POST(req){
   const {data:agentSettings,error:settingsError}=await db.from('agent_settings').select('id,display_name,enabled,integration_status');
   if(settingsError)throw settingsError;
   const settings=new Map((agentSettings||[]).map(agent=>[agent.id,agent]));
-  const marketingControl=settings.get('marketing-agent');
-  const recruitmentControl=settings.get('market-research');
-  // Daily partner-recruitment planning is local and read-only; it does not claim live web research.
-  if(recruitmentControl?.enabled&&recruitmentControl.integration_status==='ready'){
-   const cutoff=new Date(Date.now()-23*60*60*1000).toISOString();
-   const {data:recent,error:recentError}=await db.from('ai_tasks').select('id').eq('agent_name','market-research').gte('created_at',cutoff).limit(1);
+  // Durable daily work queue: every enabled, ready agent receives one scoped task per day.
+  // The worker only executes capabilities implemented below; external account actions remain gated.
+  const dailyJobs=[
+   {id:'market-research',title:'Daily Partner & Network Readiness Review',command:'Affiliate partner recruitment planner: review current network account statuses, partner readiness and catalog opportunities. Prepare factual next-step recommendations and outreach draft. Do not contact brands or submit applications.'},
+   {id:'product-research',title:'Daily Product Opportunity & Quality Review',command:'Product research: review existing catalog and approved affiliate network readiness; identify product data gaps and sourcing prerequisites. Do not invent products or publish.'},
+   {id:'seo-agent',title:'Daily SEO Catalog Audit',command:'SEO audit: review published product metadata, descriptions, images and affiliate destination readiness. Provide actionable recommendations; do not change records.'},
+   {id:'content-agent',title:'Daily Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
+   {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'Daily marketing growth review: prepare SEO, social and organic campaign drafts from verified published products and measured clicks. Do not publish or spend money.'},
+   {id:'affiliate-auditor',title:'Daily Affiliate Destination Audit',command:'Affiliate link audit: inspect product affiliate destinations and identify missing or invalid HTTPS links. Read-only; do not alter product records.'},
+   {id:'catalog-manager',title:'Daily Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
+   {id:'analytics-agent',title:'Daily Affiliate Analytics Baseline',command:'Analytics performance report: summarize outbound clicks and available conversion records; distinguish clicks from confirmed commissions.'},
+   {id:'ceo-orchestrator',title:'Daily CEO Operations Coordination',command:'CEO operations review: inspect current catalog, partner approvals, clicks, conversions, queued tasks and blockers. Prioritize the next safe actions; do not change settings.'}
+  ];
+  const dailyCutoff=new Date(Date.now()-23*60*60*1000).toISOString();
+  for(const job of dailyJobs){
+   const control=settings.get(job.id);
+   if(!control?.enabled||control.integration_status!=='ready')continue;
+   const {data:recent,error:recentError}=await db.from('ai_tasks')
+    .select('id').eq('agent_name',job.id).gte('created_at',dailyCutoff).limit(1);
    if(recentError)throw recentError;
-   if(!recent?.length){
-    const {error:insertError}=await db.from('ai_tasks').insert({
-     title:'Daily Affiliate Partner Recruitment Plan',
-     command:'Affiliate partner recruitment planner: inspect current affiliate network account statuses, approved/enabled partners, published products and recent clicks. Prepare a factual next-step plan and brand outreach draft. Do not claim live web research, submit applications, contact brands, alter account status, create products, or spend money.',
-     agent_name:'market-research',status:'queued'
-    });
-    if(insertError)throw insertError;
-   }
-  }
-  // The daily cron creates one durable review task, but never runs if the owner pauses the agent.
-  if(marketingControl?.enabled&&marketingControl.integration_status==='ready'){
-   const cutoff=new Date(Date.now()-23*60*60*1000).toISOString();
-   const {data:recent,error:recentError}=await db.from('ai_tasks').select('id').eq('agent_name','marketing-agent').gte('created_at',cutoff).limit(1);
-   if(recentError)throw recentError;
-   if(!recent?.length){
-    const {error:insertError}=await db.from('ai_tasks').insert({
-     title:'Daily Marketing Growth Review',
-     command:'Daily marketing autopilot: review published affiliate products, SEO readiness, social content and organic growth. Prepare campaign drafts only; do not publish, spend money or change product data.',
-     agent_name:'marketing-agent',status:'queued'
-    });
-    if(insertError)throw insertError;
-   }
+   if(recent?.length)continue;
+   const {error:insertError}=await db.from('ai_tasks').insert({
+    title:job.title,command:job.command,agent_name:job.id,status:'queued'
+   });
+   if(insertError)throw insertError;
   }
   const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').order('created_at',{ascending:true}).limit(8);
   if(error)throw error;
