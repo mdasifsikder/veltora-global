@@ -84,9 +84,9 @@ export async function POST() {
       });
       const lookupXml = await lookupResponse.text();
       if (!lookupResponse.ok) throw new Error('CJ Advertiser Lookup returned HTTP ' + lookupResponse.status + '.');
-      advertisers = [...lookupXml.matchAll(/<advertiser>([\\s\\S]*?)<\\/advertiser>/gi)].map(match => {
+      advertisers = [...lookupXml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
         const block = match[1];
-        const categoryBlock = block.match(/<primary-category>([\\s\\S]*?)<\\/primary-category>/i)?.[1] || '';
+        const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
         return {
           id: xmlText(block, 'advertiser-id'),
           name: xmlText(block, 'advertiser-name'),
@@ -94,7 +94,7 @@ export async function POST() {
           relationship: xmlText(block, 'relationship-status').toLowerCase(),
           accountStatus: xmlText(block, 'account-status').toLowerCase(),
           category: xmlText(categoryBlock, 'child') || xmlText(categoryBlock, 'parent') || 'Other',
-          epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)/) || [0])[0]) || 0
+          epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/) || [0])[0]) || 0
         };
       }).filter(item => item.id && item.relationship === 'joined' && item.accountStatus === 'active');
     } catch {
@@ -103,7 +103,7 @@ export async function POST() {
       // Products without a generated click URL are never imported.
       const feedData = await cjGraphql(pat, `{ productFeeds: productFeeds(companyId: "${cid}") { totalCount count resultList { adId advertiserId advertiserName productCount } } }`);
       const feeds = feedData?.productFeeds?.resultList || [];
-      const adIds = feeds.map(feed => String(feed.adId || '')).filter(id => /^\\d+$/.test(id)).slice(0, 10);
+      const adIds = feeds.map(feed => String(feed.adId || '')).filter(id => /^\d+$/.test(id)).slice(0, 10);
       if (adIds.length) {
         const previewData = await cjGraphql(pat, `{ products: products(companyId: "${cid}", adIds: [${adIds.map(id => '"' + id + '"').join(', ')}], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "${pid}") { clickUrl } } } }`);
         const feedById = new Map(feeds.map(feed => [String(feed.advertiserId || ''), feed]));
