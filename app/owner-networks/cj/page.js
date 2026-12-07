@@ -10,7 +10,7 @@ export default function CjCatalogDiscoveryPage() {
   const [importBusy, setImportBusy] = useState(false);
   const [importResult, setImportResult] = useState(null);
   const [error, setError] = useState('');
-  const [relationship, setRelationship] = useState('notjoined');
+  const [relationship, setRelationship] = useState('joined');
   const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);
 
@@ -23,11 +23,11 @@ export default function CjCatalogDiscoveryPage() {
           const response = await fetch('/api/admin/networks/cj/discover', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ relationship: 'notjoined', page: 1 })
+            body: JSON.stringify({ relationship: 'joined', page: 1 })
           });
           const payload = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(payload.error || 'CJ discovery failed.');
-          setRelationship('notjoined');
+          setRelationship('joined');
           setPage(1);
           setResult(payload);
         } catch (err) {
