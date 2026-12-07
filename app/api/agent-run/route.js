@@ -59,7 +59,7 @@ function decryptAffiliatePayload(value) {
 function cjXmlValue(block,tag){
  const match=block.match(new RegExp('<'+tag+'>([\\s\\S]*?)</'+tag+'>','i'));
  if(!match)return '';
- return match[1].replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g,'$1')
+ return match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
   .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
   .replace(/&quot;/g,'"').replace(/&apos;/g,"'").trim();
 }
@@ -77,7 +77,7 @@ async function syncJoinedCjDrafts(db){
  const pat=String(credentials.api_token||'').trim();
  const cid=String(credentials.company_id||'').trim();
  const pid=String(credentials.promotional_property_id||'').trim();
- if(!pat||!/^\\d+$/.test(cid)||!/^\\d+$/.test(pid))
+ if(!pat||!/^\d+$/.test(cid)||!/^\d+$/.test(pid))
   return {status:'invalid_credentials',message:'CJ PAT, CID or PID is missing or invalid.'};
  const lookupUrl=new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
  lookupUrl.searchParams.set('requestor-cid',cid);
@@ -87,14 +87,14 @@ async function syncJoinedCjDrafts(db){
  const lookup=await fetch(lookupUrl,{headers:{Authorization:'Bearer '+pat,Accept:'application/xml'},signal:AbortSignal.timeout(20000),cache:'no-store'});
  const xml=await lookup.text();
  if(!lookup.ok)throw new Error('CJ Advertiser Lookup returned HTTP '+lookup.status+'.');
- const advertisers=[...xml.matchAll(/<advertiser>([\\s\\S]*?)<\\/advertiser>/gi)].map(match=>{
-  const block=match[1],cat=block.match(/<primary-category>([\\s\\S]*?)<\\/primary-category>/i)?.[1]||'';
+ const advertisers=[...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match=>{
+  const block=match[1],cat=block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1]||'';
   return {id:cjXmlValue(block,'advertiser-id'),name:cjXmlValue(block,'advertiser-name'),
    relationship:cjXmlValue(block,'relationship-status').toLowerCase(),
    accountStatus:cjXmlValue(block,'account-status').toLowerCase(),
    category:cjXmlValue(cat,'child')||cjXmlValue(cat,'parent')||'Other',
-   epc:Number((cjXmlValue(block,'three-month-epc').match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)/)||[0])[0])||0};
- }).filter(a=>/^\\d+$/.test(a.id)&&a.relationship==='joined'&&a.accountStatus==='active');
+   epc:Number((cjXmlValue(block,'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/)||[0])[0])||0};
+ }).filter(a=>/^\d+$/.test(a.id)&&a.relationship==='joined'&&a.accountStatus==='active');
  if(!advertisers.length)return {status:'no_joined_advertisers',joined_advertisers:0,imported:0,skipped:0,message:'CJ API is connected, but CJ reports zero joined and active advertiser programmes. No products can earn commission until at least one advertiser accepts Veltora.'};
  const selected=advertisers.sort((a,b)=>b.epc-a.epc).slice(0,20);
  const partnerIds=selected.map(a=>'"'+a.id+'"').join(', ');
@@ -349,7 +349,7 @@ export async function POST(req){
     status='completed';
     result=[
      'PRODUCT RESEARCH REPORT — EXISTING VELTORA DATA ONLY',
-     'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',\n     'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New unpublished drafts imported: '+Number(cjSync.imported||0)+'. Skipped: '+Number(cjSync.skipped||0)+'.',\n     cjSync.message,
+     'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
      'Catalog gaps (missing description, image, category or HTTPS affiliate URL): '+gaps.length+'.',
      'No live merchant discovery or supplier verification was performed; no product facts were invented.',
      'NEXT ACTIONS',
