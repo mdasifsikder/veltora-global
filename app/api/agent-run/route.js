@@ -358,7 +358,7 @@ export async function POST(req){
      approved.length?'1. Use approved network feeds or merchant-provided product data for candidate products.':'1. Obtain a genuine affiliate approval before sourcing or publishing products.',
      '2. Prioritise products with complete merchant facts, usable images, clear category and official tracking links.',
      '3. Manually verify product claims, current price and destination before publication.',
-     'No products were created, edited or published.'
+     'No product was published. CJ imports, when available, remain unpublished drafts; other catalog records were not changed.'
     ].join('\n');
    }else if(agentId==='seo-agent'){
     agent='seo-agent';
