@@ -114,24 +114,22 @@ async function syncJoinedCjDrafts(db){
   const feeds=feedPayload.data.productFeeds.resultList||[];
   const rankedFeeds=[...feeds].filter(feed=>/^\d+$/.test(String(feed.adId||''))&&Number(feed.productCount||0)>0)
    .sort((a,b)=>Number(b.productCount||0)-Number(a.productCount||0));
+  const adIds=rankedFeeds.slice(0,100).map(feed=>String(feed.adId));
+  const scannedFeedCount=adIds.length;
   const feedByAdvertiser=new Map(feeds.map(feed=>[String(feed.advertiserId||''),feed]));
-  const verified=[];
-  let scannedFeedCount=0;
-  for(let offset=0;offset<Math.min(rankedFeeds.length,100);offset+=10){
-   const adIds=rankedFeeds.slice(offset,offset+10).map(feed=>String(feed.adId));
-   scannedFeedCount+=adIds.length;
-   const productQuery='{ products: products(companyId: "'+cid+'", adIds: ['+adIds.map(id=>'"'+id+'"').join(', ')+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } } } }';
+  let verified=[];
+  if(adIds.length){
+   const productQuery='{ products: products(companyId: "'+cid+'", adIds: ['+adIds.map(id=>'"'+id+'"').join(', ')+'], limit: 500) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } } } }';
    const productResponse=await fetch('https://ads.api.cj.com/query',{
     method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},
-    body:productQuery,signal:AbortSignal.timeout(25000),cache:'no-store'
+    body:productQuery,signal:AbortSignal.timeout(30000),cache:'no-store'
    });
    const productPayload=await productResponse.json().catch(()=>({}));
-   if(!productResponse.ok||productPayload.errors?.length||!productPayload.data?.products)continue;
-   const batchVerified=(productPayload.data.products.resultList||[]).filter(product=>{
-    try{return new URL(String(product?.linkCode?.clickUrl||'')).protocol==='https:';}catch{return false;}
-   });
-   verified.push(...batchVerified);
-   if(verified.length>=100)break;
+   if(productResponse.ok&&!productPayload.errors?.length&&productPayload.data?.products){
+    verified=(productPayload.data.products.resultList||[]).filter(product=>{
+     try{return new URL(String(product?.linkCode?.clickUrl||'')).protocol==='https:';}catch{return false;}
+    });
+   }
   }
   productResult={totalCount:verified.length,resultList:verified,scannedFeedCount};
   const verifiedIds=new Set(verified.map(product=>String(product.advertiserId||'')));
