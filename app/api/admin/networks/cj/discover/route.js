@@ -53,7 +53,7 @@ export async function POST(request) {
     const pat = String(credentials.api_token || '').trim();
     const cid = String(credentials.company_id || '').trim();
     const pid = String(credentials.promotional_property_id || '').trim();
-    if (!pat || !/^\\d+$/.test(cid) || !/^\\d+$/.test(pid)) return fail('CJ PAT, numeric Publisher Company ID and Property ID are required.', 409);
+    if (!pat || !/^\d+$/.test(cid) || !/^\d+$/.test(pid)) return fail('CJ PAT, numeric Publisher Company ID and Property ID are required.', 409);
 
     const lookupUrl = new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
     lookupUrl.searchParams.set('requestor-cid', cid);
@@ -104,7 +104,7 @@ export async function POST(request) {
         currency: String(feed.currency || ''),
         last_updated: feed.lastUpdated || null
       }));
-      const adIds = allFeeds.map(feed => feed.feed_id).filter(id => /^\\d+$/.test(id)).slice(0, 10);
+      const adIds = allFeeds.map(feed => feed.feed_id).filter(id => /^\d+$/.test(id)).slice(0, 10);
       let verifiedProducts = [];
       let productPreviewError = '';
       if (adIds.length) {
@@ -180,11 +180,11 @@ export async function POST(request) {
     }
     if (!lookupResponse.ok) return fail('CJ Advertiser Lookup returned HTTP ' + lookupResponse.status + '.', 502);
 
-    const totalMatch = xml.match(/<advertisers\\b[^>]*total-matched="(\\d+)"/i);
+    const totalMatch = xml.match(/<advertisers\b[^>]*total-matched="(\d+)"/i);
     const totalMatched = totalMatch ? Number(totalMatch[1]) : 0;
-    const advertisers = [...xml.matchAll(/<advertiser>([\\s\\S]*?)<\\/advertiser>/gi)].map(match => {
+    const advertisers = [...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
       const block = match[1];
-      const categoryBlock = block.match(/<primary-category>([\\s\\S]*?)<\\/primary-category>/i)?.[1] || '';
+      const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
       return {
         advertiser_id: xmlValue(block, 'advertiser-id'),
         name: xmlValue(block, 'advertiser-name'),
@@ -193,9 +193,9 @@ export async function POST(request) {
         relationship_status: xmlValue(block, 'relationship-status').toLowerCase(),
         seven_day_epc: xmlValue(block, 'seven-day-epc'),
         three_month_epc: xmlValue(block, 'three-month-epc'),
-        category: [...categoryBlock.matchAll(/<child>([\\s\\S]*?)<\\/child>/gi)].map(x => xmlValue(x[0], 'child'))
+        category: [...categoryBlock.matchAll(/<child>([\s\S]*?)<\/child>/gi)].map(x => xmlValue(x[0], 'child'))
       };
-    }).filter(item => /^\\d+$/.test(item.advertiser_id) && item.relationship_status === relationship);
+    }).filter(item => /^\d+$/.test(item.advertiser_id) && item.relationship_status === relationship);
 
     let feeds = [];
     let products = [];
@@ -226,7 +226,7 @@ export async function POST(request) {
         currency: String(feed.currency || ''),
         last_updated: feed.lastUpdated || null
       }));
-      const adIds = feeds.map(feed => feed.feed_id).filter(id => /^\\d+$/.test(id)).slice(0, 10);
+      const adIds = feeds.map(feed => feed.feed_id).filter(id => /^\d+$/.test(id)).slice(0, 10);
       if (adIds.length) {
         try {
           const productQuery = `{ products: products(companyId: "${cid}", adIds: [${adIds.map(id => '"' + id + '"').join(', ')}], limit: 50) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "${pid}") { clickUrl } } } }`;
