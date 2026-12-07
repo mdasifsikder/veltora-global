@@ -139,7 +139,6 @@ async function syncJoinedCjDrafts(db){
    id,name:String(feedByAdvertiser.get(id)?.advertiserName||'CJ advertiser'),
    relationship:'joined',accountStatus:'active',category:'CJ product feed',epc:0
   }));
-  }
  }
  if(!advertisers.length)return {
   status:lookupFailed?'tracking_link_unverified':'no_joined_advertisers',joined_advertisers:0,imported:0,skipped:0,
