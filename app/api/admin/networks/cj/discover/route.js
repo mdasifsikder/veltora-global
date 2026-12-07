@@ -59,39 +59,27 @@ export async function POST(request) {
     lookupUrl.searchParams.set('advertiser-ids', relationship);
     lookupUrl.searchParams.set('page-number', String(page));
     lookupUrl.searchParams.set('records-per-page', '100');
-    const lookupResponse = await fetch(lookupUrl, {
-      headers: { Authorization: 'Bearer ' + pat, Accept: 'application/xml' },
-      signal: AbortSignal.timeout(20000),
-      cache: 'no-store'
-    });
-    const xml = await lookupResponse.text();
-    if (!lookupResponse.ok) return fail('CJ Advertiser Lookup returned HTTP ' + lookupResponse.status + '.', 502);
+    let lookupResponse;
+    let xml = '';
+    let lookupTransportError = null;
+    try {
+      lookupResponse = await fetch(lookupUrl, {
+        headers: { Authorization: 'Bearer ' + pat, Accept: 'application/xml' },
+        signal: AbortSignal.timeout(20000),
+        cache: 'no-store'
+      });
+      xml = await lookupResponse.text();
+    } catch (error) {
+      lookupTransportError = error;
+    }
 
-    const totalMatch = xml.match(/<advertisers\b[^>]*total-matched="(\d+)"/i);
-    const totalMatched = totalMatch ? Number(totalMatch[1]) : 0;
-    const advertisers = [...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
-      const block = match[1];
-      const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
-      return {
-        advertiser_id: xmlValue(block, 'advertiser-id'),
-        name: xmlValue(block, 'advertiser-name'),
-        program_url: xmlValue(block, 'program-url'),
-        account_status: xmlValue(block, 'account-status'),
-        relationship_status: xmlValue(block, 'relationship-status').toLowerCase(),
-        seven_day_epc: xmlValue(block, 'seven-day-epc'),
-        three_month_epc: xmlValue(block, 'three-month-epc'),
-        category: [...categoryBlock.matchAll(/<child>([\s\S]*?)<\/child>/gi)].map(x => xmlValue(x[0], 'child'))
-      };
-    }).filter(item => /^\d+$/.test(item.advertiser_id) && item.relationship_status === relationship);
-
-    let feeds = [];
-    let products = [];
-    let productPreviewError = '';
-    if (advertisers.length) {
-      externalStage = 'CJ Product Feed';
-      const partnerIds = advertisers.map(item => item.advertiser_id).slice(0, 100);
-      const idsLiteral = partnerIds.map(id => '"' + id + '"').join(', ');
-      const feedQuery = `{ productFeeds: productFeeds(companyId: "${cid}", partnerIds: [${idsLiteral}]) { totalCount count resultList { adId feedName advertiserId productCount advertiserCountry lastUpdated advertiserName language currency sourceFeedType } } }`;
+    // CJ's GraphQL Product Feed API is already authenticated by the same PAT.
+    // Its linkCode(pid) field returns a publisher click URL only when CJ can
+    // generate a valid tracking link for that product/property. Use this as
+    // a strict fallback if the separate Advertiser Lookup REST host is unreachable.
+    if (lookupTransportError && relationship === 'joined') {
+      externalStage = 'CJ Product Feed fallback';
+      const feedQuery = `{ productFeeds: productFeeds(companyId: "${cid}") { totalCount count resultList { adId feedName advertiserId productCount advertiserCountry lastUpdated advertiserName language currency sourceFeedType } } }`;
       const feedResponse = await fetch('https://ads.api.cj.com/query', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + pat, 'Content-Type': 'application/graphql', Accept: 'application/json' },
@@ -99,11 +87,13 @@ export async function POST(request) {
         signal: AbortSignal.timeout(20000),
         cache: 'no-store'
       });
-      const payload = await feedResponse.json().catch(() => ({}));
-      if (!feedResponse.ok || payload.errors?.length || !payload.data?.productFeeds) {
-        return fail('CJ returned advertisers, but their product-feed summaries could not be loaded. No catalog data was changed.', 502);
+      const feedPayload = await feedResponse.json().catch(() => ({}));
+      if (!feedResponse.ok || feedPayload.errors?.length || !feedPayload.data?.productFeeds) {
+        const code = String(lookupTransportError?.cause?.code || lookupTransportError?.code || lookupTransportError?.name || 'unknown');
+        return fail('CJ Advertiser Lookup transport failed (' + code + '), and the CJ Product Feed fallback also failed. No catalog data was changed.', 502);
       }
-      feeds = (payload.data.productFeeds.resultList || []).map(feed => ({
+      const feedData = feedPayload.data.productFeeds;
+      const allFeeds = (feedData.resultList || []).map(feed => ({
         advertiser_id: String(feed.advertiserId || ''),
         advertiser_name: String(feed.advertiserName || ''),
         feed_id: String(feed.adId || ''),
@@ -113,13 +103,11 @@ export async function POST(request) {
         currency: String(feed.currency || ''),
         last_updated: feed.lastUpdated || null
       }));
-
-      // Product previews are research-only. Query the actual feed IDs returned by CJ.
-      // No tracking URL is generated or stored for non-joined programs.
-      try {
-        const feedIdsLiteral = feeds.map(feed => feed.feed_id).filter(id => /^\d+$/.test(id)).slice(0, 10).map(id => '"' + id + '"').join(', ');
-        if (!feedIdsLiteral) throw new Error('No product feed IDs were returned for this advertiser page.');
-        const productQuery = `{ products: products(companyId: "${cid}", adIds: [${feedIdsLiteral}], limit: 50) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } } } }`;
+      const adIds = allFeeds.map(feed => feed.feed_id).filter(id => /^\\d+$/.test(id)).slice(0, 10);
+      let verifiedProducts = [];
+      let productPreviewError = '';
+      if (adIds.length) {
+        const productQuery = `{ products: products(companyId: "${cid}", adIds: [${adIds.map(id => '"' + id + '"').join(', ')}], limit: 50) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "${pid}") { clickUrl } } } }`;
         const productResponse = await fetch('https://ads.api.cj.com/query', {
           method: 'POST',
           headers: { Authorization: 'Bearer ' + pat, 'Content-Type': 'application/graphql', Accept: 'application/json' },
@@ -129,24 +117,84 @@ export async function POST(request) {
         });
         const productPayload = await productResponse.json().catch(() => ({}));
         if (!productResponse.ok || productPayload.errors?.length || !productPayload.data?.products) {
-          productPreviewError = 'CJ advertiser and feed lookup worked, but product preview is currently unavailable.';
+          productPreviewError = 'CJ feed summaries loaded, but link-code product verification failed.';
         } else {
-          const advertiserMap = new Map(advertisers.map(item => [item.advertiser_id, item]));
-          products = (productPayload.data.products.resultList || []).map(item => ({
-            advertiser_id: String(item.advertiserId || ''),
-            advertiser_name: advertiserMap.get(String(item.advertiserId || ''))?.name || '',
-            product_id: String(item.id || ''),
-            catalog_id: String(item.catalogId || ''),
-            title: String(item.title || ''),
-            description: String(item.description || '').slice(0, 600),
-            price: String(item.price?.amount || ''),
-            currency: String(item.price?.currency || '')
-          })).filter(item => item.product_id && item.title && advertiserMap.has(item.advertiser_id));
+          const feedByAdvertiser = new Map(allFeeds.map(feed => [feed.advertiser_id, feed]));
+          verifiedProducts = (productPayload.data.products.resultList || []).map(item => {
+            const clickUrl = String(item?.linkCode?.clickUrl || '');
+            let validClickUrl = false;
+            try { validClickUrl = new URL(clickUrl).protocol === 'https:'; } catch {}
+            return {
+              advertiser_id: String(item.advertiserId || ''),
+              advertiser_name: feedByAdvertiser.get(String(item.advertiserId || ''))?.advertiser_name || '',
+              product_id: String(item.id || ''),
+              catalog_id: String(item.catalogId || ''),
+              title: String(item.title || ''),
+              description: String(item.description || '').slice(0, 600),
+              price: String(item.price?.amount || ''),
+              currency: String(item.price?.currency || ''),
+              click_url: validClickUrl ? clickUrl : ''
+            };
+          }).filter(item => item.product_id && item.title && item.click_url);
         }
-      } catch {
-        productPreviewError = 'CJ advertiser and feed lookup worked, but product preview timed out. Retry the scan.';
+      } else {
+        productPreviewError = 'CJ returned feed summaries without feed IDs to verify product click links.';
       }
+      const verifiedAdvertiserIds = new Set(verifiedProducts.map(item => item.advertiser_id));
+      const verifiedAdvertisers = allFeeds.filter(feed => verifiedAdvertiserIds.has(feed.advertiser_id))
+        .filter((feed,index,array)=>array.findIndex(item=>item.advertiser_id===feed.advertiser_id)===index)
+        .map(feed => ({
+          advertiser_id: feed.advertiser_id,
+          name: feed.advertiser_name,
+          account_status: 'Tracking link verified by CJ',
+          relationship_status: 'joined',
+          category: ['CJ product feed'],
+          three_month_epc: ''
+        }));
+      return NextResponse.json({
+        ok: true,
+        relationship_filter: 'joined',
+        verification_method: 'CJ Product Feed linkCode(pid)',
+        advertiser_lookup_fallback: true,
+        advertiser_lookup_error_code: String(lookupTransportError?.cause?.code || lookupTransportError?.code || lookupTransportError?.name || 'unknown'),
+        total_matched: verifiedAdvertisers.length,
+        page,
+        page_size: 100,
+        has_more: false,
+        joined_advertiser_count: verifiedAdvertisers.length,
+        returned_advertisers: verifiedAdvertisers.length,
+        feed_count: allFeeds.filter(feed => verifiedAdvertiserIds.has(feed.advertiser_id)).length,
+        reported_product_count: allFeeds.filter(feed => verifiedAdvertiserIds.has(feed.advertiser_id)).reduce((sum,feed)=>sum+feed.product_count,0),
+        preview_products_returned: verifiedProducts.length,
+        product_preview_error: productPreviewError,
+        advertisers: verifiedAdvertisers,
+        feeds: allFeeds.filter(feed => verifiedAdvertiserIds.has(feed.advertiser_id)),
+        products: verifiedProducts,
+        note: 'Fallback mode: only products for which CJ generated a valid HTTPS click URL for Veltora PID were treated as commission-trackable. Product feed summaries without a valid click URL were excluded. This is direct tracking-link evidence, not an assumption based on feed availability.'
+      });
     }
+    if (lookupTransportError) {
+      const code = String(lookupTransportError?.cause?.code || lookupTransportError?.code || lookupTransportError?.name || 'unknown');
+      return fail('CJ Advertiser Lookup transport failed (' + code + '). No catalog data was changed.', 502);
+    }
+    if (!lookupResponse.ok) return fail('CJ Advertiser Lookup returned HTTP ' + lookupResponse.status + '.', 502);
+
+    const totalMatch = xml.match(/<advertisers\\b[^>]*total-matched="(\\d+)"/i);
+    const totalMatched = totalMatch ? Number(totalMatch[1]) : 0;
+    const advertisers = [...xml.matchAll(/<advertiser>([\\s\\S]*?)<\\/advertiser>/gi)].map(match => {
+      const block = match[1];
+      const categoryBlock = block.match(/<primary-category>([\\s\\S]*?)<\\/primary-category>/i)?.[1] || '';
+      return {
+        advertiser_id: xmlValue(block, 'advertiser-id'),
+        name: xmlValue(block, 'advertiser-name'),
+        program_url: xmlValue(block, 'program-url'),
+        account_status: xmlValue(block, 'account-status'),
+        relationship_status: xmlValue(block, 'relationship-status').toLowerCase(),
+        seven_day_epc: xmlValue(block, 'seven-day-epc'),
+        three_month_epc: xmlValue(block, 'three-month-epc'),
+        category: [...categoryBlock.matchAll(/<child>([\\s\\S]*?)<\\/child>/gi)].map(x => xmlValue(x[0], 'child'))
+      };
+    }).filter(item => /^\\d+$/.test(item.advertiser_id) && item.relationship_status === relationship);
 
     const joinedCount = relationship === 'joined' ? totalMatched : null;
     const notJoinedCount = relationship === 'notjoined' ? totalMatched : null;
