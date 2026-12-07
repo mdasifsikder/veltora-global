@@ -79,33 +79,81 @@ async function syncJoinedCjDrafts(db){
  const pid=String(credentials.promotional_property_id||'').trim();
  if(!pat||!/^\d+$/.test(cid)||!/^\d+$/.test(pid))
   return {status:'invalid_credentials',message:'CJ PAT, CID or PID is missing or invalid.'};
- const lookupUrl=new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
- lookupUrl.searchParams.set('requestor-cid',cid);
- lookupUrl.searchParams.set('advertiser-ids','joined');
- lookupUrl.searchParams.set('page-number','1');
- lookupUrl.searchParams.set('records-per-page','100');
- const lookup=await fetch(lookupUrl,{headers:{Authorization:'Bearer '+pat,Accept:'application/xml'},signal:AbortSignal.timeout(20000),cache:'no-store'});
- const xml=await lookup.text();
- if(!lookup.ok)throw new Error('CJ Advertiser Lookup returned HTTP '+lookup.status+'.');
- const advertisers=[...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match=>{
-  const block=match[1],cat=block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1]||'';
-  return {id:cjXmlValue(block,'advertiser-id'),name:cjXmlValue(block,'advertiser-name'),
-   relationship:cjXmlValue(block,'relationship-status').toLowerCase(),
-   accountStatus:cjXmlValue(block,'account-status').toLowerCase(),
-   category:cjXmlValue(cat,'child')||cjXmlValue(cat,'parent')||'Other',
-   epc:Number((cjXmlValue(block,'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/)||[0])[0])||0};
- }).filter(a=>/^\d+$/.test(a.id)&&a.relationship==='joined'&&a.accountStatus==='active');
- if(!advertisers.length)return {status:'no_joined_advertisers',joined_advertisers:0,imported:0,skipped:0,message:'CJ API is connected, but CJ reports zero joined and active advertiser programmes. No products can earn commission until at least one advertiser accepts Veltora.'};
+ let advertisers=[];
+ let productResult=null;
+ let lookupFailed=false;
+ try{
+  const lookupUrl=new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
+  lookupUrl.searchParams.set('requestor-cid',cid);
+  lookupUrl.searchParams.set('advertiser-ids','joined');
+  lookupUrl.searchParams.set('page-number','1');
+  lookupUrl.searchParams.set('records-per-page','100');
+  const lookup=await fetch(lookupUrl,{headers:{Authorization:'Bearer '+pat,Accept:'application/xml'},signal:AbortSignal.timeout(20000),cache:'no-store'});
+  const xml=await lookup.text();
+  if(!lookup.ok)throw new Error('CJ Advertiser Lookup returned HTTP '+lookup.status+'.');
+  advertisers=[...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match=>{
+   const block=match[1],cat=block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1]||'';
+   return {id:cjXmlValue(block,'advertiser-id'),name:cjXmlValue(block,'advertiser-name'),
+    relationship:cjXmlValue(block,'relationship-status').toLowerCase(),
+    accountStatus:cjXmlValue(block,'account-status').toLowerCase(),
+    category:cjXmlValue(cat,'child')||cjXmlValue(cat,'parent')||'Other',
+    epc:Number((cjXmlValue(block,'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/)||[0])[0])||0};
+  }).filter(a=>/^\d+$/.test(a.id)&&a.relationship==='joined'&&a.accountStatus==='active');
+ }catch(error){
+  lookupFailed=true;
+  // Feed presence alone does not prove a joined relationship. Require CJ
+  // to generate a valid HTTPS click URL for Veltora's configured PID.
+  const feedResponse=await fetch('https://ads.api.cj.com/query',{
+   method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},
+   body:'{ productFeeds: productFeeds(companyId: "'+cid+'") { totalCount count resultList { adId feedName advertiserId productCount advertiserName } } }',
+   signal:AbortSignal.timeout(20000),cache:'no-store'
+  });
+  const feedPayload=await feedResponse.json().catch(()=>({}));
+  if(!feedResponse.ok||feedPayload.errors?.length||!feedPayload.data?.productFeeds)
+   throw new Error('CJ Advertiser Lookup failed and Product Feed fallback could not load feed summaries.');
+  const feeds=feedPayload.data.productFeeds.resultList||[];
+  const adIds=feeds.map(feed=>String(feed.adId||'')).filter(id=>/^\d+$/.test(id)).slice(0,10);
+  if(adIds.length){
+   const idsLiteral=adIds.map(id=>'"'+id+'"').join(', ');
+   const productQuery='{ products: products(companyId: "'+cid+'", adIds: ['+idsLiteral+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } } } }';
+   const productResponse=await fetch('https://ads.api.cj.com/query',{
+    method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},
+    body:productQuery,signal:AbortSignal.timeout(25000),cache:'no-store'
+   });
+   const productPayload=await productResponse.json().catch(()=>({}));
+   if(!productResponse.ok||productPayload.errors?.length||!productPayload.data?.products)
+    throw new Error('CJ Product Feed fallback could not verify PID tracking links.');
+   const feedByAdvertiser=new Map(feeds.map(feed=>[String(feed.advertiserId||''),feed]));
+   const verified=(productPayload.data.products.resultList||[]).filter(product=>{
+    try{return new URL(String(product?.linkCode?.clickUrl||'')).protocol==='https:';}catch{return false;}
+   });
+   productResult={totalCount:productPayload.data.products.totalCount||0,resultList:verified};
+   const verifiedIds=new Set(verified.map(product=>String(product.advertiserId||'')));
+   advertisers=[...verifiedIds].filter(id=>/^\d+$/.test(id)).map(id=>({
+    id,name:String(feedByAdvertiser.get(id)?.advertiserName||'CJ advertiser'),
+    relationship:'joined',accountStatus:'active',category:'CJ product feed',epc:0
+   }));
+  }
+ }
+ if(!advertisers.length)return {
+  status:lookupFailed?'tracking_link_unverified':'no_joined_advertisers',joined_advertisers:0,imported:0,skipped:0,
+  message:lookupFailed
+   ?'CJ feed summaries were reachable, but no valid HTTPS PID tracking link was returned in the first feed sample. This does not prove there are no joined advertisers; no products were imported.'
+   :'CJ reports no joined and active advertiser programmes. No products were imported.'
+ };
  const selected=advertisers.sort((a,b)=>b.epc-a.epc).slice(0,20);
  const partnerIds=selected.map(a=>'"'+a.id+'"').join(', ');
- const query=`{ products: products(companyId: "${cid}", partnerIds: [${partnerIds}], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "${pid}") { clickUrl } } } }`;
- const response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:query,signal:AbortSignal.timeout(25000),cache:'no-store'});
- const payload=await response.json().catch(()=>({}));
- if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList))
-  throw new Error('CJ Product Feed API could not return joined advertiser products.');
+ if(!productResult){
+  const query='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } } } }';
+  const response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:query,signal:AbortSignal.timeout(25000),cache:'no-store'});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList))
+   throw new Error('CJ Product Feed API could not return joined advertiser products.');
+  productResult=payload.data.products;
+ }
  const byId=new Map(selected.map(a=>[a.id,a]));
  let imported=0,skipped=0;
- for(const product of payload.data.products.resultList.slice(0,100)){
+ for(const product of productResult.resultList.slice(0,100)){
   const advertiser=byId.get(String(product.advertiserId||''));
   const clickUrl=String(product?.linkCode?.clickUrl||'');
   const price=Number(product?.price?.amount);
@@ -130,7 +178,7 @@ async function syncJoinedCjDrafts(db){
   if(rows?.length)imported++;else skipped++;
  }
  return {status:'synced',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
-  products_returned:payload.data.products.resultList.length,imported,skipped,
+  products_returned:productResult.resultList.length,imported,skipped,
   message:'Only joined and active CJ programmes were used. Valid HTTPS CJ click URLs were saved as unpublished drafts; no commission rate was invented.'};
 }
 
