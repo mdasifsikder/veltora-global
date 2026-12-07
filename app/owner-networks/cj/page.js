@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowLeft, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, RefreshCw, ShieldCheck, ExternalLink } from 'lucide-react';
 
 export default function CjCatalogDiscoveryPage() {
   const [checking, setChecking] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [relationship, setRelationship] = useState('notjoined');
+  const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);
 
   useEffect(() => {
@@ -16,17 +18,19 @@ export default function CjCatalogDiscoveryPage() {
     }).catch(() => setError('Could not verify the owner session.')).finally(() => setChecking(false));
   }, []);
 
-  const discover = async () => {
+  const discover = async (nextPage = 1, nextRelationship = relationship) => {
     setBusy(true);
     setError('');
     try {
       const response = await fetch('/api/admin/networks/cj/discover', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
+        body: JSON.stringify({ relationship: nextRelationship, page: nextPage })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'CJ discovery failed.');
+      setRelationship(nextRelationship);
+      setPage(nextPage);
       setResult(data);
     } catch (err) {
       setError(err.message || 'CJ discovery failed.');
@@ -39,14 +43,49 @@ export default function CjCatalogDiscoveryPage() {
   if (!authenticated) return <main className="min-h-screen bg-slate-950 p-8 text-white"><div className="mx-auto max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6"><h1 className="text-xl font-bold">Owner sign-in required</h1><p className="mt-2 text-sm text-slate-400">Sign in to the private Admin Panel first, then open this page again.</p><a className="mt-4 inline-flex rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950" href="/admin">Open Admin</a></div></main>;
 
   return <main className="min-h-screen bg-slate-950 text-white">
-    <header className="border-b border-slate-800"><div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5"><div><p className="text-xs font-black tracking-[.2em] text-amber-400">VELTORA GLOBAL</p><h1 className="mt-1 text-xl font-black">CJ Joined Advertiser Discovery</h1></div><a href="/owner-networks" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs"><ArrowLeft size={15}/> Network Control</a></div></header>
+    <header className="border-b border-slate-800"><div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5"><div><p className="text-xs font-black tracking-[.2em] text-amber-400">VELTORA GLOBAL</p><h1 className="mt-1 text-xl font-black">CJ Advertiser & Product Discovery</h1></div><a href="/owner-networks" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs"><ArrowLeft size={15}/> Network Control</a></div></header>
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6">
-      <section className="rounded-2xl border border-amber-700/40 bg-slate-900 p-5"><div className="flex items-center gap-2"><ShieldCheck className="text-amber-400"/><h2 className="font-bold">Approval-first catalog workflow</h2></div><p className="mt-2 text-sm leading-6 text-slate-300">This read-only scan asks CJ for advertisers whose relationship with Veltora is explicitly marked joined, then lists only their product feeds. Non-joined advertisers are excluded. Nothing is imported, published, or changed by this scan.</p><button onClick={discover} disabled={busy} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-amber-400 px-4 py-3 text-sm font-bold text-slate-950 disabled:opacity-50"><RefreshCw size={15} className={busy?'animate-spin':''}/>{busy?'Checking CJ approvals…':'Discover joined advertisers & feeds'}</button></section>
+      <section className="rounded-2xl border border-amber-700/40 bg-slate-900 p-5">
+        <div className="flex items-center gap-2"><ShieldCheck className="text-amber-400"/><h2 className="font-bold">CJ publisher catalogue</h2></div>
+        <p className="mt-2 text-sm leading-6 text-slate-300">Browse both advertisers you have joined and advertisers you can apply to. Non-joined product previews are for research only; they are not commission-ready and are never published.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button onClick={() => discover(1, 'notjoined')} disabled={busy} className={`rounded-lg px-4 py-2 text-sm font-semibold ${relationship === 'notjoined' ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-white'}`}>Find advertisers to join</button>
+          <button onClick={() => discover(1, 'joined')} disabled={busy} className={`rounded-lg px-4 py-2 text-sm font-semibold ${relationship === 'joined' ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-white'}`}>My joined advertisers</button>
+          <button onClick={() => discover(page, relationship)} disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-sm"><RefreshCw size={14} className={busy ? 'animate-spin' : ''}/>{busy ? 'Loading CJ…' : 'Refresh'}</button>
+        </div>
+      </section>
       {error && <div className="rounded-xl border border-red-900 bg-red-950/50 p-3 text-sm text-red-300">{error}</div>}
-      {result && <><section className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-xs text-slate-400">Joined advertisers (CJ total)</p><p className="mt-1 text-2xl font-bold tabular-nums">{result.joined_advertiser_count}</p></div><div className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-xs text-slate-400">Joined advertisers returned</p><p className="mt-1 text-2xl font-bold tabular-nums">{result.returned_joined_advertisers}</p></div><div className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-xs text-slate-400">Joined feeds / reported products</p><p className="mt-1 text-2xl font-bold tabular-nums">{result.feed_count_for_joined_advertisers} / {Number(result.joined_product_count_reported||0).toLocaleString()}</p></div></section>
-      <section className="rounded-xl border border-slate-800 bg-slate-900 p-4"><h2 className="font-bold">Verified joined advertisers</h2><p className="mt-1 text-xs text-slate-400">First page only (up to 100 records); advertiser approval status is returned by CJ.</p><div className="mt-3 divide-y divide-slate-800">{(result.advertisers||[]).map(item=><div key={item.advertiser_id} className="py-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{item.name || 'Advertiser'} <span className="text-xs font-normal text-slate-500">· CID {item.advertiser_id}</span></p><span className={item.account_status.toLowerCase()==='active'?'text-xs text-emerald-300':'text-xs text-amber-300'}>{item.account_status || 'Status not supplied'}</span></div><p className="mt-1 text-xs text-slate-400">{item.category?.join(' · ') || 'Category not supplied'}{item.seven_day_epc ? ' · 7-day EPC '+item.seven_day_epc : ''}</p></div>)}</div>{!result.advertisers?.length && <p className="mt-3 text-sm text-slate-400">CJ returned no joined advertiser relationships for this publisher account.</p>}</section>
-      <section className="rounded-xl border border-slate-800 bg-slate-900 p-4"><h2 className="font-bold">Product feeds from joined advertisers</h2><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-xs"><thead className="text-slate-400"><tr><th className="p-2">Advertiser</th><th className="p-2">Feed</th><th className="p-2">Products</th><th className="p-2">Country / Currency</th><th className="p-2">Last updated</th></tr></thead><tbody>{(result.feeds||[]).map(feed=><tr key={feed.feed_id} className="border-t border-slate-800"><td className="p-2">{feed.advertiser_name}</td><td className="p-2">{feed.feed_name}</td><td className="p-2 tabular-nums">{feed.product_count.toLocaleString()}</td><td className="p-2">{feed.country} / {feed.currency}</td><td className="p-2">{feed.last_updated ? new Date(feed.last_updated).toLocaleDateString() : '—'}</td></tr>)}</tbody></table></div>{!result.feeds?.length && <p className="mt-3 text-sm text-slate-400">No product feeds were returned for the joined advertisers on this scan.</p>}</section>
-      <p className="text-xs leading-5 text-slate-500">{result.note} Advertiser records are paginated by CJ; this scan checks the first 100 joined advertisers only.</p></>}
+      {result && <>
+        <section className="grid gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-xs text-slate-400">Total matching advertisers</p><p className="mt-1 text-2xl font-bold tabular-nums">{Number(result.total_matched || 0).toLocaleString()}</p></div>
+          <div className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-xs text-slate-400">Advertisers on this page</p><p className="mt-1 text-2xl font-bold tabular-nums">{result.returned_advertisers}</p></div>
+          <div className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-xs text-slate-400">Product feeds</p><p className="mt-1 text-2xl font-bold tabular-nums">{result.feed_count}</p></div>
+          <div className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-xs text-slate-400">Products reported by feeds</p><p className="mt-1 text-2xl font-bold tabular-nums">{Number(result.reported_product_count || 0).toLocaleString()}</p></div>
+        </section>
+        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <h2 className="font-bold">{relationship === 'joined' ? 'Your joined advertiser programmes' : 'Advertiser programmes to apply to'}</h2>
+          <div className="mt-3 divide-y divide-slate-800">
+            {(result.advertisers || []).map(item => <div key={item.advertiser_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div><p className="text-sm font-semibold">{item.name || 'Advertiser'} <span className="text-xs font-normal text-slate-500">· CID {item.advertiser_id}</span></p><p className="mt-1 text-xs text-slate-400">{item.category?.join(' · ') || 'Category not supplied'}{item.three_month_epc ? ' · 3-month EPC ' + item.three_month_epc : ''} · {item.account_status || 'Account status not supplied'}</p></div>
+              {relationship === 'notjoined' && item.program_url && <a href={item.program_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950">Visit programme <ExternalLink size={12}/></a>}
+            </div>)}
+          </div>
+          {!result.advertisers?.length && <p className="mt-3 text-sm text-slate-400">CJ returned no advertisers for this filter.</p>}
+          <div className="mt-4 flex items-center justify-between text-xs text-slate-400"><span>Page {page} · 100 records per page</span><div className="flex gap-2"><button disabled={busy || page <= 1} onClick={() => discover(page - 1)} className="rounded bg-slate-800 px-3 py-2 disabled:opacity-40">Previous</button><button disabled={busy || !result.has_more} onClick={() => discover(page + 1)} className="rounded bg-slate-800 px-3 py-2 disabled:opacity-40">Next</button></div></div>
+        </section>
+        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <h2 className="font-bold">Product preview from CJ feeds</h2>
+          <p className="mt-1 text-xs text-slate-400">{relationship === 'joined' ? 'Joined-program product preview; use the import workflow to create unpublished drafts with CJ click links.' : 'Non-joined products are preview-only. Apply to the advertiser first; do not publish or use these products for affiliate promotion before approval.'}</p>
+          {result.product_preview_error && <p className="mt-3 text-sm text-amber-300">{result.product_preview_error}</p>}
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {(result.products || []).map(product => <article key={product.advertiser_id + ':' + product.product_id} className="rounded-lg border border-slate-800 p-3">
+              <p className="text-sm font-semibold">{product.title}</p><p className="mt-1 text-xs text-slate-400">{product.advertiser_name} · {product.currency} {product.price}</p><p className="mt-2 text-xs leading-5 text-slate-500">{product.description || 'No description supplied by CJ.'}</p><p className="mt-2 text-[11px] text-slate-600">CJ product ID: {product.product_id}</p>
+            </article>)}
+          </div>
+          {!result.products?.length && !result.product_preview_error && <p className="mt-3 text-sm text-slate-400">No product details were returned for this page. Feed summary counts are shown above.</p>}
+        </section>
+        <p className="text-xs leading-5 text-slate-500">{result.note}</p>
+      </>}
     </div>
   </main>;
 }
