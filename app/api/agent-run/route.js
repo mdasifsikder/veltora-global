@@ -350,8 +350,10 @@ export async function POST(req){
     result=[
      'PRODUCT RESEARCH REPORT — EXISTING VELTORA DATA ONLY',
      'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
+     'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New unpublished drafts imported: '+Number(cjSync.imported||0)+'. Skipped: '+Number(cjSync.skipped||0)+'.',
+     cjSync.message,
      'Catalog gaps (missing description, image, category or HTTPS affiliate URL): '+gaps.length+'.',
-     'No live merchant discovery or supplier verification was performed; no product facts were invented.',
+     'Non-joined CJ product previews remain research-only; no non-joined products were imported or published.',
      'NEXT ACTIONS',
      approved.length?'1. Use approved network feeds or merchant-provided product data for candidate products.':'1. Obtain a genuine affiliate approval before sourcing or publishing products.',
      '2. Prioritise products with complete merchant facts, usable images, clear category and official tracking links.',
