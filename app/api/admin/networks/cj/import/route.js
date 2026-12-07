@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
+import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -66,6 +67,8 @@ export async function POST() {
     const cid = String(credentials.company_id || '').trim();
     const pid = String(credentials.promotional_property_id || '').trim();
     if (!pat || !/^\d+$/.test(cid) || !/^\d+$/.test(pid)) return fail('CJ PAT, numeric CID and PID are required.', 409);
+    const accountSync = await syncAffiliateNetworkConnection(db, { networkAccountId: account.id, publisherId: cid });
+    if (accountSync.error) return fail('CJ credentials are verified, but Veltora could not synchronize the network account status.', 500);
 
     // CJ's publisher lookup is the source of truth for joined relationships.
     const lookupUrl = new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
