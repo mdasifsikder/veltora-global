@@ -104,24 +104,32 @@ export async function POST(request) {
         currency: String(feed.currency || ''),
         last_updated: feed.lastUpdated || null
       }));
-      const adIds = allFeeds.map(feed => feed.feed_id).filter(id => /^\d+$/.test(id)).slice(0, 10);
-      let verifiedProducts = [];
-      let productPreviewError = '';
-      if (adIds.length) {
-        const productQuery = `{ products: products(companyId: "${cid}", adIds: [${adIds.map(id => '"' + id + '"').join(', ')}], limit: 50) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "${pid}") { clickUrl } } } }`;
-        const productResponse = await fetch('https://ads.api.cj.com/query', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + pat, 'Content-Type': 'application/graphql', Accept: 'application/json' },
-          body: productQuery,
-          signal: AbortSignal.timeout(25000),
-          cache: 'no-store'
-        });
-        const productPayload = await productResponse.json().catch(() => ({}));
-        if (!productResponse.ok || productPayload.errors?.length || !productPayload.data?.products) {
-          productPreviewError = 'CJ feed summaries loaded, but link-code product verification failed.';
-        } else {
-          const feedByAdvertiser = new Map(allFeeds.map(feed => [feed.advertiser_id, feed]));
-          verifiedProducts = (productPayload.data.products.resultList || []).map(item => {
+      // CJ returns feed summaries across the network. The previous code checked
+      // only the first 10 feed IDs; scan up to 100 feed IDs in bounded batches.
+      const rankedFeeds = [...allFeeds].filter(feed => /^\d+$/.test(feed.feed_id) && feed.product_count > 0)
+        .sort((a,b) => b.product_count-a.product_count);
+      const feedByAdvertiser = new Map(allFeeds.map(feed => [feed.advertiser_id, feed]));
+      let scannedFeedCount = 0;
+      let scanError = '';
+      for (let offset = 0; offset < Math.min(rankedFeeds.length, 100); offset += 10) {
+        const batch = rankedFeeds.slice(offset, offset + 10);
+        const adIds = batch.map(feed => feed.feed_id);
+        scannedFeedCount += adIds.length;
+        const productQuery = '{ products: products(companyId: "'+cid+'", adIds: ['+adIds.map(id => '"'+id+'"').join(', ')+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } } } }';
+        try {
+          const productResponse = await fetch('https://ads.api.cj.com/query', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + pat, 'Content-Type': 'application/graphql', Accept: 'application/json' },
+            body: productQuery,
+            signal: AbortSignal.timeout(25000),
+            cache: 'no-store'
+          });
+          const productPayload = await productResponse.json().catch(() => ({}));
+          if (!productResponse.ok || productPayload.errors?.length || !productPayload.data?.products) {
+            scanError = 'CJ product lookup failed while checking feed batch '+(Math.floor(offset/10)+1)+'.';
+            continue;
+          }
+          const batchVerified = (productPayload.data.products.resultList || []).map(item => {
             const clickUrl = String(item?.linkCode?.clickUrl || '');
             let validClickUrl = false;
             try { validClickUrl = new URL(clickUrl).protocol === 'https:'; } catch {}
@@ -137,9 +145,16 @@ export async function POST(request) {
               click_url: validClickUrl ? clickUrl : ''
             };
           }).filter(item => item.product_id && item.title && item.click_url);
+          verifiedProducts.push(...batchVerified);
+          if (verifiedProducts.length >= 100) break;
+        } catch {
+          scanError = 'CJ product lookup timed out while checking feed batch '+(Math.floor(offset/10)+1)+'.';
         }
-      } else {
-        productPreviewError = 'CJ returned feed summaries without feed IDs to verify product click links.';
+      }
+      if (!verifiedProducts.length) {
+        productPreviewError = scanError || ('CJ feed summaries loaded, but no HTTPS PID tracking URL was found in '+scannedFeedCount+' feeds checked (of '+rankedFeeds.length+' eligible feeds). This is not proof that no joined advertisers exist.');
+      } else if (scanError) {
+        productPreviewError = scanError+' Partial verified results are shown.';
       }
       const verifiedAdvertiserIds = new Set(verifiedProducts.map(item => item.advertiser_id));
       const verifiedAdvertisers = allFeeds.filter(feed => verifiedAdvertiserIds.has(feed.advertiser_id))
@@ -165,6 +180,8 @@ export async function POST(request) {
         joined_advertiser_count: verifiedAdvertisers.length,
         returned_advertisers: verifiedAdvertisers.length,
         feed_count: allFeeds.filter(feed => verifiedAdvertiserIds.has(feed.advertiser_id)).length,
+        scanned_feed_count: scannedFeedCount,
+        eligible_feed_count: rankedFeeds.length,
         reported_product_count: allFeeds.filter(feed => verifiedAdvertiserIds.has(feed.advertiser_id)).reduce((sum,feed)=>sum+feed.product_count,0),
         preview_products_returned: verifiedProducts.length,
         product_preview_error: productPreviewError,
