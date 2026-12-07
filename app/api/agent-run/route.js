@@ -116,9 +116,11 @@ export async function POST(req){
    activeTaskId=task.id;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
-   let agentId='ceo-orchestrator';
+   const configuredAgentIds=new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','affiliate-auditor','catalog-manager','analytics-agent','ceo-orchestrator']);
+   let agentId=configuredAgentIds.has(task.agent_name)?task.agent_name:'ceo-orchestrator';
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
+   if(!configuredAgentIds.has(task.agent_name)){
    if(mentionsSocialPlatform&&requestsSocialAccount)agentId='social-agent';
    else if(/affiliate partner|brand partnership|market research|recruitment|partner recruitment/.test(command))agentId='market-research';
    else if(/product research|research products|product opportunities|find products/.test(command))agentId='product-research';
@@ -129,6 +131,7 @@ export async function POST(req){
    else if(/catalog|product inventory|product report/.test(command))agentId='catalog-manager';
    else if(/click|traffic|analytics|performance report/.test(command))agentId='analytics-agent';
    else if(/security|permission|privacy|rls/.test(command))agentId='security-auditor';
+   }
    const control=settings.get(agentId);
    if(!control||!control.enabled||control.integration_status!=='ready'){
     agent=control?.id||agentId;
