@@ -7,6 +7,8 @@ export default function CjCatalogDiscoveryPage() {
   const [checking, setChecking] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importResult, setImportResult] = useState(null);
   const [error, setError] = useState('');
   const [relationship, setRelationship] = useState('notjoined');
   const [page, setPage] = useState(1);
@@ -36,6 +38,26 @@ export default function CjCatalogDiscoveryPage() {
       }
     }).catch(() => setError('Could not verify the owner session.')).finally(() => setChecking(false));
   }, []);
+
+  const importJoinedProducts = async () => {
+    setImportBusy(true);
+    setImportResult(null);
+    setError('');
+    try {
+      const response = await fetch('/api/admin/networks/cj/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'CJ product import failed.');
+      setImportResult(data);
+    } catch (err) {
+      setError(err.message || 'CJ product import failed.');
+    } finally {
+      setImportBusy(false);
+    }
+  };
 
   const discover = async (nextPage = 1, nextRelationship = relationship) => {
     setBusy(true);
@@ -93,7 +115,11 @@ export default function CjCatalogDiscoveryPage() {
           <div className="mt-4 flex items-center justify-between text-xs text-slate-400"><span>Page {page} · 100 records per page</span><div className="flex gap-2"><button disabled={busy || page <= 1} onClick={() => discover(page - 1)} className="rounded bg-slate-800 px-3 py-2 disabled:opacity-40">Previous</button><button disabled={busy || !result.has_more} onClick={() => discover(page + 1)} className="rounded bg-slate-800 px-3 py-2 disabled:opacity-40">Next</button></div></div>
         </section>
         <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <h2 className="font-bold">Product preview from CJ feeds</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-bold">Product preview from CJ feeds</h2>
+            {relationship === 'joined' && <button onClick={importJoinedProducts} disabled={importBusy} className="rounded-lg bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{importBusy ? 'Importing drafts…' : 'Import approved products as drafts'}</button>}
+          </div>
+          {importResult && <p className="mt-3 rounded-lg border border-emerald-900 bg-emerald-950/30 p-3 text-sm text-emerald-200">CJ import result: {Number(importResult.imported || 0)} new draft(s), {Number(importResult.skipped || 0)} skipped. Published: {Number(importResult.published || 0)}. {importResult.message || ''}</p>}
           <p className="mt-1 text-xs text-slate-400">{relationship === 'joined' ? 'Joined-program product preview; use the import workflow to create unpublished drafts with CJ click links.' : 'Non-joined products are preview-only. Apply to the advertiser first; do not publish or use these products for affiliate promotion before approval.'}</p>
           {result.product_preview_error && <p className="mt-3 text-sm text-amber-300">{result.product_preview_error}</p>}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
