@@ -13,8 +13,27 @@ export default function CjCatalogDiscoveryPage() {
   const [result, setResult] = useState(null);
 
   useEffect(() => {
-    fetch('/api/auth').then(response => response.json()).then(data => {
+    fetch('/api/auth').then(response => response.json()).then(async data => {
       setAuthenticated(Boolean(data.authenticated));
+      if (data.authenticated) {
+        setBusy(true);
+        try {
+          const response = await fetch('/api/admin/networks/cj/discover', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ relationship: 'notjoined', page: 1 })
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(payload.error || 'CJ discovery failed.');
+          setRelationship('notjoined');
+          setPage(1);
+          setResult(payload);
+        } catch (err) {
+          setError(err.message || 'CJ discovery failed.');
+        } finally {
+          setBusy(false);
+        }
+      }
     }).catch(() => setError('Could not verify the owner session.')).finally(() => setChecking(false));
   }, []);
 
