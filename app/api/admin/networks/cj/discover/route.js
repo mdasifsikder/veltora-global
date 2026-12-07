@@ -117,7 +117,7 @@ export async function POST(request) {
       // Product previews are research-only. Query the actual feed IDs returned by CJ.
       // No tracking URL is generated or stored for non-joined programs.
       try {
-        const feedIdsLiteral = feeds.map(feed => feed.feed_id).filter(id => /^\\d+$/.test(id)).slice(0, 10).map(id => '"' + id + '"').join(', ');
+        const feedIdsLiteral = feeds.map(feed => feed.feed_id).filter(id => /^\d+$/.test(id)).slice(0, 10).map(id => '"' + id + '"').join(', ');
         if (!feedIdsLiteral) throw new Error('No product feed IDs were returned for this advertiser page.');
         const productQuery = `{ products: products(companyId: "${cid}", adIds: [${feedIdsLiteral}], limit: 50) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } } } }`;
         const productResponse = await fetch('https://ads.api.cj.com/query', {
