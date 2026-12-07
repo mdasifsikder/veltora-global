@@ -102,7 +102,7 @@ export async function POST(req){
    });
    if(insertError)throw insertError;
   }
-  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').order('created_at',{ascending:true}).limit(8);
+  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').order('created_at',{ascending:true}).limit(20);
   if(error)throw error;
   const results=[];
   for(const task of tasks||[]){
