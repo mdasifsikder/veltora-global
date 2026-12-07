@@ -196,6 +196,76 @@ export async function POST(request) {
       };
     }).filter(item => /^\\d+$/.test(item.advertiser_id) && item.relationship_status === relationship);
 
+    let feeds = [];
+    let products = [];
+    let productPreviewError = '';
+    if (advertisers.length) {
+      externalStage = 'CJ Product Feed';
+      const partnerIds = advertisers.map(item => item.advertiser_id).slice(0, 100);
+      const idsLiteral = partnerIds.map(id => '"' + id + '"').join(', ');
+      const feedQuery = `{ productFeeds: productFeeds(companyId: "${cid}", partnerIds: [${idsLiteral}]) { totalCount count resultList { adId feedName advertiserId productCount advertiserCountry lastUpdated advertiserName language currency sourceFeedType } } }`;
+      const feedResponse = await fetch('https://ads.api.cj.com/query', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + pat, 'Content-Type': 'application/graphql', Accept: 'application/json' },
+        body: feedQuery,
+        signal: AbortSignal.timeout(20000),
+        cache: 'no-store'
+      });
+      const feedPayload = await feedResponse.json().catch(() => ({}));
+      if (!feedResponse.ok || feedPayload.errors?.length || !feedPayload.data?.productFeeds) {
+        return fail('CJ returned joined advertisers, but their product feeds could not be loaded. No catalog data was changed.', 502);
+      }
+      feeds = (feedPayload.data.productFeeds.resultList || []).map(feed => ({
+        advertiser_id: String(feed.advertiserId || ''),
+        advertiser_name: String(feed.advertiserName || ''),
+        feed_id: String(feed.adId || ''),
+        feed_name: String(feed.feedName || ''),
+        product_count: Number(feed.productCount || 0),
+        country: String(feed.advertiserCountry || ''),
+        currency: String(feed.currency || ''),
+        last_updated: feed.lastUpdated || null
+      }));
+      const adIds = feeds.map(feed => feed.feed_id).filter(id => /^\\d+$/.test(id)).slice(0, 10);
+      if (adIds.length) {
+        try {
+          const productQuery = `{ products: products(companyId: "${cid}", adIds: [${adIds.map(id => '"' + id + '"').join(', ')}], limit: 50) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "${pid}") { clickUrl } } } }`;
+          const productResponse = await fetch('https://ads.api.cj.com/query', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + pat, 'Content-Type': 'application/graphql', Accept: 'application/json' },
+            body: productQuery,
+            signal: AbortSignal.timeout(25000),
+            cache: 'no-store'
+          });
+          const productPayload = await productResponse.json().catch(() => ({}));
+          if (!productResponse.ok || productPayload.errors?.length || !productPayload.data?.products) {
+            productPreviewError = 'CJ joined feeds loaded, but product details or PID tracking-link verification could not be loaded.';
+          } else {
+            const advertiserMap = new Map(advertisers.map(item => [item.advertiser_id, item]));
+            products = (productPayload.data.products.resultList || []).map(item => {
+              const clickUrl = String(item?.linkCode?.clickUrl || '');
+              let clickUrlVerified = false;
+              try { clickUrlVerified = new URL(clickUrl).protocol === 'https:'; } catch {}
+              return {
+                advertiser_id: String(item.advertiserId || ''),
+                advertiser_name: advertiserMap.get(String(item.advertiserId || ''))?.name || '',
+                product_id: String(item.id || ''),
+                catalog_id: String(item.catalogId || ''),
+                title: String(item.title || ''),
+                description: String(item.description || '').slice(0, 600),
+                price: String(item.price?.amount || ''),
+                currency: String(item.price?.currency || ''),
+                click_url_verified: clickUrlVerified
+              };
+            }).filter(item => item.product_id && item.title && advertiserMap.has(item.advertiser_id));
+          }
+        } catch {
+          productPreviewError = 'CJ joined feeds loaded, but product preview timed out. Retry the scan.';
+        }
+      } else {
+        productPreviewError = 'CJ returned joined advertisers but no feed IDs were available for product preview.';
+      }
+    }
+
     const joinedCount = relationship === 'joined' ? totalMatched : null;
     const notJoinedCount = relationship === 'notjoined' ? totalMatched : null;
     return NextResponse.json({
