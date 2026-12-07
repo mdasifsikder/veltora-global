@@ -180,6 +180,8 @@ export async function POST(request) {
         joined_advertiser_count: verifiedAdvertisers.length,
         returned_advertisers: verifiedAdvertisers.length,
         feed_count: allFeeds.filter(feed => verifiedAdvertiserIds.has(feed.advertiser_id)).length,
+        scanned_feed_count: scannedFeedCount,
+        eligible_feed_count: rankedFeeds.length,
         reported_product_count: allFeeds.filter(feed => verifiedAdvertiserIds.has(feed.advertiser_id)).reduce((sum,feed)=>sum+feed.product_count,0),
         preview_products_returned: verifiedProducts.length,
         product_preview_error: productPreviewError,
