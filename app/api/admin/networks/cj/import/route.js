@@ -73,31 +73,66 @@ export async function POST() {
     lookupUrl.searchParams.set('advertiser-ids', 'joined');
     lookupUrl.searchParams.set('records-per-page', '100');
     lookupUrl.searchParams.set('page-number', '1');
-    const lookupResponse = await fetch(lookupUrl, {
-      headers: { Authorization: 'Bearer ' + pat, Accept: 'application/xml' },
-      signal: AbortSignal.timeout(20000),
-      cache: 'no-store'
-    });
-    const lookupXml = await lookupResponse.text();
-    if (!lookupResponse.ok) throw new Error('CJ Advertiser Lookup returned HTTP ' + lookupResponse.status + '.');
-    const advertisers = [...lookupXml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
-      const block = match[1];
-      const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
-      return {
-        id: xmlText(block, 'advertiser-id'),
-        name: xmlText(block, 'advertiser-name'),
-        url: xmlText(block, 'program-url'),
-        relationship: xmlText(block, 'relationship-status').toLowerCase(),
-        accountStatus: xmlText(block, 'account-status').toLowerCase(),
-        category: xmlText(categoryBlock, 'child') || xmlText(categoryBlock, 'parent') || 'Other',
-        epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/) || [0])[0]) || 0
-      };
-    }).filter(item => item.id && item.relationship === 'joined' && item.accountStatus === 'active');
+    let advertisers = [];
+    let fallbackProductResult = null;
+    let lookupFailed = false;
+    try {
+      const lookupResponse = await fetch(lookupUrl, {
+        headers: { Authorization: 'Bearer ' + pat, Accept: 'application/xml' },
+        signal: AbortSignal.timeout(20000),
+        cache: 'no-store'
+      });
+      const lookupXml = await lookupResponse.text();
+      if (!lookupResponse.ok) throw new Error('CJ Advertiser Lookup returned HTTP ' + lookupResponse.status + '.');
+      advertisers = [...lookupXml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
+        const block = match[1];
+        const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
+        return {
+          id: xmlText(block, 'advertiser-id'),
+          name: xmlText(block, 'advertiser-name'),
+          url: xmlText(block, 'program-url'),
+          relationship: xmlText(block, 'relationship-status').toLowerCase(),
+          accountStatus: xmlText(block, 'account-status').toLowerCase(),
+          category: xmlText(categoryBlock, 'child') || xmlText(categoryBlock, 'parent') || 'Other',
+          epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/) || [0])[0]) || 0
+        };
+      }).filter(item => item.id && item.relationship === 'joined' && item.accountStatus === 'active');
+    } catch {
+      lookupFailed = true;
+      // Strict fallback: CJ must return an HTTPS linkCode for Veltora's PID.
+      // Products without a generated click URL are never imported.
+      const feedData = await cjGraphql(pat, `{ productFeeds: productFeeds(companyId: "${cid}") { totalCount count resultList { adId advertiserId advertiserName productCount } } }`);
+      const feeds = feedData?.productFeeds?.resultList || [];
+      const adIds = feeds.map(feed => String(feed.adId || '')).filter(id => /^\d+$/.test(id)).slice(0, 10);
+      if (adIds.length) {
+        const previewData = await cjGraphql(pat, `{ products: products(companyId: "${cid}", adIds: [${adIds.map(id => '"' + id + '"').join(', ')}], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "${pid}") { clickUrl } } } }`);
+        const feedById = new Map(feeds.map(feed => [String(feed.advertiserId || ''), feed]));
+        fallbackProductResult = {
+          totalCount: previewData?.products?.totalCount || 0,
+          resultList: (previewData?.products?.resultList || []).filter(product => {
+            try { return new URL(String(product?.linkCode?.clickUrl || '')).protocol === 'https:'; } catch { return false; }
+          }).map(product => ({
+            ...product,
+            advertiserId: String(product.advertiserId || ''),
+            __advertiserName: String(feedById.get(String(product.advertiserId || ''))?.advertiserName || 'CJ advertiser'),
+            __category: 'CJ product feed'
+          }))
+        };
+        const verified = new Map(fallbackProductResult.resultList.map(product => [product.advertiserId, product]));
+        advertisers = [...verified.keys()].map(id => ({
+          id, name: verified.get(id).__advertiserName, category: 'CJ product feed',
+          relationship: 'joined', accountStatus: 'active', epc: 0
+        }));
+      }
+    }
 
     if (!advertisers.length) {
       return NextResponse.json({
         ok: true, imported: 0, skipped: 0, joined_advertisers: 0,
-        message: 'CJ API is connected, but no joined and active advertiser programs were returned. No products were imported.'
+        verification_method: lookupFailed ? 'CJ PID clickUrl verification' : 'CJ joined advertiser lookup',
+        message: lookupFailed
+          ? 'CJ Product Feed API responded, but no valid HTTPS click URL was returned for the first feed sample and Veltora PID. This does not prove there are no joined advertisers; no products were imported. Retry after widening feed pagination.'
+          : 'CJ API is connected, but no joined and active advertiser programs were returned. No products were imported.'
       });
     }
 
@@ -119,8 +154,8 @@ export async function POST() {
         }
       }
     }`;
-    const productData = await cjGraphql(pat, query);
-    const productResult = productData?.products;
+    const productData = fallbackProductResult ? null : await cjGraphql(pat, query);
+    const productResult = fallbackProductResult || productData?.products;
     if (!productResult || !Array.isArray(productResult.resultList)) {
       return fail('CJ returned an unexpected product response. No products were imported.', 502);
     }
@@ -185,6 +220,7 @@ export async function POST() {
       ok: true,
       joined_advertisers: advertisers.length,
       advertisers_checked: selected.length,
+      verification_method: lookupFailed ? 'CJ PID clickUrl verification' : 'CJ joined advertiser lookup',
       products_returned: productResult.resultList.length,
       imported,
       skipped,
