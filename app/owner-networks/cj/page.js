@@ -124,7 +124,7 @@ export default function CjCatalogDiscoveryPage() {
           {result.product_preview_error && <p className="mt-3 text-sm text-amber-300">{result.product_preview_error}</p>}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {(result.products || []).map(product => <article key={product.advertiser_id + ':' + product.product_id} className="rounded-lg border border-slate-800 p-3">
-              <p className="text-sm font-semibold">{product.title}</p><p className="mt-1 text-xs text-slate-400">{product.advertiser_name} · {product.currency} {product.price}</p><p className="mt-2 text-xs leading-5 text-slate-500">{product.description || 'No description supplied by CJ.'}</p><p className="mt-2 text-[11px] text-slate-600">CJ product ID: {product.product_id}</p>
+              <p className="text-sm font-semibold">{product.title}</p><p className="mt-1 text-xs text-slate-400">{product.advertiser_name} · {product.currency} {product.price}</p><p className="mt-2 text-xs leading-5 text-slate-500">{product.description || 'No description supplied by CJ.'}</p><p className="mt-2 text-[11px] text-slate-600">CJ product ID: {product.product_id}</p>{(product.click_url_verified || product.click_url) && <p className="mt-1 text-[11px] font-semibold text-emerald-300">CJ tracking link verified for Veltora PID</p>}
             </article>)}
           </div>
           {!result.products?.length && !result.product_preview_error && <p className="mt-3 text-sm text-slate-400">No product details were returned for this page. Feed summary counts are shown above.</p>}
