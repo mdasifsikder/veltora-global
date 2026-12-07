@@ -106,32 +106,27 @@ export async function POST() {
       const rankedFeeds = [...feeds].filter(feed => /^\d+$/.test(String(feed.adId || '')) && Number(feed.productCount || 0) > 0)
         .sort((a,b) => Number(b.productCount || 0)-Number(a.productCount || 0));
       const feedById = new Map(feeds.map(feed => [String(feed.advertiserId || ''), feed]));
-      const verifiedProducts = [];
-      let scannedFeedCount = 0;
+      const adIds = rankedFeeds.slice(0,100).map(feed => String(feed.adId));
+      const scannedFeedCount = adIds.length;
       let scanError = '';
-      // Bounded scan: 10 feeds per request, up to 100 feeds per import attempt.
-      for (let offset = 0; offset < Math.min(rankedFeeds.length, 100); offset += 10) {
-        const batch = rankedFeeds.slice(offset, offset + 10);
-        const adIds = batch.map(feed => String(feed.adId));
-        scannedFeedCount += adIds.length;
+      let verifiedProducts = [];
+      if (adIds.length) {
         try {
-          const previewData = await cjGraphql(pat, '{ products: products(companyId: "'+cid+'", adIds: ['+adIds.map(id => '"'+id+'"').join(', ')+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } } } }');
-          for (const product of (previewData?.products?.resultList || [])) {
-            let valid = false;
-            try { valid = new URL(String(product?.linkCode?.clickUrl || '')).protocol === 'https:'; } catch {}
-            if (valid) verifiedProducts.push({
-              ...product,
-              advertiserId: String(product.advertiserId || ''),
-              __advertiserName: String(feedById.get(String(product.advertiserId || ''))?.advertiserName || 'CJ advertiser'),
-              __category: 'CJ product feed'
-            });
-          }
-          if (verifiedProducts.length >= 100) break;
+          const previewData = await cjGraphql(pat, '{ products: products(companyId: "'+cid+'", adIds: ['+adIds.map(id => '"'+id+'"').join(', ')+'], limit: 500) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } } } }');
+          verifiedProducts = (previewData?.products?.resultList || []).filter(product => {
+            try { return new URL(String(product?.linkCode?.clickUrl || '')).protocol === 'https:'; } catch { return false; }
+          }).map(product => ({
+            ...product,
+            advertiserId: String(product.advertiserId || ''),
+            __advertiserName: String(feedById.get(String(product.advertiserId || ''))?.advertiserName || 'CJ advertiser'),
+            __category: 'CJ product feed'
+          }));
         } catch (error) {
-          scanError = String(error?.message || 'CJ product batch failed').slice(0,160);
+          scanError = String(error?.message || 'CJ product lookup failed').slice(0,160);
         }
       }
       fallbackProductResult = { totalCount: verifiedProducts.length, resultList: verifiedProducts };
+      fallbackProductResult.scan = { scannedFeedCount, eligibleFeeds: rankedFeeds.length, scanError };
       const verified = new Map(fallbackProductResult.resultList.map(product => [product.advertiserId, product]));
       advertisers = [...verified.keys()].map(id => ({
         id, name: verified.get(id).__advertiserName, category: 'CJ product feed',
