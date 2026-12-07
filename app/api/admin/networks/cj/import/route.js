@@ -137,15 +137,16 @@ export async function POST() {
         id, name: verified.get(id).__advertiserName, category: 'CJ product feed',
         relationship: 'joined', accountStatus: 'active', epc: 0
       }));
-      if (!advertisers.length) {
-        fallbackProductResult.scan = { scannedFeedCount, eligibleFeeds: rankedFeeds.length, scanError };
-      }
+      fallbackProductResult.scan = { scannedFeedCount, eligibleFeeds: rankedFeeds.length, scanError };
     }
 
     if (!advertisers.length) {
       return NextResponse.json({
         ok: true, imported: 0, skipped: 0, joined_advertisers: 0,
         verification_method: lookupFailed ? 'CJ PID clickUrl verification' : 'CJ joined advertiser lookup',
+        scanned_feeds: fallbackProductResult?.scan?.scannedFeedCount || 0,
+        eligible_feeds: fallbackProductResult?.scan?.eligibleFeeds || 0,
+        scan_error: fallbackProductResult?.scan?.scanError || '',
         message: lookupFailed
           ? 'CJ Product Feed API responded, but no valid HTTPS click URL was returned after checking up to 100 feeds for Veltora PID. This does not prove there are no joined advertisers; no products were imported.'
           : 'CJ API is connected, but no joined and active advertiser programs were returned. No products were imported.'
@@ -238,6 +239,8 @@ export async function POST() {
       advertisers_checked: selected.length,
       verification_method: lookupFailed ? 'CJ PID clickUrl verification' : 'CJ joined advertiser lookup',
       products_returned: productResult.resultList.length,
+      scanned_feeds: fallbackProductResult?.scan?.scannedFeedCount || 0,
+      eligible_feeds: fallbackProductResult?.scan?.eligibleFeeds || 0,
       imported,
       skipped,
       published: 0,
