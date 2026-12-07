@@ -129,7 +129,10 @@ export async function POST() {
     if (!advertisers.length) {
       return NextResponse.json({
         ok: true, imported: 0, skipped: 0, joined_advertisers: 0,
-        message: 'CJ API is connected, but no joined and active advertiser programs were returned. No products were imported.'
+        verification_method: lookupFailed ? 'CJ PID clickUrl verification' : 'CJ joined advertiser lookup',
+        message: lookupFailed
+          ? 'CJ Product Feed API responded, but no valid HTTPS click URL was returned for the first feed sample and Veltora PID. This does not prove there are no joined advertisers; no products were imported. Retry after widening feed pagination.'
+          : 'CJ API is connected, but no joined and active advertiser programs were returned. No products were imported.'
       });
     }
 
