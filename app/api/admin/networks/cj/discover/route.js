@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
+import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -97,6 +98,8 @@ export async function POST(request) {
         return fail('CJ Advertiser Lookup transport failed (' + code + '), and the CJ Product Feed fallback also failed. No catalog data was changed.', 502);
       }
       const feedData = feedPayload.data.productFeeds;
+      const accountSync = await syncAffiliateNetworkConnection(db, { networkAccountId: account.id, publisherId: cid });
+      if (accountSync.error) return fail('CJ responded successfully, but Veltora could not synchronize the network account status.', 500);
       const allFeeds = (feedData.resultList || []).map(feed => ({
         advertiser_id: String(feed.advertiserId || ''),
         advertiser_name: String(feed.advertiserName || ''),
@@ -195,6 +198,8 @@ export async function POST(request) {
       return fail('CJ Advertiser Lookup transport failed (' + code + '). No catalog data was changed.', 502);
     }
     if (!lookupResponse.ok) return fail('CJ Advertiser Lookup returned HTTP ' + lookupResponse.status + '.', 502);
+    const accountSync = await syncAffiliateNetworkConnection(db, { networkAccountId: account.id, publisherId: cid });
+    if (accountSync.error) return fail('CJ responded successfully, but Veltora could not synchronize the network account status.', 500);
 
     const totalMatch = xml.match(/<advertisers\b[^>]*total-matched="(\d+)"/i);
     const totalMatched = totalMatch ? Number(totalMatch[1]) : 0;
