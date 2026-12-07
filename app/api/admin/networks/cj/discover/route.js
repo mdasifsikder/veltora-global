@@ -80,6 +80,9 @@ export async function POST(request) {
     // a strict fallback if the separate Advertiser Lookup REST host is unreachable.
     if (lookupTransportError && relationship === 'joined') {
       externalStage = 'CJ Product Feed fallback';
+      // Keep fallback state local to this request; never rely on undeclared globals.
+      let verifiedProducts = [];
+      let productPreviewError = '';
       const feedQuery = `{ productFeeds: productFeeds(companyId: "${cid}") { totalCount count resultList { adId feedName advertiserId productCount advertiserCountry lastUpdated advertiserName language currency sourceFeedType } } }`;
       const feedResponse = await fetch('https://ads.api.cj.com/query', {
         method: 'POST',

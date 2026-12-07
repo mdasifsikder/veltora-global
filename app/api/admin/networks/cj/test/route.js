@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
+import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -82,7 +83,17 @@ export async function POST() {
       last_error: '',
       updated_at: now
     }).eq('network_account_id', accountId);
-    if (updateError) return fail('CJ responded successfully, but Veltora could not save the test status.', 500);
+    if (updateError) return fail('CJ responded successfully, but Veltora could not save the credential test status.', 500);
+
+    // Keep the network account summary in sync with the verified encrypted credentials.
+    // A successful API connection does not mean any advertiser programme is approved,
+    // so this helper deliberately leaves enabled=false unchanged.
+    const accountSync = await syncAffiliateNetworkConnection(db, {
+      networkAccountId: accountId,
+      publisherId: cid,
+      connectedAt: now
+    });
+    if (accountSync.error) return fail('CJ API was verified, but the network account status could not be synchronized.', 500);
 
     return NextResponse.json({
       ok: true,
