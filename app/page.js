@@ -12,7 +12,7 @@ const MARKET_OPTIONS=[
  ['AE','United Arab Emirates'],['SA','Saudi Arabia'],['IN','India'],['JP','Japan'],['KR','South Korea'],['SG','Singapore'],
  ['MY','Malaysia'],['TH','Thailand'],['ID','Indonesia'],['PH','Philippines'],['ZA','South Africa'],['BR','Brazil'],['MX','Mexico']
 ];
-function normalizeSearch(value){return String(value||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase().trim();}\nfunction displayCountryName(code){
+function normalizeSearch(value){return String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();}\nfunction displayCountryName(code){
  if(!/^[A-Z]{2}$/.test(String(code||'')))return 'Select your country';
  try{return new Intl.DisplayNames(['en'],{type:'region'}).of(code)||code;}catch{return code;}
 }
