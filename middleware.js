@@ -6,24 +6,40 @@ function normalizePanelPath(value) {
   return '/' + segment;
 }
 
+function hardenPrivateResponse(response) {
+  response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+  response.headers.set('Cache-Control', 'private, no-store, max-age=0');
+  response.headers.set('X-Content-Type-Options', 'nosniff');
+  response.headers.set('X-Frame-Options', 'DENY');
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  response.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
+  return response;
+}
+
 export function middleware(request) {
   const pathname = request.nextUrl.pathname;
   const panelPath = normalizePanelPath(process.env.ADMIN_PANEL_PATH);
 
-  // The standard /admin route serves the existing password-protected login.
-  // The admin API independently verifies the signed, HttpOnly owner session.
-  // Keep the optional private alias working for owners who use it.
   if (panelPath && (pathname === panelPath || pathname.startsWith(panelPath + '/'))) {
     const destination = request.nextUrl.clone();
     destination.pathname = '/admin' + pathname.slice(panelPath.length);
-    const response = NextResponse.rewrite(destination);
-    response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-    return response;
+    return hardenPrivateResponse(NextResponse.rewrite(destination));
   }
 
-  if (pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/owner-networks' || pathname.startsWith('/owner-networks/')) {
+  if (
+    pathname === '/admin' || pathname.startsWith('/admin/') ||
+    pathname === '/owner-networks' || pathname.startsWith('/owner-networks/')
+  ) {
+    return hardenPrivateResponse(NextResponse.next());
+  }
+
+  if (
+    pathname === '/api/auth' || pathname.startsWith('/api/admin/') ||
+    pathname === '/api/admin' || pathname === '/api/agent-run'
+  ) {
     const response = NextResponse.next();
-    response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    response.headers.set('Cache-Control', 'private, no-store, max-age=0');
+    response.headers.set('X-Content-Type-Options', 'nosniff');
     return response;
   }
 
