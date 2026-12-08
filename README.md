@@ -47,11 +47,11 @@ Do not deploy the admin panel until the migrations have been applied to the same
 
 ## Scheduled worker
 
-The GitHub Actions workflow calls `/api/agent-run` every 15 minutes only when `VELTORA_SITE_URL` and `CRON_SECRET` are configured as GitHub repository secrets. The first worker supports read-only affiliate-link, catalog and click reports. Other commands remain in `needs_approval`; the worker does not publish products, invent links, change account settings or claim income.
+The Vercel Cron in `vercel.json` calls `/api/agent-run` daily at `03:00 UTC` (09:00 Bangladesh time). The worker is authenticated with `CRON_SECRET`, obeys the persistent owner Emergency Stop, discovers CJ advertiser prospects, syncs joined/active CJ product feeds and images, applies a strict product publication gate, and syncs CJ commission records. Marketing/content tasks remain drafts until a supported social publishing integration is connected. External advertiser approval, social-account verification and withdrawals remain provider/owner-controlled.
 
 ## Validation
 
-GitHub Actions runs `npm ci` and `npm run build` on pushes to the implementation branch and pull requests. Database migration application, environment secrets and Vercel deployment are separate steps and must be verified in their respective services.
+GitHub Actions runs `npm ci`, `npm test` (provider adapter conformance tests), and `npm run build` on pull requests. Database migrations, environment secrets, authenticated live-provider tests and Vercel production deployment are verified separately.
 
 
 ## Embedded seller checkout
