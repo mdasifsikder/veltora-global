@@ -136,6 +136,7 @@ async function syncJoinedCjDrafts(db){
  }
  const byId=new Map(selected.map(a=>[a.id,a]));
  let imported=0,skipped=0,imagesSaved=0;
+ const skipReasons={advertiser_not_in_verified_joined_set:0,missing_product_id:0,missing_title:0,invalid_tracking_url:0,invalid_or_missing_price:0};
  for(const product of productResult.resultList.slice(0,100)){
   const advertiser=byId.get(String(product.advertiserId||''));
   const clickUrl=String(product?.linkCode?.clickUrl||'');
@@ -144,7 +145,11 @@ async function syncJoinedCjDrafts(db){
   const description=String(product.description||'').trim().slice(0,5000);
   const price=Number(product?.price?.amount);
   let valid=false;try{valid=new URL(clickUrl).protocol==='https:';}catch{}
-  if(!advertiser||!product.id||!String(product.title||'').trim()||!valid||!Number.isFinite(price)||price<=0){skipped++;continue;}
+  if(!advertiser){skipReasons.advertiser_not_in_verified_joined_set++;skipped++;continue;}
+  if(!product.id){skipReasons.missing_product_id++;skipped++;continue;}
+  if(!String(product.title||'').trim()){skipReasons.missing_title++;skipped++;continue;}
+  if(!valid){skipReasons.invalid_tracking_url++;skipped++;continue;}
+  if(!Number.isFinite(price)||price<=0){skipReasons.invalid_or_missing_price++;skipped++;continue;}
   let merchantUrl='';
   try{const decoded=new URL(clickUrl).searchParams.get('url')||'';if(decoded&&new URL(decoded).protocol==='https:')merchantUrl=decoded;}catch{}
   const item={
@@ -165,7 +170,7 @@ async function syncJoinedCjDrafts(db){
   if(rows?.length){imported++;if(item.image_url)imagesSaved++;}else skipped++;
  }
  return {status:'synced',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
-  products_returned:productResult.resultList.length,imported,skipped,
+  products_returned:productResult.resultList.length,imported,skipped,skip_reasons:skipReasons,
   image_ready:productResult.resultList.filter(p=>/^https:\/\//i.test(String(p?.imageLink||''))).length,
   published:0,drafts:imported,images_saved:imagesSaved,
   message:'Only joined and active CJ programmes were used. Valid CJ click URLs were saved. Every imported product remains an unpublished draft until the owner reviews and explicitly publishes it. Commission rates are never invented.'};
