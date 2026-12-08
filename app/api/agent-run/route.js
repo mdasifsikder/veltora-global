@@ -7,6 +7,7 @@ import { discoverCjAdvertiserProspects, listCjAdvertiserProspects } from '../../
 import { buildCjProspectSummary } from '../../../lib/cj-prospect-report.cjs';
 import { syncCjCommissions } from '../../../lib/server-cj-commissions';
 import retryPolicy from '../../../lib/agent-retry-policy.cjs';
+import geminiRouting from '../../../lib/gemini-model.cjs';
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
 
 export const runtime='nodejs';
@@ -26,7 +27,7 @@ async function buildMarketingDraft(products,clicks){
  }));
  if(key){
   try{
-   const model=new GoogleGenerativeAI(key).getGenerativeModel({model:'gemini-2.5-flash'});
+   const client=new GoogleGenerativeAI(key);
    const prompt=`You are Veltora Global's organic growth strategist for a US-focused affiliate discovery storefront.
 Create a practical daily marketing pack using ONLY the verified product facts below.
 Do not invent prices, discounts, ratings, reviews, shipping promises, product benefits, availability, certifications, or seller claims.
@@ -41,7 +42,7 @@ Mark every social item as DRAFT — DO NOT PUBLISH AUTOMATICALLY.
 Do not recommend paid ads or paid tools.
 Verified published products: ${JSON.stringify(safeProducts)}
 Outbound affiliate clicks in last 7 days: ${clicks}`;
-   const response=await model.generateContent(prompt);
+   const {result:response}=await geminiRouting.generateContentWithFallback(client,prompt,{maxOutputTokens:1200,temperature:0.3});
    const generated=String(response.response.text()||'').trim().slice(0,6000);
    if(generated)return {text:generated,mode:'Gemini AI generated draft'};
   }catch(e){
