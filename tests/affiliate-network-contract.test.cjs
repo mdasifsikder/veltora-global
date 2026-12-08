@@ -32,4 +32,5 @@ test('publication requires approved publisher and program plus image, tracking, 
 test('conversion imports require provider id, normalized status and real currency', () => {
   assert.equal(validateConversion({externalId:'order-1',status:'approved',commissionAmount:2.5,currency:'USD'}).valid, true);
   assert.equal(validateConversion({externalId:'',status:'paid',commissionAmount:-1,currency:'US'}).valid, false);
+  assert.equal(validateConversion({externalId:'corr-1',status:'approved',commissionAmount:-1,currency:'USD',correction:true}).valid, true);
 });
