@@ -20,6 +20,9 @@ export async function GET(req) {
     if (error) return fail(error.message, 500);
     return NextResponse.json({ ads: data?.value || { enabled:false, client_id:'', slot_id:'' } });
   }
+  const { data: automationRow, error: automationError } = await db.from('site_settings').select('value').eq('key','automation_control').maybeSingle();
+  if (automationError) return fail(automationError.message, 500);
+  const automation_control = automationRow?.value || { emergency_stop: false, auto_business_enabled: true };
   const queries = {
     products: db.from('products').select('*').order('created_at', { ascending: false }).limit(500),
     partners: db.from('affiliate_partners').select('*').order('created_at', { ascending: false }).limit(200),
@@ -35,7 +38,7 @@ export async function GET(req) {
   const data = Object.fromEntries(entries.map(([key, result]) => [key, result.data || []]));
   const error = entries.find(([, result]) => result.error)?.[1].error;
   if (error) return fail(error.message, 500);
-  return NextResponse.json(data);
+  return NextResponse.json({ ...data, automation_control });
 }
 
 export async function POST(req) {
@@ -77,6 +80,20 @@ export async function POST(req) {
       const { data, error } = await db.from('products').insert(payload).select().single();
       if (error) return fail(error.message, 500);
       return NextResponse.json({ product: data }, { status: 201 });
+    }
+    if (type === 'automation-control') {
+      const { data: currentRow, error: readError } = await db.from('site_settings').select('value').eq('key','automation_control').maybeSingle();
+      if (readError) return fail(readError.message, 500);
+      const current = currentRow?.value || { emergency_stop: false, auto_business_enabled: true };
+      const next = {
+        emergency_stop: typeof body.emergency_stop === 'boolean' ? body.emergency_stop : current.emergency_stop === true,
+        auto_business_enabled: typeof body.auto_business_enabled === 'boolean' ? body.auto_business_enabled : current.auto_business_enabled !== false,
+        updated_at: new Date().toISOString(),
+        updated_by: 'owner'
+      };
+      const { error } = await db.from('site_settings').upsert({ key:'automation_control', value:next, updated_at:new Date().toISOString() }, { onConflict:'key' });
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ automation_control: next });
     }
     if (type === 'ads-settings') {
       const a = body.ads || {};
