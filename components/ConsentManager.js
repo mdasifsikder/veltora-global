@@ -23,14 +23,12 @@ function applyConsent(choice) {
 }
 
 export default function ConsentManager() {
-  const [choice, setChoice] = useState('unknown');
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (CHOICES.has(saved)) {
-        setChoice(saved);
         applyConsent(saved);
       } else {
         setOpen(true);
@@ -47,7 +45,6 @@ export default function ConsentManager() {
   function save(nextChoice) {
     try { localStorage.setItem(STORAGE_KEY, nextChoice); } catch {}
     applyConsent(nextChoice);
-    setChoice(nextChoice);
     setOpen(false);
   }
 
