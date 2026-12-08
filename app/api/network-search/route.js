@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createDecipheriv } from 'node:crypto';
-import { adminDb } from '../../../../lib/server-admin';
-import marketAvailability from '../../../../lib/market-availability.cjs';
+import { adminDb } from '../../../lib/server-admin';
+import marketAvailability from '../../../lib/market-availability.cjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,9 +17,9 @@ function decrypt(value) {
 }
 
 function xmlValue(block, tag) {
-  const match = block.match(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>', 'i'));
+  const match = block.match(new RegExp('<' + tag + '>([\s\S]*?)</' + tag + '>', 'i'));
   if (!match) return '';
-  return match[1].replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, '$1')
+  return match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'").trim();
 }
@@ -55,7 +55,7 @@ export async function POST(req) {
     const token = String(credentials.api_token || '').trim();
     const cid = String(credentials.company_id || '').trim();
     const pid = String(credentials.promotional_property_id || '').trim();
-    if (!token || !/^\\d+$/.test(cid) || !/^\\d+$/.test(pid)) throw new Error('CJ publisher credentials are incomplete.');
+    if (!token || !/^\d+$/.test(cid) || !/^\d+$/.test(pid)) throw new Error('CJ publisher credentials are incomplete.');
 
     const lookupUrl = new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
     lookupUrl.searchParams.set('requestor-cid', cid);
@@ -68,9 +68,9 @@ export async function POST(req) {
     });
     const xml = await lookup.text();
     if (!lookup.ok) return NextResponse.json({ error: 'CJ advertiser eligibility could not be verified right now.' }, { status: 503 });
-    const advertisers = [...xml.matchAll(/<advertiser>([\\s\\S]*?)<\\/advertiser>/gi)].map(match => {
+    const advertisers = [...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
       const block = match[1];
-      const categoryBlock = block.match(/<primary-category>([\\s\\S]*?)<\\/primary-category>/i)?.[1] || '';
+      const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
       return {
         id: xmlValue(block, 'advertiser-id'),
         name: xmlValue(block, 'advertiser-name'),
@@ -78,7 +78,7 @@ export async function POST(req) {
         relationship: xmlValue(block, 'relationship-status').toLowerCase(),
         category: xmlValue(categoryBlock, 'child') || xmlValue(categoryBlock, 'parent') || 'Other'
       };
-    }).filter(item => /^\\d+$/.test(item.id) && item.relationship === 'joined' && item.status === 'active');
+    }).filter(item => /^\d+$/.test(item.id) && item.relationship === 'joined' && item.status === 'active');
 
     if (!advertisers.length) {
       return NextResponse.json({ products: [], networks: [{ network: 'CJ Affiliate', status: 'no_joined_active_advertisers' }], message: 'CJ reports no joined and active advertiser programmes. No products can be offered.' });
@@ -96,7 +96,7 @@ export async function POST(req) {
       return NextResponse.json({ error: 'CJ product search is temporarily unavailable.' }, { status: 503 });
     }
 
-    const terms = term.toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+    const terms = term.toLocaleLowerCase().split(/\s+/).filter(Boolean);
     const byId = new Map(advertisers.map(item => [item.id, item]));
     const products = payload.data.products.resultList.flatMap(item => {
       const advertiser = byId.get(String(item.advertiserId || ''));
