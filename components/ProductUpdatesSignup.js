@@ -43,6 +43,7 @@ export default function ProductUpdatesSignup() {
         </div>
         <form onSubmit={submit} className="space-y-3">
           <label htmlFor="product-updates-email" className="sr-only">Email address</label>
+          <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
               id="product-updates-email"
