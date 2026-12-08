@@ -156,7 +156,7 @@ async function syncJoinedCjDrafts(db){
   productResult=payload.data.products;
  }
  const byId=new Map(selected.map(a=>[a.id,a]));
- let imported=0,skipped=0;
+ let imported=0,skipped=0,autoPublished=0,imagesSaved=0;
  for(const product of productResult.resultList.slice(0,100)){
   const advertiser=byId.get(String(product.advertiserId||''));
   const clickUrl=String(product?.linkCode?.clickUrl||'');
@@ -183,12 +183,12 @@ async function syncJoinedCjDrafts(db){
   };
   const {data:rows,error:upsertError}=await db.from('products').upsert(item,{onConflict:'affiliate_network,network_advertiser_id,network_product_id',ignoreDuplicates:true}).select('id');
   if(upsertError)throw new Error('CJ draft import failed safely: '+upsertError.message);
-  if(rows?.length)imported++;else skipped++;
+  if(rows?.length){imported++;if(item.image_url)imagesSaved++;if(item.is_published)autoPublished++;}else skipped++;
  }
  return {status:'synced',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
   products_returned:productResult.resultList.length,imported,skipped,
   image_ready:productResult.resultList.filter(p=>/^https:\/\//i.test(String(p?.imageLink||''))).length,
-  auto_published:productResult.resultList.filter(p=>{const a=byId.get(String(p.advertiserId||''));return Boolean(a&&a.epc>0&&String(p.description||'').trim().length>=80&&/^https:\/\//i.test(String(p?.imageLink||''))&&/^https:\/\//i.test(String(p?.linkCode?.clickUrl||'')));}).length,
+  auto_published:autoPublished,images_saved:imagesSaved,
   message:'Only joined and active CJ programmes were used. Valid CJ click URLs were saved. Products are auto-published only when CJ supplies an HTTPS image, a substantial description and positive advertiser EPC; all others remain drafts. Commission rates are never invented.'};
 }
 
@@ -232,7 +232,7 @@ export async function POST(req){
   // The worker only executes capabilities implemented below; external account actions remain gated.
   const dailyJobs=[
    {id:'market-research',title:'Daily Partner & Network Readiness Review',command:'Affiliate partner recruitment planner: review current network account statuses, partner readiness and catalog opportunities. Prepare factual next-step recommendations and outreach draft. Do not contact brands or submit applications.'},
-   {id:'product-research',title:'Daily Product Opportunity & Quality Review',command:'Product research: review existing catalog and approved affiliate network readiness; identify product data gaps and sourcing prerequisites. Do not invent products or publish.'},
+   {id:'product-research',title:'Daily Product Opportunity & Quality Review',command:'Execute the connected CJ workflow: discover non-joined advertiser prospects, sync joined and active advertiser products, save provider-issued HTTPS tracking links and images, and publish only products that pass the configured evidence gate. Report imported, updated, published, draft and skipped counts. Never claim demand/trend evidence unless a real source supplies it.'},
    {id:'seo-agent',title:'Daily SEO Catalog Audit',command:'SEO audit: review published product metadata, descriptions, images and affiliate destination readiness. Provide actionable recommendations; do not change records.'},
    {id:'content-agent',title:'Daily Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
    {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'Daily marketing growth review: prepare SEO, social and organic campaign drafts from verified published products and measured clicks. Do not publish or spend money.'},
@@ -419,7 +419,7 @@ export async function POST(req){
     result=[
      'PRODUCT RESEARCH REPORT — EXISTING VELTORA DATA ONLY',
      'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
-     'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New unpublished drafts imported: '+Number(cjSync.imported||0)+'. Skipped: '+Number(cjSync.skipped||0)+'.',
+     'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New products imported: '+Number(cjSync.imported||0)+'. Images saved: '+Number(cjSync.images_saved||0)+'. Auto-published: '+Number(cjSync.auto_published||0)+'. Skipped: '+Number(cjSync.skipped||0)+'.',
      'CJ daily non-joined advertiser discovery: '+cjProspects.status+'. Total matched: '+Number(cjProspects.total_matched||0)+'. Pages scanned: '+(cjProspects.pages_scanned||[]).join(', ')+'. Records saved or refreshed: '+Number(cjProspects.saved_count||0)+'.',
      cjProspects.message,
      cjSync.message,
@@ -429,7 +429,7 @@ export async function POST(req){
      approved.length?'1. Use approved network feeds or merchant-provided product data for candidate products.':'1. Obtain a genuine affiliate approval before sourcing or publishing products.',
      '2. Prioritise products with complete merchant facts, usable images, clear category and official tracking links.',
      '3. Manually verify product claims, current price and destination before publication.',
-     'No product was published. CJ imports, when available, remain unpublished drafts; other catalog records were not changed.'
+     'Publication is counted only when a new database row was actually inserted with the image, description, HTTPS tracking URL and positive advertiser EPC gate satisfied. No unsupported trend, stock, delivery or commission-rate claims are made.'
     ].join('\n');
    }else if(agentId==='seo-agent'){
     agent='seo-agent';
