@@ -166,6 +166,7 @@ export async function POST() {
           description
           price { amount currency }
           linkCode(pid: "${pid}") { clickUrl }
+          ... on Shopping { imageLink } ... on Shopping { imageLink }
         }
       }
     }`;
@@ -186,11 +187,17 @@ export async function POST() {
     }).slice(0, 25);
 
     let imported = 0;
+    let published = 0;
+    let withImages = 0;
     let skipped = Math.max(0, productResult.resultList.length - candidates.length);
     const importedTitles = [];
     for (const product of candidates) {
       const advertiser = advertiserMap.get(String(product.advertiserId));
       const clickUrl = String(product.linkCode.clickUrl);
+      const imageCandidate = String(product.imageLink || '');
+      let imageUrl = '';
+      try { if (new URL(imageCandidate).protocol === 'https:') imageUrl = imageCandidate; } catch {}
+      const description = String(product.description || '').trim().slice(0, 5000);
       let merchantUrl = '';
       try {
         const decoded = new URL(clickUrl).searchParams.get('url') || '';
@@ -198,11 +205,11 @@ export async function POST() {
       } catch {}
       const payload = {
         title: String(product.title).trim().slice(0, 500),
-        description: String(product.description || '').trim().slice(0, 5000),
+        description,
         category: advertiser.category || 'Other',
         supplier_price: Number(product.price.amount),
         selling_price: Number(product.price.amount),
-        image_url: '',
+        image_url: imageUrl,
         supplier_url: merchantUrl,
         affiliate_link: clickUrl,
         affiliate_url: clickUrl,
@@ -211,7 +218,8 @@ export async function POST() {
         affiliate_network: 'CJ Affiliate',
         commission_rate: null,
         commission_type: 'unknown',
-        is_published: false,
+        is_published: Boolean(imageUrl && description.length >= 80 && advertiser.epc > 0),
+        link_verified_at: new Date().toISOString(),
         network_product_id: String(product.id),
         network_advertiser_id: String(product.advertiserId),
         network_catalog_id: String(product.catalogId || ''),
@@ -225,6 +233,8 @@ export async function POST() {
       if (insertError) throw new Error('Product import stopped safely: ' + insertError.message);
       if (insertedRows?.length) {
         imported += 1;
+        if (payload.image_url) withImages += 1;
+        if (payload.is_published) published += 1;
         importedTitles.push(payload.title);
       } else {
         skipped += 1;
@@ -241,9 +251,10 @@ export async function POST() {
       eligible_feeds: fallbackProductResult?.scan?.eligibleFeeds || 0,
       imported,
       skipped,
-      published: 0,
+      published,
+      with_images: withImages,
       sample_titles: importedTitles.slice(0, 10),
-      message: 'Only products returned for joined, active CJ advertiser relationships with HTTPS CJ-generated click URLs and valid prices were imported. All imports remain unpublished drafts; no commission rate was assumed.'
+      message: 'Only products returned for joined, active CJ advertiser relationships with HTTPS CJ-generated click URLs and valid prices were imported. Products with HTTPS image, substantial description and positive CJ 3-month EPC are published automatically; incomplete or weak-data products remain drafts. Commission rates are never invented.'
     });
   } catch (error) {
     const message = String(error?.message || 'CJ product import failed.');
