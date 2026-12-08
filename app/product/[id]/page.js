@@ -1,57 +1,93 @@
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { adminDb } from "../../../lib/server-admin";
 import ProductAnalytics from "../../../components/ProductAnalytics";
+import marketAvailability from "../../../lib/market-availability.cjs";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://veltora-global.vercel.app";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const { normalizeCountryCode, isCurrentAvailableMarket, countryName } = marketAvailability;
 
-async function getProduct(id) {
-  if (!uuidPattern.test(String(id || ""))) return null;
+function formatPrice(price, currency) {
+  const amount = Number(price);
+  if (price == null || !Number.isFinite(amount) || !/^[A-Z]{3}$/.test(String(currency || ""))) return "";
+  try { return new Intl.NumberFormat("en", { style: "currency", currency }).format(amount); } catch { return ""; }
+}
+
+async function getMarketProduct(id, countryCode) {
+  if (!uuidPattern.test(String(id || "")) || !normalizeCountryCode(countryCode)) return null;
   try {
-    const { data, error } = await adminDb()
+    const db = adminDb();
+    const { data: market, error: marketError } = await db
+      .from("product_market_availability")
+      .select("product_id,country_code,availability_status,local_price,currency,merchant_destination_url,checkout_url,checkout_embed_enabled,delivery_note,evidence_url,evidence_type,verified_at,expires_at")
+      .eq("product_id", id)
+      .eq("country_code", countryCode)
+      .eq("availability_status", "available")
+      .maybeSingle();
+    if (marketError || !isCurrentAvailableMarket(market)) return null;
+
+    const { data: product, error } = await db
       .from("products")
-      .select("id,title,description,category,image_url,affiliate_url,partner_name,checkout_url,checkout_embed_enabled,is_published")
+      .select("id,title,description,category,image_url,partner_name,is_published")
       .eq("id", id)
       .eq("is_published", true)
       .maybeSingle();
-    if (error || !data || !/^https:\/\//i.test(data.affiliate_url || "")) return null;
-    return data;
+    if (error || !product) return null;
+    return {
+      ...product,
+      affiliate_url: market.merchant_destination_url,
+      checkout_url: market.checkout_url,
+      checkout_embed_enabled: market.checkout_embed_enabled === true,
+      market
+    };
   } catch {
     return null;
   }
 }
 
-export async function generateMetadata({ params }) {
+async function requestedMarket(searchParams) {
+  const query = await searchParams;
+  const fromQuery = normalizeCountryCode(query?.market);
+  if (fromQuery) return fromQuery;
+  const headerStore = await headers();
+  return normalizeCountryCode(headerStore.get("x-vercel-ip-country"));
+}
+
+export async function generateMetadata({ params, searchParams }) {
   const { id } = await params;
-  const product = await getProduct(id);
-  if (!product) return { title: "Product unavailable | Veltora Global", robots: { index: false, follow: false } };
-  const description = String(product.description || ("Explore " + product.title + " from " + (product.partner_name || "an independent seller") + " on Veltora Global. Review the seller's details before purchasing.")).slice(0, 155);
+  const marketCode = await requestedMarket(searchParams);
+  const product = marketCode ? await getMarketProduct(id, marketCode) : null;
+  if (!product) return { title: "Product unavailable in this market | Veltora Global", robots: { index: false, follow: false } };
+  const description = String(product.description || ("Explore " + product.title + " from " + (product.partner_name || "an independent seller") + " on Veltora Global. Review seller terms before purchasing in " + countryName(marketCode) + ".")).slice(0, 155);
   const image = /^https:\/\//i.test(product.image_url || "") ? product.image_url : undefined;
   return {
-    title: product.title,
+    title: product.title + " | " + countryName(marketCode),
     description,
-    alternates: { canonical: "/product/" + product.id },
-    openGraph: { type: "website", title: product.title, description, url: siteUrl + "/product/" + product.id, images: image ? [{ url: image, alt: product.title }] : [] },
+    alternates: { canonical: "/product/" + product.id + "?market=" + marketCode },
+    openGraph: { type: "website", title: product.title, description, url: siteUrl + "/product/" + product.id + "?market=" + marketCode, images: image ? [{ url: image, alt: product.title }] : [] },
     twitter: { card: image ? "summary_large_image" : "summary", title: product.title, description, images: image ? [image] : [] },
     robots: { index: true, follow: true }
   };
 }
 
-export default async function ProductDetailPage({ params }) {
+export default async function ProductDetailPage({ params, searchParams }) {
   const { id } = await params;
-  const product = await getProduct(id);
+  const marketCode = await requestedMarket(searchParams);
+  const product = marketCode ? await getMarketProduct(id, marketCode) : null;
   if (!product) notFound();
   const embedded = product.checkout_embed_enabled === true && /^https:\/\//i.test(product.checkout_url || "");
+  const price = formatPrice(product.market.local_price, product.market.currency);
   return (
     <main className="min-h-screen bg-[#fafaf9] text-slate-900">
       <ProductAnalytics product={product} />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
           <a href="/" className="text-lg font-black tracking-tight">VELTORA<span className="text-blue-600">.</span><span className="ml-1 text-[10px] tracking-widest text-slate-400">GLOBAL</span></a>
-          <a href="/" className="text-sm font-semibold text-slate-600 hover:text-blue-700">Back to discovery</a>
+          <a href={"/?market=" + marketCode} className="text-sm font-semibold text-slate-600 hover:text-blue-700">Back to {countryName(marketCode)} discovery</a>
         </div>
       </header>
       <article className="mx-auto grid max-w-5xl gap-8 px-5 py-10 md:grid-cols-2 md:py-16">
@@ -66,16 +102,21 @@ export default async function ProductDetailPage({ params }) {
           <p className="text-xs font-bold uppercase tracking-[.18em] text-blue-700">{product.category || "Product discovery"}</p>
           <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-4xl">{product.title}</h1>
           <p className="mt-3 text-sm text-slate-500">Offered by {product.partner_name || "an independent partner seller"}</p>
+          <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
+            <p className="text-xs font-bold text-emerald-900">Availability evidence verified for {countryName(marketCode)}</p>
+            {price && <p className="mt-1 text-lg font-black text-emerald-950">{price}</p>}
+            {product.market.delivery_note && <p className="mt-1 text-xs leading-5 text-emerald-800">{product.market.delivery_note}</p>}
+          </div>
           <p className="mt-6 whitespace-pre-line text-base leading-7 text-slate-600">{product.description || "Review the seller's listing for current product details."}</p>
           <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="text-xs leading-6 text-slate-500">Final price, availability, payment, delivery, returns and customer support are determined by the seller. Veltora Global may earn a commission from qualifying purchases through affiliate links.</p>
+            <p className="text-xs leading-6 text-slate-500">Final price, payment, delivery, returns and customer support are determined by the seller. Veltora Global may earn a commission from qualifying purchases through affiliate links.</p>
             {embedded ? (
               <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
                 <p className="bg-slate-50 px-3 py-2 text-xs font-bold">Seller checkout</p>
                 <iframe title={product.title + " seller checkout"} src={product.checkout_url} className="min-h-[620px] w-full bg-white" sandbox="allow-forms allow-scripts allow-same-origin allow-popups" allow="payment *" referrerPolicy="strict-origin-when-cross-origin" />
               </div>
             ) : (
-              <a href={"/go/" + product.id} target="_blank" rel="sponsored nofollow noopener" className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-slate-950 px-5 py-4 text-sm font-bold text-white transition hover:bg-blue-700">
+              <a href={"/go/" + product.id + "?market=" + marketCode} target="_blank" rel="sponsored nofollow noopener" className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-slate-950 px-5 py-4 text-sm font-bold text-white transition hover:bg-blue-700">
                 Continue to seller in a new tab
               </a>
             )}

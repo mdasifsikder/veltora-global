@@ -25,6 +25,7 @@ export async function GET(req) {
   const automation_control = automationRow?.value || { emergency_stop: false, auto_business_enabled: true };
   const queries = {
     products: db.from('products').select('*').order('created_at', { ascending: false }).limit(500),
+    markets: db.from('product_market_availability').select('*').order('updated_at', { ascending: false }).limit(1000),
     partners: db.from('affiliate_partners').select('*').order('created_at', { ascending: false }).limit(200),
     tasks: db.from('ai_tasks').select('*').order('created_at', { ascending: false }).limit(100),
     logs: db.from('agent_logs').select('*').order('created_at', { ascending: false }).limit(50),
@@ -34,7 +35,7 @@ export async function GET(req) {
     approvals: db.from('agent_approval_requests').select('*').order('requested_at', { ascending: false }).limit(100)
   };
   if (type !== 'overview' && !queries[type]) return fail('Unknown data type.');
-  const selected = type === 'overview' ? ['products','partners','tasks','logs','clicks','conversions','agents','approvals'] : [type];
+  const selected = type === 'overview' ? ['products','markets','partners','tasks','logs','clicks','conversions','agents','approvals'] : [type];
   const entries = await Promise.all(selected.map(async key => [key, await queries[key]]));
   const data = Object.fromEntries(entries.map(([key, result]) => [key, result.data || []]));
   const error = entries.find(([, result]) => result.error)?.[1].error;
@@ -81,6 +82,65 @@ export async function POST(req) {
       const { data, error } = await db.from('products').insert(payload).select().single();
       if (error) return fail(error.message, 500);
       return NextResponse.json({ product: data }, { status: 201 });
+    }
+    if (type === 'product-market') {
+      const m = body.market || {};
+      const productId = String(m.product_id || '').trim();
+      const countryCode = String(m.country_code || '').trim().toUpperCase();
+      const availabilityStatus = ['available','unavailable','unknown'].includes(m.availability_status) ? m.availability_status : 'unknown';
+      const currency = String(m.currency || '').trim().toUpperCase();
+      const destination = String(m.merchant_destination_url || '').trim();
+      const evidenceUrl = String(m.evidence_url || '').trim();
+      const evidenceType = ['unknown','merchant_page','merchant_api','merchant_terms','network_api','owner_verified'].includes(m.evidence_type) ? m.evidence_type : 'unknown';
+      const localPrice = m.local_price === '' || m.local_price == null ? null : Number(m.local_price);
+      const checkoutUrl = String(m.checkout_url || '').trim();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(productId)) return fail('Select a valid catalog product.');
+      if (!/^[A-Z]{2}$/.test(countryCode)) return fail('Country must be a two-letter ISO country code.');
+      if (!['available','unavailable','unknown'].includes(availabilityStatus)) return fail('Invalid market availability status.');
+      if (localPrice !== null && (!Number.isFinite(localPrice) || localPrice < 0)) return fail('Local price must be zero or greater.');
+      if (availabilityStatus === 'available') {
+        if (body.owner_confirmed !== true) return fail('Confirm that you checked the merchant shipping/availability evidence for this country.');
+        if (!/^[A-Z]{3}$/.test(currency)) return fail('A three-letter local currency is required for an available market.');
+        if (!/^https:\/\//i.test(destination)) return fail('An HTTPS country-specific merchant/affiliate destination is required.');
+        if (!/^https:\/\//i.test(evidenceUrl)) return fail('An HTTPS merchant/network evidence URL is required.');
+        if (evidenceType === 'unknown') return fail('Choose the actual source of the availability evidence.');
+      }
+      if (destination && !/^https:\/\//i.test(destination)) return fail('Merchant destination must use HTTPS.');
+      if (evidenceUrl && !/^https:\/\//i.test(evidenceUrl)) return fail('Evidence URL must use HTTPS.');
+      if (checkoutUrl && !/^https:\/\//i.test(checkoutUrl)) return fail('Checkout URL must use HTTPS.');
+      if (m.checkout_embed_enabled === true && !checkoutUrl) return fail('A merchant-approved country checkout URL is required for embedding.');
+      let expiresAt = null;
+      if (m.expires_at) {
+        const parsedExpiry = new Date(m.expires_at);
+        if (!Number.isFinite(parsedExpiry.getTime()) || parsedExpiry <= new Date()) return fail('Availability expiry must be a future date.');
+        expiresAt = parsedExpiry.toISOString();
+      }
+      const payload = {
+        product_id: productId,
+        country_code: countryCode,
+        availability_status: availabilityStatus,
+        local_price: localPrice,
+        currency: currency || '',
+        merchant_destination_url: destination,
+        checkout_url: checkoutUrl,
+        checkout_embed_enabled: m.checkout_embed_enabled === true,
+        delivery_note: String(m.delivery_note || '').trim().slice(0, 500),
+        evidence_url: evidenceUrl,
+        evidence_type: evidenceType,
+        verified_at: availabilityStatus === 'available' ? new Date().toISOString() : (evidenceUrl ? new Date().toISOString() : null),
+        expires_at: expiresAt,
+        updated_at: new Date().toISOString()
+      };
+      const { data, error } = await db.from('product_market_availability')
+        .upsert(payload, { onConflict: 'product_id,country_code' }).select().single();
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ market: data });
+    }
+    if (type === 'delete-product-market') {
+      if (!body.id) return fail('Market record ID is required.');
+      const { error } = await db.from('product_market_availability').delete().eq('id', body.id);
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ ok: true });
     }
     if (type === 'automation-control') {
       const { data: currentRow, error: readError } = await db.from('site_settings').select('value').eq('key','automation_control').maybeSingle();
