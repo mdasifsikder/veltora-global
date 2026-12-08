@@ -1,15 +1,107 @@
 import { NextResponse } from 'next/server';
-import { adminCookieName, createAdminSession, verifyAdminSession, safeEqual } from '../../../lib/server-admin';
-export const runtime='nodejs';
-export async function GET(req){return NextResponse.json({authenticated:verifyAdminSession(req.cookies.get(adminCookieName())?.value)});}
-export async function POST(req){
- try{
-  const {password}=await req.json(),configured=process.env.ADMIN_SECRET_PASSWORD;
-  if(!configured)return NextResponse.json({error:'Admin password is not configured.'},{status:503});
-  if(!safeEqual(password,configured))return NextResponse.json({error:'Invalid credentials.'},{status:401});
-  const session=createAdminSession(),response=NextResponse.json({ok:true});
-  response.cookies.set(adminCookieName(),session.value,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/',maxAge:session.maxAge});
-  return response;
- }catch(e){return NextResponse.json({error:e.message||'Authentication unavailable.'},{status:503});}
+import {
+  adminCookieName,
+  adminDb,
+  adminLoginKeyHash,
+  createAdminSession,
+  verifyAdminSession,
+  safeEqual
+} from '../../../lib/server-admin';
+
+export const runtime = 'nodejs';
+const noStore = { 'Cache-Control': 'no-store, private, max-age=0' };
+
+function sameOrigin(req) {
+  const origin = req.headers.get('origin');
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(req.url).origin;
+  } catch {
+    return false;
+  }
 }
-export async function DELETE(){const r=NextResponse.json({ok:true});r.cookies.set(adminCookieName(),'',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/',maxAge:0});return r;}
+
+function clientAddress(req) {
+  // Vercel supplies x-real-ip; x-forwarded-for is retained as a fallback.
+  return req.headers.get('x-real-ip') ||
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'unknown';
+}
+
+function rateLimited(retryAfter = 900) {
+  return NextResponse.json(
+    { error: 'অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।' },
+    { status: 429, headers: { ...noStore, 'Retry-After': String(Math.max(1, retryAfter)) } }
+  );
+}
+
+export async function GET(req) {
+  return NextResponse.json(
+    { authenticated: verifyAdminSession(req.cookies.get(adminCookieName())?.value) },
+    { headers: noStore }
+  );
+}
+
+export async function POST(req) {
+  if (!sameOrigin(req)) {
+    return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403, headers: noStore });
+  }
+
+  try {
+    const body = await req.json();
+    const password = body?.password;
+    const configured = process.env.ADMIN_SECRET_PASSWORD;
+    if (typeof password !== 'string' || password.length < 1 || password.length > 512) {
+      return NextResponse.json({ error: 'Invalid credentials.' }, { status: 401, headers: noStore });
+    }
+    if (!configured) {
+      return NextResponse.json({ error: 'Admin password is not configured.' }, { status: 503, headers: noStore });
+    }
+
+    const keyHash = adminLoginKeyHash(clientAddress(req));
+    const db = adminDb();
+    const gate = await db.rpc('admin_login_gate', { p_key_hash: keyHash, p_action: 'check' });
+    if (gate.error) throw new Error('Admin sign-in protection is temporarily unavailable.');
+    if (gate.data?.allowed !== true) return rateLimited(gate.data?.retry_after_seconds || 900);
+
+    if (!safeEqual(password, configured)) {
+      const failed = await db.rpc('admin_login_gate', { p_key_hash: keyHash, p_action: 'failure' });
+      if (failed.error) throw new Error('Admin sign-in protection is temporarily unavailable.');
+      return NextResponse.json({ error: 'Invalid credentials.' }, { status: 401, headers: noStore });
+    }
+
+    const reset = await db.rpc('admin_login_gate', { p_key_hash: keyHash, p_action: 'reset' });
+    if (reset.error) throw new Error('Admin sign-in protection is temporarily unavailable.');
+
+    const session = createAdminSession();
+    const response = NextResponse.json({ ok: true }, { headers: noStore });
+    response.cookies.set(adminCookieName(), session.value, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge: session.maxAge
+    });
+    return response;
+  } catch (error) {
+    return NextResponse.json(
+      { error: error.message || 'Authentication unavailable.' },
+      { status: 503, headers: noStore }
+    );
+  }
+}
+
+export async function DELETE(req) {
+  if (!sameOrigin(req)) {
+    return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403, headers: noStore });
+  }
+  const response = NextResponse.json({ ok: true }, { headers: noStore });
+  response.cookies.set(adminCookieName(), '', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    path: '/',
+    maxAge: 0
+  });
+  return response;
+}
