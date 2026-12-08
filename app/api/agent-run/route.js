@@ -4,6 +4,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
 import { discoverCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
+import { syncCjCommissions } from '../../../lib/server-cj-commissions';
 
 export const runtime='nodejs';
 
@@ -156,7 +157,7 @@ async function syncJoinedCjDrafts(db){
   productResult=payload.data.products;
  }
  const byId=new Map(selected.map(a=>[a.id,a]));
- let imported=0,skipped=0;
+ let imported=0,skipped=0,autoPublished=0,imagesSaved=0;
  for(const product of productResult.resultList.slice(0,100)){
   const advertiser=byId.get(String(product.advertiserId||''));
   const clickUrl=String(product?.linkCode?.clickUrl||'');
@@ -183,12 +184,12 @@ async function syncJoinedCjDrafts(db){
   };
   const {data:rows,error:upsertError}=await db.from('products').upsert(item,{onConflict:'affiliate_network,network_advertiser_id,network_product_id',ignoreDuplicates:true}).select('id');
   if(upsertError)throw new Error('CJ draft import failed safely: '+upsertError.message);
-  if(rows?.length)imported++;else skipped++;
+  if(rows?.length){imported++;if(item.image_url)imagesSaved++;if(item.is_published)autoPublished++;}else skipped++;
  }
  return {status:'synced',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
   products_returned:productResult.resultList.length,imported,skipped,
   image_ready:productResult.resultList.filter(p=>/^https:\/\//i.test(String(p?.imageLink||''))).length,
-  auto_published:productResult.resultList.filter(p=>{const a=byId.get(String(p.advertiserId||''));return Boolean(a&&a.epc>0&&String(p.description||'').trim().length>=80&&/^https:\/\//i.test(String(p?.imageLink||''))&&/^https:\/\//i.test(String(p?.linkCode?.clickUrl||'')));}).length,
+  auto_published:autoPublished,images_saved:imagesSaved,
   message:'Only joined and active CJ programmes were used. Valid CJ click URLs were saved. Products are auto-published only when CJ supplies an HTTPS image, a substantial description and positive advertiser EPC; all others remain drafts. Commission rates are never invented.'};
 }
 
@@ -232,13 +233,13 @@ export async function POST(req){
   // The worker only executes capabilities implemented below; external account actions remain gated.
   const dailyJobs=[
    {id:'market-research',title:'Daily Partner & Network Readiness Review',command:'Affiliate partner recruitment planner: review current network account statuses, partner readiness and catalog opportunities. Prepare factual next-step recommendations and outreach draft. Do not contact brands or submit applications.'},
-   {id:'product-research',title:'Daily Product Opportunity & Quality Review',command:'Product research: review existing catalog and approved affiliate network readiness; identify product data gaps and sourcing prerequisites. Do not invent products or publish.'},
+   {id:'product-research',title:'Daily Product Opportunity & Quality Review',command:'Execute the connected CJ workflow: discover non-joined advertiser prospects, sync joined and active advertiser products, save provider-issued HTTPS tracking links and images, and publish only products that pass the configured evidence gate. Report imported, updated, published, draft and skipped counts. Never claim demand/trend evidence unless a real source supplies it.'},
    {id:'seo-agent',title:'Daily SEO Catalog Audit',command:'SEO audit: review published product metadata, descriptions, images and affiliate destination readiness. Provide actionable recommendations; do not change records.'},
    {id:'content-agent',title:'Daily Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
    {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'Daily marketing growth review: prepare SEO, social and organic campaign drafts from verified published products and measured clicks. Do not publish or spend money.'},
    {id:'affiliate-auditor',title:'Daily Affiliate Destination Audit',command:'Affiliate link audit: inspect product affiliate destinations and identify missing or invalid HTTPS links. Read-only; do not alter product records.'},
    {id:'catalog-manager',title:'Daily Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
-   {id:'analytics-agent',title:'Daily Affiliate Analytics Baseline',command:'Analytics performance report: summarize outbound clicks and available conversion records; distinguish clicks from confirmed commissions.'},
+   {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
    {id:'ceo-orchestrator',title:'Daily CEO Operations Coordination',command:'CEO operations review: inspect current catalog, partner approvals, clicks, conversions, queued tasks and blockers. Prioritize the next safe actions; do not change settings.'}
   ];
   const dailyCutoff=new Date(Date.now()-23*60*60*1000).toISOString();
@@ -364,8 +365,33 @@ export async function POST(req){
     agent='catalog-manager';const {data:p,error:e}=await db.from('products').select('id,is_published');if(e)throw e;
     const total=p?.length||0,published=(p||[]).filter(x=>x.is_published===true).length;status='completed';result=`Catalog report complete. Total products: ${total}. Published: ${published}. Draft: ${total-published}. Read-only report; no records changed.`;
    }else if(agentId==='analytics-agent'){
-    agent='analytics-agent';const {data:c,error:e}=await db.from('affiliate_clicks').select('id,clicked_at');if(e)throw e;
-    status='completed';result=`Affiliate click report complete. Recorded outbound clicks: ${c?.length||0}. Approved conversions and commission income are not available unless imported from the affiliate network.`;
+    agent='analytics-agent';
+    let commissionSync={status:'not_run',synced:0,message:'CJ commission sync was not run.'};
+    try{commissionSync=await syncCjCommissions(db);}catch(error){commissionSync={status:'error',synced:0,message:String(error?.message||'CJ commission sync failed.').slice(0,220)};}
+    const [clickResult,conversionResult]=await Promise.all([
+     db.from('affiliate_clicks').select('id,clicked_at'),
+     db.from('affiliate_conversions').select('status,payout_status,commission_amount,currency,network_name')
+    ]);
+    if(clickResult.error)throw clickResult.error;
+    if(conversionResult.error)throw conversionResult.error;
+    const conversions=conversionResult.data||[];
+    const approved=conversions.filter(row=>row.status==='approved');
+    const pending=conversions.filter(row=>row.status==='pending');
+    const rejected=conversions.filter(row=>row.status==='rejected');
+    const preparedForPayment=conversions.filter(row=>row.payout_status==='prepared_for_payment');
+    const inPayoutCycle=conversions.filter(row=>row.payout_status==='in_payout_cycle');
+    const approvedUsd=approved.filter(row=>row.currency==='USD').reduce((sum,row)=>sum+Number(row.commission_amount||0),0);
+    status=commissionSync.status==='error'?'failed':'completed';
+    result=[
+     'AFFILIATE ANALYTICS & COMMISSION SYNC',
+     'CJ Commission Detail API sync: '+commissionSync.status+'. Records processed: '+Number(commissionSync.synced||0)+'. Pages: '+Number(commissionSync.pages||0)+'.',
+     commissionSync.message,
+     'Recorded outbound clicks: '+(clickResult.data?.length||0)+'.',
+     'Commission ledger: '+conversions.length+' total records; '+approved.length+' approved; '+pending.length+' pending; '+rejected.length+' rejected.',
+     'Net approved USD commission recorded (including provider corrections): ' + approvedUsd.toFixed(2) + ' USD.',
+     'Only accepted/locked/closed transactions count as approved. Pending transactions are not withdrawable income; actual payout timing and withdrawals remain controlled by CJ.',
+     'CJ payout stages: ' + preparedForPayment.length + ' prepared for payment; ' + inPayoutCycle.length + ' in payout cycle. Confirm actual available funds in the CJ publisher payout dashboard.',
+    ].join('\n');
    }else if(agentId==='ceo-orchestrator'){
     agent='ceo-orchestrator';
     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
@@ -419,7 +445,7 @@ export async function POST(req){
     result=[
      'PRODUCT RESEARCH REPORT — EXISTING VELTORA DATA ONLY',
      'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
-     'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New unpublished drafts imported: '+Number(cjSync.imported||0)+'. Skipped: '+Number(cjSync.skipped||0)+'.',
+     'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New products imported: '+Number(cjSync.imported||0)+'. Images saved: '+Number(cjSync.images_saved||0)+'. Auto-published: '+Number(cjSync.auto_published||0)+'. Skipped: '+Number(cjSync.skipped||0)+'.',
      'CJ daily non-joined advertiser discovery: '+cjProspects.status+'. Total matched: '+Number(cjProspects.total_matched||0)+'. Pages scanned: '+(cjProspects.pages_scanned||[]).join(', ')+'. Records saved or refreshed: '+Number(cjProspects.saved_count||0)+'.',
      cjProspects.message,
      cjSync.message,
@@ -429,7 +455,7 @@ export async function POST(req){
      approved.length?'1. Use approved network feeds or merchant-provided product data for candidate products.':'1. Obtain a genuine affiliate approval before sourcing or publishing products.',
      '2. Prioritise products with complete merchant facts, usable images, clear category and official tracking links.',
      '3. Manually verify product claims, current price and destination before publication.',
-     'No product was published. CJ imports, when available, remain unpublished drafts; other catalog records were not changed.'
+     'Publication is counted only when a new database row was actually inserted with the image, description, HTTPS tracking URL and positive advertiser EPC gate satisfied. No unsupported trend, stock, delivery or commission-rate claims are made.'
     ].join('\n');
    }else if(agentId==='seo-agent'){
     agent='seo-agent';
