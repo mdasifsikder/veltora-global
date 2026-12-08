@@ -220,6 +220,11 @@ export async function POST(req){
  try{
   const db=adminDb();
   activeDb=db;
+  const {data:automationRow,error:automationError}=await db.from('site_settings').select('value').eq('key','automation_control').maybeSingle();
+  if(automationError)throw automationError;
+  const automation=automationRow?.value||{};
+  if(automation.emergency_stop===true||automation.auto_business_enabled===false)
+   return NextResponse.json({ok:true,paused:true,reason:automation.emergency_stop===true?'Emergency Stop is active.':'Auto Business is paused.',processed:0,results:[]},{status:423});
   const {data:agentSettings,error:settingsError}=await db.from('agent_settings').select('id,display_name,enabled,integration_status');
   if(settingsError)throw settingsError;
   const settings=new Map((agentSettings||[]).map(agent=>[agent.id,agent]));
@@ -253,6 +258,9 @@ export async function POST(req){
   if(error)throw error;
   const results=[];
   for(const task of tasks||[]){
+   const {data:liveControl,error:liveControlError}=await db.from('site_settings').select('value').eq('key','automation_control').maybeSingle();
+   if(liveControlError)throw liveControlError;
+   if(liveControl?.value?.emergency_stop===true||liveControl?.value?.auto_business_enabled===false)break;
    // Atomically claim only tasks that are still queued. This prevents a manual run
    // and the scheduled worker from executing the same task at the same time.
    const {data:claimed,error:claimError}=await db.from('ai_tasks')
