@@ -17,7 +17,7 @@ function decrypt(value) {
 }
 
 function xmlValue(block, tag) {
-  const match = block.match(new RegExp('<' + tag + '>([\s\S]*?)</' + tag + '>', 'i'));
+  const match = block.match(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>', 'i'));
   if (!match) return '';
   return match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
