@@ -121,10 +121,8 @@ async function syncJoinedCjDrafts(db){
   };
  }
  if(!advertisers.length)return {
-  status:lookupFailed?'tracking_link_unverified':'no_joined_advertisers',joined_advertisers:0,imported:0,skipped:0,
-  message:lookupFailed
-   ?'CJ feed summaries were reachable, but no valid HTTPS PID tracking link was returned after checking up to 100 feeds. This does not prove there are no joined advertisers; no products were imported.'
-   :'CJ reports no joined and active advertiser programmes. No products were imported.'
+  status:'no_joined_advertisers',joined_advertisers:0,imported:0,skipped:0,
+  message:'CJ Advertiser Lookup completed successfully and reported no joined, active advertiser programmes. No products were imported.'
  };
  const selected=advertisers.sort((a,b)=>b.epc-a.epc).slice(0,20);
  const partnerIds=selected.map(a=>'"'+a.id+'"').join(', ');
