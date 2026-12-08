@@ -88,9 +88,9 @@ export async function POST() {
       });
       const lookupXml = await lookupResponse.text();
       if (!lookupResponse.ok) throw new Error('CJ Advertiser Lookup returned HTTP ' + lookupResponse.status + '.');
-      advertisers = [...lookupXml.matchAll(/<advertiser>([\\s\\S]*?)<\\/advertiser>/gi)].map(match => {
+      advertisers = [...lookupXml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
         const block = match[1];
-        const categoryBlock = block.match(/<primary-category>([\\s\\S]*?)<\\/primary-category>/i)?.[1] || '';
+        const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
         return {
           id: xmlText(block, 'advertiser-id'),
           name: xmlText(block, 'advertiser-name'),
