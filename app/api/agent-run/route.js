@@ -388,8 +388,9 @@ export async function POST(req){
      commissionSync.message,
      'Recorded outbound clicks: '+(clickResult.data?.length||0)+'.',
      'Commission ledger: '+conversions.length+' total records; '+approved.length+' approved; '+pending.length+' pending; '+rejected.length+' rejected.',
-     'Net approved USD commission recorded (including provider corrections): 
+     'Net approved USD commission recorded (including provider corrections): ' + approvedUsd.toFixed(2) + ' USD.',
      'Only accepted/locked/closed transactions count as approved. Pending transactions are not withdrawable income; actual payout timing and withdrawals remain controlled by CJ.'
+     'CJ payout stages: ' + preparedForPayment.length + ' prepared for payment; ' + inPayoutCycle.length + ' in payout cycle. Confirm actual available funds in the CJ publisher payout dashboard.',
     ].join('\n');
    }else if(agentId==='ceo-orchestrator'){
     agent='ceo-orchestrator';
