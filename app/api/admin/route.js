@@ -179,6 +179,10 @@ export async function PATCH(req) {
     }
     if (body.type === 'conversion-status') {
       if (!['pending','approved','rejected'].includes(body.status)) return fail('Invalid conversion status.');
+      const { data: existingConversion, error: conversionLookupError } = await db.from('affiliate_conversions').select('network_name').eq('id', body.id).maybeSingle();
+      if (conversionLookupError) return fail(conversionLookupError.message, 500);
+      if (!existingConversion) return fail('Conversion record not found.', 404);
+      if (existingConversion.network_name === 'CJ Affiliate') return fail('CJ transaction status is provider-managed and is refreshed automatically. Manual changes are blocked.', 409);
       const { data, error } = await db.from('affiliate_conversions').update({
         status: body.status, approved_at: body.status === 'approved' ? new Date().toISOString() : null
       }).eq('id', body.id).select().single();
