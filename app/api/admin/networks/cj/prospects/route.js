@@ -29,6 +29,9 @@ export async function POST() {
   const { db, response } = await ownerDb();
   if (response) return response;
   try {
+    const { data: automationRow, error: automationError } = await db.from('site_settings').select('value').eq('key','automation_control').maybeSingle();
+    if (automationError) throw automationError;
+    if (automationRow?.value?.emergency_stop === true || automationRow?.value?.auto_business_enabled === false) return fail('Automation is paused by the owner control. Resume Auto Business before discovery.', 423);
     const discovery = await discoverCjAdvertiserProspects(db);
     const saved = await listCjAdvertiserProspects(db, 50);
     return NextResponse.json({ ok: true, discovery, ...saved });
