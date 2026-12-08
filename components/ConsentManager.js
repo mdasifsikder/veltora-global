@@ -19,6 +19,7 @@ function applyConsent(choice) {
     security_storage: 'granted',
   });
   window.dataLayer.push({ event: 'veltora_consent_updated', consent_choice: choice });
+  window.dispatchEvent(new Event('veltora-consent-updated'));
 }
 
 export default function ConsentManager() {
