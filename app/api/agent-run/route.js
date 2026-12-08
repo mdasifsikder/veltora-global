@@ -4,6 +4,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
 import { discoverCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
+import { syncCjCommissions } from '../../../lib/server-cj-commissions';
 
 export const runtime='nodejs';
 
@@ -238,7 +239,7 @@ export async function POST(req){
    {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'Daily marketing growth review: prepare SEO, social and organic campaign drafts from verified published products and measured clicks. Do not publish or spend money.'},
    {id:'affiliate-auditor',title:'Daily Affiliate Destination Audit',command:'Affiliate link audit: inspect product affiliate destinations and identify missing or invalid HTTPS links. Read-only; do not alter product records.'},
    {id:'catalog-manager',title:'Daily Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
-   {id:'analytics-agent',title:'Daily Affiliate Analytics Baseline',command:'Analytics performance report: summarize outbound clicks and available conversion records; distinguish clicks from confirmed commissions.'},
+   {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
    {id:'ceo-orchestrator',title:'Daily CEO Operations Coordination',command:'CEO operations review: inspect current catalog, partner approvals, clicks, conversions, queued tasks and blockers. Prioritize the next safe actions; do not change settings.'}
   ];
   const dailyCutoff=new Date(Date.now()-23*60*60*1000).toISOString();
@@ -364,8 +365,147 @@ export async function POST(req){
     agent='catalog-manager';const {data:p,error:e}=await db.from('products').select('id,is_published');if(e)throw e;
     const total=p?.length||0,published=(p||[]).filter(x=>x.is_published===true).length;status='completed';result=`Catalog report complete. Total products: ${total}. Published: ${published}. Draft: ${total-published}. Read-only report; no records changed.`;
    }else if(agentId==='analytics-agent'){
-    agent='analytics-agent';const {data:c,error:e}=await db.from('affiliate_clicks').select('id,clicked_at');if(e)throw e;
-    status='completed';result=`Affiliate click report complete. Recorded outbound clicks: ${c?.length||0}. Approved conversions and commission income are not available unless imported from the affiliate network.`;
+    agent='analytics-agent';
+    let commissionSync={status:'not_run',synced:0,message:'CJ commission sync was not run.'};
+    try{commissionSync=await syncCjCommissions(db);}catch(error){commissionSync={status:'error',synced:0,message:String(error?.message||'CJ commission sync failed.').slice(0,220)};}
+    const [clickResult,conversionResult]=await Promise.all([
+     db.from('affiliate_clicks').select('id,clicked_at'),
+     db.from('affiliate_conversions').select('status,commission_amount,currency,network_name')
+    ]);
+    if(clickResult.error)throw clickResult.error;
+    if(conversionResult.error)throw conversionResult.error;
+    const conversions=conversionResult.data||[];
+    const approved=conversions.filter(row=>row.status==='approved');
+    const pending=conversions.filter(row=>row.status==='pending');
+    const rejected=conversions.filter(row=>row.status==='rejected');
+    const approvedUsd=approved.filter(row=>row.currency==='USD').reduce((sum,row)=>sum+Number(row.commission_amount||0),0);
+    status='completed';
+    result=[
+     'AFFILIATE ANALYTICS & COMMISSION SYNC',
+     'CJ Commission Detail API sync: '+commissionSync.status+'. Records processed: '+Number(commissionSync.synced||0)+'. Pages: '+Number(commissionSync.pages||0)+'.',
+     commissionSync.message,
+     'Recorded outbound clicks: '+(clickResult.data?.length||0)+'.',
+     'Commission ledger: '+conversions.length+' total records; '+approved.length+' approved; '+pending.length+' pending; '+rejected.length+' rejected.',
+     'Net approved USD commission recorded (including provider corrections):    }else if(agentId==='ceo-orchestrator'){
+    agent='ceo-orchestrator';
+    const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
+    const [products,networks,clicks,approved,pending,ads,tasks]=await Promise.all([
+     db.from('products').select('id,is_published',{count:'exact'}),
+     db.from('affiliate_network_accounts').select('id,display_name,status,enabled'),
+     db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since),
+     db.from('affiliate_conversions').select('id,commission_amount,currency',{count:'exact'}).eq('status','approved'),
+     db.from('affiliate_conversions').select('id',{count:'exact',head:true}).eq('status','pending'),
+     db.from('site_settings').select('value').eq('key','adsense').maybeSingle(),
+     db.from('ai_tasks').select('id,status').gte('created_at',since)
+    ]);
+    const failed=[products,networks,clicks,approved,pending,ads,tasks].find(x=>x.error);
+    if(failed)throw failed.error;
+    const published=(products.data||[]).filter(p=>p.is_published===true).length;
+    const networkRows=networks.data||[];
+    const enabledNetworks=networkRows.filter(n=>n.enabled===true&&n.status==='approved').length;
+    const approvedUsd=(approved.data||[]).filter(x=>x.currency==='USD').reduce((sum,x)=>sum+Number(x.commission_amount||0),0);
+    const adsEnabled=ads.data?.value?.enabled===true;
+    const taskRows=tasks.data||[];
+    status='completed';
+    result=[
+     'CEO OPERATIONS SNAPSHOT — READ ONLY',
+     'Catalog: '+(products.count||0)+' total product(s); '+published+' published.',
+     'Affiliate networks: '+networkRows.length+' registered; '+enabledNetworks+' marked approved and enabled.',
+     'Tracked outbound clicks (last 7 days): '+(clicks.count||0)+'.',
+     'Approved conversions: '+(approved.count||0)+'; approved USD commission recorded: $'+approvedUsd.toFixed(2)+'.',
+     'Pending conversions: '+(pending.count||0)+'.',
+     'Display ads: '+(adsEnabled?'enabled in settings (publisher approval/serving still must be verified)':'not enabled in settings')+'.',
+     'AI tasks created in last 7 days: '+taskRows.length+'; queued: '+taskRows.filter(x=>x.status==='queued').length+'; failed: '+taskRows.filter(x=>x.status==='failed').length+'.',
+     'Priority: connect and verify at least one approved affiliate network, publish real products with verified tracking links, then build measurable organic traffic.',
+     'No records or settings were changed by this report.'
+    ].join('\n');
+   }else if(agentId==='product-research'){
+    agent='product-research';
+    const cjSync=await syncJoinedCjDrafts(db);
+    let cjProspects={status:'not_run',saved_count:0,message:'CJ prospect discovery was not run.'};
+    try { cjProspects=await discoverCjAdvertiserProspects(db); }
+    catch(error) { cjProspects={status:'error',saved_count:0,message:String(error?.message||'CJ prospect discovery failed.').slice(0,220)}; }
+    const [productsResult,networksResult]=await Promise.all([
+     db.from('products').select('id,title,description,category,image_url,affiliate_url,is_published,partner_name').limit(500),
+     db.from('affiliate_network_accounts').select('display_name,status,enabled').order('display_name',{ascending:true})
+    ]);
+    if(productsResult.error)throw productsResult.error;
+    if(networksResult.error)throw networksResult.error;
+    const products=productsResult.data||[],networks=networksResult.data||[];
+    const approved=networks.filter(n=>n.status==='approved'&&n.enabled===true);
+    const published=products.filter(p=>p.is_published===true);
+    const gaps=products.filter(p=>!p.description||!p.image_url||!p.category||!/^https:\/\//.test(p.affiliate_url||''));
+    status='completed';
+    result=[
+     'PRODUCT RESEARCH REPORT — EXISTING VELTORA DATA ONLY',
+     'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
+     'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New products imported: '+Number(cjSync.imported||0)+'. Images saved: '+Number(cjSync.images_saved||0)+'. Auto-published: '+Number(cjSync.auto_published||0)+'. Skipped: '+Number(cjSync.skipped||0)+'.',
+     'CJ daily non-joined advertiser discovery: '+cjProspects.status+'. Total matched: '+Number(cjProspects.total_matched||0)+'. Pages scanned: '+(cjProspects.pages_scanned||[]).join(', ')+'. Records saved or refreshed: '+Number(cjProspects.saved_count||0)+'.',
+     cjProspects.message,
+     cjSync.message,
+     'Catalog gaps (missing description, image, category or HTTPS affiliate URL): '+gaps.length+'.',
+     'Non-joined CJ product previews remain research-only; no non-joined products were imported or published.',
+     'NEXT ACTIONS',
+     approved.length?'1. Use approved network feeds or merchant-provided product data for candidate products.':'1. Obtain a genuine affiliate approval before sourcing or publishing products.',
+     '2. Prioritise products with complete merchant facts, usable images, clear category and official tracking links.',
+     '3. Manually verify product claims, current price and destination before publication.',
+     'Publication is counted only when a new database row was actually inserted with the image, description, HTTPS tracking URL and positive advertiser EPC gate satisfied. No unsupported trend, stock, delivery or commission-rate claims are made.'
+    ].join('\n');
+   }else if(agentId==='seo-agent'){
+    agent='seo-agent';
+    const {data:products,error}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,is_published').limit(1000);
+    if(error)throw error;
+    const rows=products||[],published=rows.filter(p=>p.is_published===true);
+    const missingTitle=published.filter(p=>!String(p.title||'').trim());
+    const missingDescription=published.filter(p=>String(p.description||'').trim().length<80);
+    const missingImage=published.filter(p=>!/^https:\/\//.test(p.image_url||''));
+    const missingLink=published.filter(p=>!/^https:\/\//.test(p.affiliate_url||''));
+    status='completed';
+    result=[
+     'SEO CATALOG AUDIT — DATABASE CHECK ONLY',
+     'Published products checked: '+published.length+'.',
+     'Missing/short descriptions (<80 characters): '+missingDescription.length+'. Missing HTTPS images: '+missingImage.length+'. Missing HTTPS affiliate links: '+missingLink.length+'.',
+     'Recommendations: write unique factual descriptions; use descriptive product titles; add valid HTTPS product images; publish only with real approved affiliate destinations.',
+     'Sitemap, robots.txt and public page HTTP status are not re-fetched by this worker, so this is not a full technical SEO crawl.',
+     'No metadata, product or site settings were changed.'
+    ].join('\n');
+   }else if(agentId==='content-agent'){
+    agent='content-agent';
+    const {data:products,error:productError}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,partner_name').eq('is_published',true).limit(100);
+    if(productError)throw productError;
+    const valid=(products||[]).filter(p=>/^https:\/\//.test(p.affiliate_url||''));
+    if(!valid.length){
+     status='completed';
+     result='CONTENT DRAFT REVIEW: No published products with verified HTTPS affiliate links are available. No product-specific article or social copy was generated to avoid invented claims. Add real approved affiliate products first. No content was published.';
+    }else{
+     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
+     const {count,error:clickError}=await db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since);
+     if(clickError)throw clickError;
+     const draft=await buildMarketingDraft(valid,count||0);
+     status='completed';
+     result='CONTENT DRAFT — OWNER REVIEW REQUIRED\n\n'+draft.text+'\n\nNo content was published and no external account was accessed.';
+    }
+   }else if(agentId==='security-auditor'){
+    agent='security-auditor';status='needs_approval';result='Security review requires a separate verified database-policy inspection. No settings were changed.';
+   }
+   const {error:finishError}=await db.from('ai_tasks').update({agent_name:agent,status,result,updated_at:new Date().toISOString()}).eq('id',task.id).eq('status','running');
+   if(finishError)throw finishError;
+   activeTaskId=null;
+   if(status==='completed')await db.from('agent_logs').insert({agent_name:agent,action_summary:result.slice(0,4000)});
+   results.push({id:task.id,agent,status,result});
+  }
+  return NextResponse.json({ok:true,processed:results.length,results});
+ }catch(e){
+  if(activeDb&&activeTaskId){
+   const safeMessage=String(e?.message||'Unexpected worker error.').slice(0,300);
+   await activeDb.from('ai_tasks').update({status:'failed',result:'Worker failed: '+safeMessage,updated_at:new Date().toISOString()}).eq('id',activeTaskId).eq('status','running');
+  }
+  return NextResponse.json({error:e.message||'Worker failed.'},{status:500});
+ }
+}
++approvedUsd.toFixed(2)+'.',
+     'Only approved/locked/closed CJ transactions are treated as approved. Pending transactions are not withdrawable income; actual payout timing and withdrawals remain controlled by CJ.'
+    ].join('\\n');
    }else if(agentId==='ceo-orchestrator'){
     agent='ceo-orchestrator';
     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
