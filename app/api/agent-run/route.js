@@ -381,7 +381,7 @@ export async function POST(req){
     const preparedForPayment=conversions.filter(row=>row.payout_status==='prepared_for_payment');
     const inPayoutCycle=conversions.filter(row=>row.payout_status==='in_payout_cycle');
     const approvedUsd=approved.filter(row=>row.currency==='USD').reduce((sum,row)=>sum+Number(row.commission_amount||0),0);
-    status='completed';
+    status=commissionSync.status==='error'?'failed':'completed';
     result=[
      'AFFILIATE ANALYTICS & COMMISSION SYNC',
      'CJ Commission Detail API sync: '+commissionSync.status+'. Records processed: '+Number(commissionSync.synced||0)+'. Pages: '+Number(commissionSync.pages||0)+'.',
