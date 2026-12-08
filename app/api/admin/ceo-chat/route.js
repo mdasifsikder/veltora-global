@@ -99,7 +99,7 @@ export async function POST(req) {
       );
       const raw = String(result.response.text() || '').trim();
       try {
-        const parsed = JSON.parse(raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, ''));
+        const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
         voiceTranscript = String(parsed.transcript || '').trim().slice(0, 1200);
         reply = String(parsed.reply || '').trim().slice(0, 3000);
       } catch {
