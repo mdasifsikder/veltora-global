@@ -15,12 +15,21 @@ function response(body, status = 200) {
 
 export async function POST(req) {
   const origin = req.headers.get('origin');
-  if (!origin || new URL(origin).origin !== new URL(req.url).origin) {
+  try {
+    if (!origin || new URL(origin).origin !== new URL(req.url).origin) {
+      return response({ error: 'Invalid request origin.' }, 403);
+    }
+  } catch {
     return response({ error: 'Invalid request origin.' }, 403);
   }
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (contentLength > 2048) return response({ error: 'Request too large.' }, 413);
 
   try {
     const body = await req.json();
+    if (typeof body?.website === 'string' && body.website.trim()) {
+      return response({ ok: true, message: 'Thanks. Your request is saved; email updates are not active yet.' });
+    }
     const email = typeof body?.email === 'string' ? body.email.trim() : '';
     const consent = body?.consent === true;
 
