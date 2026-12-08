@@ -4,7 +4,9 @@ export default function robots() {
   return {
     rules: {
       userAgent: '*',
-      allow: ['/admin', '/owner-networks'],
+      // Public storefront and product pages remain crawlable.
+      // Private routes return X-Robots-Tag: noindex; do not block crawling,
+      // otherwise search engines cannot see the noindex instruction.
       disallow: ['/api/'],
     },
     sitemap: `${base}/sitemap.xml`,
