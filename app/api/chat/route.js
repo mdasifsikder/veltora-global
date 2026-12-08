@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import geminiRouting from '../../../lib/gemini-model.cjs';
 import { NextResponse } from 'next/server';
 
 const FALLBACK_REPLY = 'Welcome to Veltora Global! Ask me about products, categories or how our affiliate store works.';
@@ -28,10 +29,7 @@ export async function POST(req) {
   if (!key) return NextResponse.json({ reply: FALLBACK_REPLY });
 
   try {
-    const model = new GoogleGenerativeAI(key).getGenerativeModel({
-      model: 'gemini-2.5-flash',
-      generationConfig: { maxOutputTokens: 180, temperature: 0.3 }
-    });
+    const client = new GoogleGenerativeAI(key);
     const prompt = [
       'You are the customer-help assistant for Veltora Global, an affiliate product-discovery storefront.',
       'Answer in at most two concise sentences.',
@@ -42,7 +40,7 @@ export async function POST(req) {
       'Customer message:',
       message
     ].join('\\n');
-    const result = await model.generateContent(prompt);
+    const { result } = await geminiRouting.generateContentWithFallback(client, prompt, { maxOutputTokens: 180, temperature: 0.3 });
     const reply = String(result.response.text() || '').trim().slice(0, 1200);
     return NextResponse.json({ reply: reply || FALLBACK_REPLY });
   } catch {
