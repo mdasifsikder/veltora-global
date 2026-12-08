@@ -80,8 +80,6 @@ export async function POST() {
     lookupUrl.searchParams.set('records-per-page', '100');
     lookupUrl.searchParams.set('page-number', '1');
     let advertisers = [];
-    let fallbackProductResult = null;
-    let lookupFailed = false;
     try {
       const lookupResponse = await fetch(lookupUrl, {
         headers: { Authorization: 'Bearer ' + pat, Accept: 'application/xml' },
@@ -103,54 +101,26 @@ export async function POST() {
           epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/) || [0])[0]) || 0
         };
       }).filter(item => item.id && item.relationship === 'joined' && item.accountStatus === 'active');
-    } catch {
-      lookupFailed = true;
-      // Strict fallback: CJ must return an HTTPS linkCode for Veltora's PID.
-      // Products without a generated click URL are never imported.
-      const feedData = await cjGraphql(pat, `{ productFeeds: productFeeds(companyId: "${cid}") { totalCount count resultList { adId advertiserId advertiserName productCount } } }`);
+    } catch (lookupError) {
+      // Feed availability and PID click URLs do not establish an accepted,
+      // active advertiser relationship. Keep feed candidates research-only.
+      const feedData = await cjGraphql(pat, `{ productFeeds: productFeeds(companyId: "${cid}") { totalCount count resultList { adId productCount } } }`);
       const feeds = feedData?.productFeeds?.resultList || [];
-      const rankedFeeds = [...feeds].filter(feed => /^\d+$/.test(String(feed.adId || '')) && Number(feed.productCount || 0) > 0)
-        .sort((a,b) => Number(b.productCount || 0)-Number(a.productCount || 0));
-      const feedById = new Map(feeds.map(feed => [String(feed.advertiserId || ''), feed]));
-      const adIds = rankedFeeds.slice(0,100).map(feed => String(feed.adId));
-      const scannedFeedCount = adIds.length;
-      let scanError = '';
-      let verifiedProducts = [];
-      if (adIds.length) {
-        try {
-          const previewData = await cjGraphql(pat, '{ products: products(companyId: "'+cid+'", adIds: ['+adIds.map(id => '"'+id+'"').join(', ')+'], limit: 500) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink } } } }');
-          verifiedProducts = (previewData?.products?.resultList || []).filter(product => {
-            try { return new URL(String(product?.linkCode?.clickUrl || '')).protocol === 'https:'; } catch { return false; }
-          }).map(product => ({
-            ...product,
-            advertiserId: String(product.advertiserId || ''),
-            __advertiserName: String(feedById.get(String(product.advertiserId || ''))?.advertiserName || 'CJ advertiser'),
-            __category: 'CJ product feed'
-          }));
-        } catch (error) {
-          scanError = String(error?.message || 'CJ product lookup failed').slice(0,160);
-        }
-      }
-      fallbackProductResult = { totalCount: verifiedProducts.length, resultList: verifiedProducts };
-      fallbackProductResult.scan = { scannedFeedCount, eligibleFeeds: rankedFeeds.length, scanError };
-      const verified = new Map(fallbackProductResult.resultList.map(product => [product.advertiserId, product]));
-      advertisers = [...verified.keys()].map(id => ({
-        id, name: verified.get(id).__advertiserName, category: 'CJ product feed',
-        relationship: 'joined', accountStatus: 'active', epc: 0
-      }));
-      fallbackProductResult.scan = { scannedFeedCount, eligibleFeeds: rankedFeeds.length, scanError };
+      const eligibleFeeds = feeds.filter(feed => /^\d+$/.test(String(feed.adId || '')) && Number(feed.productCount || 0) > 0);
+      return NextResponse.json({
+        ok: true, imported: 0, skipped: 0, joined_advertisers: 0,
+        verification_method: 'CJ feed availability only; relationship unverified',
+        scanned_feeds: Math.min(eligibleFeeds.length, 100),
+        eligible_feeds: eligibleFeeds.length,
+        message: 'CJ Advertiser Lookup failed. Product feed availability does not prove that Veltora has an accepted, active advertiser relationship. No products were imported. Retry after CJ relationship status can be verified.'
+      });
     }
 
     if (!advertisers.length) {
       return NextResponse.json({
         ok: true, imported: 0, skipped: 0, joined_advertisers: 0,
-        verification_method: lookupFailed ? 'CJ PID clickUrl verification' : 'CJ joined advertiser lookup',
-        scanned_feeds: fallbackProductResult?.scan?.scannedFeedCount || 0,
-        eligible_feeds: fallbackProductResult?.scan?.eligibleFeeds || 0,
-        scan_error: fallbackProductResult?.scan?.scanError || '',
-        message: lookupFailed
-          ? 'CJ Product Feed API responded, but no valid HTTPS click URL was returned after checking up to 100 feeds for Veltora PID. This does not prove there are no joined advertisers; no products were imported.'
-          : 'CJ API is connected, but no joined and active advertiser programs were returned. No products were imported.'
+        verification_method: 'CJ joined advertiser lookup',
+        message: 'CJ API is connected, but no joined and active advertiser programs were returned. No products were imported.'
       });
     }
 
@@ -173,8 +143,8 @@ export async function POST() {
         }
       }
     }`;
-    const productData = fallbackProductResult ? null : await cjGraphql(pat, query);
-    const productResult = fallbackProductResult || productData?.products;
+    const productData = await cjGraphql(pat, query);
+    const productResult = productData?.products;
     if (!productResult || !Array.isArray(productResult.resultList)) {
       return fail('CJ returned an unexpected product response. No products were imported.', 502);
     }
@@ -246,10 +216,8 @@ export async function POST() {
       ok: true,
       joined_advertisers: advertisers.length,
       advertisers_checked: selected.length,
-      verification_method: lookupFailed ? 'CJ PID clickUrl verification' : 'CJ joined advertiser lookup',
+      verification_method: 'CJ joined advertiser lookup',
       products_returned: productResult.resultList.length,
-      scanned_feeds: fallbackProductResult?.scan?.scannedFeedCount || 0,
-      eligible_feeds: fallbackProductResult?.scan?.eligibleFeeds || 0,
       imported,
       skipped,
       published: 0,
