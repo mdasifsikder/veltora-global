@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
+import { discoverCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
 
 export const runtime='nodejs';
 
@@ -387,6 +388,9 @@ export async function POST(req){
    }else if(agentId==='product-research'){
     agent='product-research';
     const cjSync=await syncJoinedCjDrafts(db);
+    let cjProspects={status:'not_run',saved_count:0,message:'CJ prospect discovery was not run.'};
+    try { cjProspects=await discoverCjAdvertiserProspects(db); }
+    catch(error) { cjProspects={status:'error',saved_count:0,message:String(error?.message||'CJ prospect discovery failed.').slice(0,220)}; }
     const [productsResult,networksResult]=await Promise.all([
      db.from('products').select('id,title,description,category,image_url,affiliate_url,is_published,partner_name').limit(500),
      db.from('affiliate_network_accounts').select('display_name,status,enabled').order('display_name',{ascending:true})
@@ -402,6 +406,8 @@ export async function POST(req){
      'PRODUCT RESEARCH REPORT — EXISTING VELTORA DATA ONLY',
      'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
      'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New unpublished drafts imported: '+Number(cjSync.imported||0)+'. Skipped: '+Number(cjSync.skipped||0)+'.',
+     'CJ daily non-joined advertiser discovery: '+cjProspects.status+'. Total matched: '+Number(cjProspects.total_matched||0)+'. Pages scanned: '+(cjProspects.pages_scanned||[]).join(', ')+'. Records saved or refreshed: '+Number(cjProspects.saved_count||0)+'.',
+     cjProspects.message,
      cjSync.message,
      'Catalog gaps (missing description, image, category or HTTPS affiliate URL): '+gaps.length+'.',
      'Non-joined CJ product previews remain research-only; no non-joined products were imported or published.',
