@@ -43,6 +43,7 @@ test('rejects expired or stale market evidence', () => {
 
 test('rejects missing evidence, invalid currency and unsafe checkout embedding', () => {
   assert.equal(isCurrentAvailableMarket({ ...valid, evidence_url: '' }, now), false);
+  assert.equal(isCurrentAvailableMarket({ ...valid, evidence_type: 'unknown' }, now), false);
   assert.equal(isCurrentAvailableMarket({ ...valid, currency: 'US' }, now), false);
   assert.equal(isCurrentAvailableMarket({ ...valid, checkout_embed_enabled: true, checkout_url: 'http://merchant.example' }, now), false);
 });
