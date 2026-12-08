@@ -4,8 +4,8 @@ export default function robots() {
   return {
     rules: {
       userAgent: '*',
-      allow: '/',
-      disallow: ['/admin', '/api/admin', '/api/auth', '/api/agent-run'],
+      allow: ['/admin', '/owner-networks'],
+      disallow: ['/api/'],
     },
     sitemap: `${base}/sitemap.xml`,
   };
