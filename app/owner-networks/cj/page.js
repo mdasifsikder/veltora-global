@@ -173,7 +173,7 @@ export default function CjCatalogDiscoveryPage() {
         <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-bold">Product preview from CJ feeds</h2>
-            {relationship === 'joined' && <button onClick={importJoinedProducts} disabled={importBusy} className="rounded-lg bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{importBusy ? 'Importing drafts…' : 'Import approved products as drafts'}</button>}
+            {relationship === 'joined' && <button onClick={importJoinedProducts} disabled={importBusy} className="rounded-lg bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{importBusy ? 'Importing drafts…' : 'Import joined products as unpublished drafts'}</button>}
           </div>
           {importResult && <p className="mt-3 rounded-lg border border-emerald-900 bg-emerald-950/30 p-3 text-sm text-emerald-200">CJ import result: {Number(importResult.imported || 0)} new draft(s), {Number(importResult.skipped || 0)} skipped. Published: {Number(importResult.published || 0)}. {importResult.message || ''}</p>}
           <p className="mt-1 text-xs text-slate-400">{relationship === 'joined' ? 'Joined-program product preview; use the import workflow to create unpublished drafts with CJ click links.' : 'Non-joined products are preview-only. Apply to the advertiser first; do not publish or use these products for affiliate promotion before approval.'}</p>

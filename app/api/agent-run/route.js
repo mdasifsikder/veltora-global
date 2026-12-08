@@ -161,7 +161,7 @@ async function syncJoinedCjDrafts(db){
   productResult=payload.data.products;
  }
  const byId=new Map(selected.map(a=>[a.id,a]));
- let imported=0,skipped=0,autoPublished=0,imagesSaved=0;
+ let imported=0,skipped=0,imagesSaved=0;
  for(const product of productResult.resultList.slice(0,100)){
   const advertiser=byId.get(String(product.advertiserId||''));
   const clickUrl=String(product?.linkCode?.clickUrl||'');
@@ -180,7 +180,7 @@ async function syncJoinedCjDrafts(db){
    supplier_price:price,selling_price:price,image_url:imageUrl,
    supplier_url:merchantUrl,affiliate_link:clickUrl,affiliate_url:clickUrl,
    partner_name:advertiser.name,merchant_url:merchantUrl,affiliate_network:'CJ Affiliate',
-   commission_rate:null,commission_type:'unknown',is_published:Boolean(imageUrl&&description.length>=80&&advertiser.epc>0),
+   commission_rate:null,commission_type:'unknown',is_published:false,
    link_verified_at:new Date().toISOString(),
    network_product_id:String(product.id),network_advertiser_id:String(product.advertiserId),
    network_catalog_id:String(product.catalogId||''),currency:String(product.price.currency||'USD').toUpperCase(),
@@ -188,13 +188,13 @@ async function syncJoinedCjDrafts(db){
   };
   const {data:rows,error:upsertError}=await db.from('products').upsert(item,{onConflict:'affiliate_network,network_advertiser_id,network_product_id',ignoreDuplicates:true}).select('id');
   if(upsertError)throw new Error('CJ draft import failed safely: '+upsertError.message);
-  if(rows?.length){imported++;if(item.image_url)imagesSaved++;if(item.is_published)autoPublished++;}else skipped++;
+  if(rows?.length){imported++;if(item.image_url)imagesSaved++;}else skipped++;
  }
  return {status:'synced',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
   products_returned:productResult.resultList.length,imported,skipped,
   image_ready:productResult.resultList.filter(p=>/^https:\/\//i.test(String(p?.imageLink||''))).length,
-  auto_published:autoPublished,images_saved:imagesSaved,
-  message:'Only joined and active CJ programmes were used. Valid CJ click URLs were saved. Products are auto-published only when CJ supplies an HTTPS image, a substantial description and positive advertiser EPC; all others remain drafts. Commission rates are never invented.'};
+  published:0,drafts:imported,images_saved:imagesSaved,
+  message:'Only joined and active CJ programmes were used. Valid CJ click URLs were saved. Every imported product remains an unpublished draft until the owner reviews and explicitly publishes it. Commission rates are never invented.'};
 }
 
 function makeFallback(products,clicks){

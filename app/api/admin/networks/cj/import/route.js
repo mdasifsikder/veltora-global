@@ -190,7 +190,6 @@ export async function POST() {
     }).slice(0, 25);
 
     let imported = 0;
-    let published = 0;
     let withImages = 0;
     let skipped = Math.max(0, productResult.resultList.length - candidates.length);
     const importedTitles = [];
@@ -221,7 +220,7 @@ export async function POST() {
         affiliate_network: 'CJ Affiliate',
         commission_rate: null,
         commission_type: 'unknown',
-        is_published: Boolean(imageUrl && description.length >= 80 && advertiser.epc > 0),
+        is_published: false,
         link_verified_at: new Date().toISOString(),
         network_product_id: String(product.id),
         network_advertiser_id: String(product.advertiserId),
@@ -237,7 +236,6 @@ export async function POST() {
       if (insertedRows?.length) {
         imported += 1;
         if (payload.image_url) withImages += 1;
-        if (payload.is_published) published += 1;
         importedTitles.push(payload.title);
       } else {
         skipped += 1;
@@ -254,10 +252,11 @@ export async function POST() {
       eligible_feeds: fallbackProductResult?.scan?.eligibleFeeds || 0,
       imported,
       skipped,
-      published,
+      published: 0,
+      drafts: imported,
       with_images: withImages,
       sample_titles: importedTitles.slice(0, 10),
-      message: 'Only products returned for joined, active CJ advertiser relationships with HTTPS CJ-generated click URLs and valid prices were imported. Products with HTTPS image, substantial description and positive CJ 3-month EPC are published automatically; incomplete or weak-data products remain drafts. Commission rates are never invented.'
+      message: 'Only products returned for joined, active CJ advertiser relationships with HTTPS CJ-generated click URLs and valid prices were imported. Every imported product remains an unpublished draft until the owner reviews and explicitly publishes it. Commission rates are never invented.'
     });
   } catch (error) {
     const message = String(error?.message || 'CJ product import failed.');
