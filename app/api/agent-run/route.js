@@ -113,7 +113,7 @@ async function syncJoinedCjDrafts(db){
   if(!feedResponse.ok||feedPayload.errors?.length||!feedPayload.data?.productFeeds)
    throw new Error('CJ Advertiser Lookup failed and Product Feed fallback could not load feed summaries.');
   const feeds=feedPayload.data.productFeeds.resultList||[];
-  const eligibleFeeds=feeds.filter(feed=>/^\\d+$/.test(String(feed.adId||''))&&Number(feed.productCount||0)>0);
+  const eligibleFeeds=feeds.filter(feed=>/^\d+$/.test(String(feed.adId||''))&&Number(feed.productCount||0)>0);
   return {
    status:'relationship_unverified',joined_advertisers:0,imported:0,skipped:0,
    eligible_feeds:eligibleFeeds.length,scanned_feeds:Math.min(eligibleFeeds.length,100),
