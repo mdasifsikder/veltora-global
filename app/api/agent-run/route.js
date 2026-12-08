@@ -5,6 +5,8 @@ import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
 import { discoverCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
 import { syncCjCommissions } from '../../../lib/server-cj-commissions';
+import retryPolicy from '../../../lib/agent-retry-policy.cjs';
+const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
 
 export const runtime='nodejs';
 
@@ -217,7 +219,7 @@ export async function GET(req){return POST(req);}
 
 export async function POST(req){
  if(!await authorized(req))return NextResponse.json({error:'Unauthorized'},{status:401});
- let activeDb=null,activeTaskId=null;
+ let activeDb=null,activeTaskId=null,activeAttemptCount=0,activeMaxAttempts=3;
  try{
   const db=adminDb();
   activeDb=db;
@@ -226,6 +228,25 @@ export async function POST(req){
   const automation=automationRow?.value||{};
   if(automation.emergency_stop===true||automation.auto_business_enabled===false)
    return NextResponse.json({ok:true,paused:true,reason:automation.emergency_stop===true?'Emergency Stop is active.':'Auto Business is paused.',processed:0,results:[]},{status:423});
+  // Recover tasks left running by a crashed or timed-out worker. Only bounded,
+  // idempotent internal workflows are retried; external side effects remain gated.
+  const nowIso=new Date().toISOString();
+  const staleCutoff=new Date(Date.now()-15*60*1000).toISOString();
+  const {data:staleTasks,error:staleError}=await db.from('ai_tasks')
+   .select('id,attempt_count,max_attempts').eq('status','running')
+   .or('locked_at.is.null,locked_at.lt.'+staleCutoff).limit(20);
+  if(staleError)throw staleError;
+  for(const staleTask of staleTasks||[]){
+   const attempts=Number(staleTask.attempt_count||0),maxAttempts=normalizeMaxAttempts(staleTask.max_attempts);
+   const retry=canRetryTask(attempts,maxAttempts);
+   const {error:recoverError}=await db.from('ai_tasks').update({
+    status:retry?'queued':'failed',locked_at:null,next_retry_at:retry?nowIso:null,
+    last_error:'Worker lease expired; recovered by the task supervisor.',
+    result:retry?'Worker lease expired. The safe task has been returned to the queue.':'Worker lease expired and retry limit was reached.',
+    updated_at:nowIso
+   }).eq('id',staleTask.id).eq('status','running');
+   if(recoverError)throw recoverError;
+  }
   const {data:agentSettings,error:settingsError}=await db.from('agent_settings').select('id,display_name,enabled,integration_status');
   if(settingsError)throw settingsError;
   const settings=new Map((agentSettings||[]).map(agent=>[agent.id,agent]));
@@ -255,7 +276,8 @@ export async function POST(req){
    });
    if(insertError)throw insertError;
   }
-  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').order('created_at',{ascending:true}).limit(20);
+  const dueNow=new Date().toISOString();
+  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').or('next_retry_at.is.null,next_retry_at.lte.'+dueNow).order('created_at',{ascending:true}).limit(20);
   if(error)throw error;
   const results=[];
   for(const task of tasks||[]){
@@ -264,12 +286,16 @@ export async function POST(req){
    if(liveControl?.value?.emergency_stop===true||liveControl?.value?.auto_business_enabled===false)break;
    // Atomically claim only tasks that are still queued. This prevents a manual run
    // and the scheduled worker from executing the same task at the same time.
+   const attemptCount=Number(task.attempt_count||0)+1;
+   const maxAttempts=normalizeMaxAttempts(task.max_attempts);
+   const claimedAt=new Date().toISOString();
    const {data:claimed,error:claimError}=await db.from('ai_tasks')
-    .update({status:'running',updated_at:new Date().toISOString()})
+    .update({status:'running',attempt_count:attemptCount,max_attempts:maxAttempts,locked_at:claimedAt,
+     next_retry_at:null,last_error:'',updated_at:claimedAt})
     .eq('id',task.id).eq('status','queued').select('id').maybeSingle();
    if(claimError)throw claimError;
    if(!claimed)continue;
-   activeTaskId=task.id;
+   activeTaskId=task.id;activeAttemptCount=attemptCount;activeMaxAttempts=maxAttempts;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
    const configuredAgentIds=new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','affiliate-auditor','catalog-manager','analytics-agent','ceo-orchestrator']);
@@ -510,7 +536,7 @@ export async function POST(req){
     },{onConflict:'task_id',ignoreDuplicates:true});
     if(approvalError)throw approvalError;
    }
-   const {error:finishError}=await db.from('ai_tasks').update({agent_name:agent,status,result,updated_at:new Date().toISOString()}).eq('id',task.id).eq('status','running');
+   const {error:finishError}=await db.from('ai_tasks').update({agent_name:agent,status,result,locked_at:null,next_retry_at:null,last_error:'',updated_at:new Date().toISOString()}).eq('id',task.id).eq('status','running');
    if(finishError)throw finishError;
    activeTaskId=null;
    if(status==='completed')await db.from('agent_logs').insert({agent_name:agent,action_summary:result.slice(0,4000)});
@@ -520,7 +546,14 @@ export async function POST(req){
  }catch(e){
   if(activeDb&&activeTaskId){
    const safeMessage=String(e?.message||'Unexpected worker error.').slice(0,300);
-   await activeDb.from('ai_tasks').update({status:'failed',result:'Worker failed: '+safeMessage,updated_at:new Date().toISOString()}).eq('id',activeTaskId).eq('status','running');
+   const retry=canRetryTask(activeAttemptCount,activeMaxAttempts);
+   const retryAt=retry?nextRetryAt(activeAttemptCount):null;
+   await activeDb.from('ai_tasks').update({
+    status:retry?'queued':'failed',locked_at:null,next_retry_at:retryAt,last_error:safeMessage,
+    result:retry?'Worker error; retry '+activeAttemptCount+'/'+activeMaxAttempts+' scheduled for '+retryAt+'. Error: '+safeMessage
+     :'Worker failed after '+activeAttemptCount+' attempt(s). Manual review required. Error: '+safeMessage,
+    updated_at:new Date().toISOString()
+   }).eq('id',activeTaskId).eq('status','running');
   }
   return NextResponse.json({error:e.message||'Worker failed.'},{status:500});
  }
