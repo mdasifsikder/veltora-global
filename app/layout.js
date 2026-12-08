@@ -67,15 +67,6 @@ export default function RootLayout({ children }) {
             wait_for_update:500
           });`}
         </Script>
-        <noscript>
-          <iframe
-            src="https://www.googletagmanager.com/ns.html?id=GTM-KCC7PNZ4"
-            height="0"
-            width="0"
-            style={{ display: 'none', visibility: 'hidden' }}
-            title="Google Tag Manager"
-          />
-        </noscript>
         {children}
         <ConsentManager />
         <Script id="google-tag-manager" strategy="afterInteractive">
