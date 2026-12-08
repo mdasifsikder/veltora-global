@@ -30,10 +30,11 @@ export async function GET(req) {
     logs: db.from('agent_logs').select('*').order('created_at', { ascending: false }).limit(50),
     clicks: db.from('affiliate_clicks').select('*').order('clicked_at', { ascending: false }).limit(100),
     conversions: db.from('affiliate_conversions').select('*').order('created_at', { ascending: false }).limit(200),
-    agents: db.from('agent_settings').select('*').order('display_name', { ascending: true })
+    agents: db.from('agent_settings').select('*').order('display_name', { ascending: true }),
+    approvals: db.from('agent_approval_requests').select('*').order('requested_at', { ascending: false }).limit(100)
   };
   if (type !== 'overview' && !queries[type]) return fail('Unknown data type.');
-  const selected = type === 'overview' ? ['products','partners','tasks','logs','clicks','conversions','agents'] : [type];
+  const selected = type === 'overview' ? ['products','partners','tasks','logs','clicks','conversions','agents','approvals'] : [type];
   const entries = await Promise.all(selected.map(async key => [key, await queries[key]]));
   const data = Object.fromEntries(entries.map(([key, result]) => [key, result.data || []]));
   const error = entries.find(([, result]) => result.error)?.[1].error;
@@ -176,6 +177,20 @@ export async function PATCH(req) {
       const { data, error } = await db.from('agent_settings').update({ enabled: body.enabled, updated_at: new Date().toISOString() }).eq('id', body.id).select().single();
       if (error) return fail(error.message, 500);
       return NextResponse.json({ agent: data });
+    }
+    if (body.type === 'approval-decision') {
+      if (!body.id || !['approved','rejected'].includes(body.status)) return fail('Invalid approval decision.');
+      const note = String(body.owner_note || '').trim().slice(0, 2000);
+      if (body.status === 'rejected' && !note) return fail('প্রত্যাখ্যানের কারণ লিখুন।');
+      const { data, error } = await db.from('agent_approval_requests')
+        .update({ status: body.status, owner_note: note, decided_at: new Date().toISOString(), decided_by: 'owner' })
+        .eq('id', body.id).eq('status', 'pending').select().maybeSingle();
+      if (error) return fail(error.message, 500);
+      if (!data) return fail('এই অনুমতির অনুরোধটি আর অপেক্ষমাণ নেই বা পাওয়া যায়নি।', 409);
+      return NextResponse.json({ approval: data, execution_started: false,
+        message: body.status === 'approved'
+          ? 'অনুমতি সংরক্ষিত হয়েছে। এটি নিজে থেকে কাজ চালু করে না; সংশ্লিষ্ট নিরাপদ workflow আলাদাভাবে যাচাই করতে হবে।'
+          : 'অনুরোধ প্রত্যাখ্যান করা হয়েছে।' });
     }
     if (body.type === 'conversion-status') {
       if (!['pending','approved','rejected'].includes(body.status)) return fail('Invalid conversion status.');
