@@ -498,8 +498,12 @@ export async function POST(req){
     const {error:approvalError}=await db.from('agent_approval_requests').upsert({
      task_id:task.id,agent_name:agent,
      action_type:mentionsSocialPlatform?'social_account_or_publishing':'external_or_unconfigured_action',
-     title:String(task.title||task.command||'এজেন্টের অনুমতি প্রয়োজন').slice(0,180),
-     explanation:String(result||'এই কাজটি করার আগে মালিকের অনুমতি বা প্রয়োজনীয় সংযোগ দরকার।').slice(0,4000),
+     title:('অনুমতির অনুরোধ: '+String(task.title||task.command||'এজেন্টের অনুমতি প্রয়োজন')).slice(0,180),
+     explanation:String(agentId==='social-agent'
+      ? 'সামাজিক মাধ্যমের অ্যাকাউন্ট সংযোগ বা প্রকাশের অনুমতি প্রয়োজন। অফিসিয়াল OAuth সংযোগ ও প্ল্যাটফর্মের অনুমোদন ছাড়া এজেন্ট অ্যাকাউন্ট তৈরি বা পোস্ট করতে পারবে না।'
+      : agentId==='security-auditor'
+       ? 'নিরাপত্তা পর্যালোচনার জন্য আলাদা যাচাইকৃত ডেটাবেস-পলিসি পরীক্ষা প্রয়োজন। যাচাই ছাড়া কোনো নিরাপত্তা সেটিং পরিবর্তন করা হবে না।'
+       : 'এই কাজটি চালানোর আগে এজেন্টের প্রয়োজনীয় সংযোগ বা মালিকের অনুমতি দরকার। নিচে এজেন্টের দেওয়া বিস্তারিত কারণ দেওয়া হলো।\\n\\n'+String(result||'কোনো অতিরিক্ত বিবরণ পাওয়া যায়নি।')).slice(0,4000),
      risk_level:mentionsSocialPlatform?'high':'medium',
      requested_payload:{task_id:task.id,agent_name:agent,command:String(task.command||'').slice(0,2000)},
      status:'pending'
