@@ -1,5 +1,6 @@
 import './globals.css';
 import Script from 'next/script';
+import ConsentManager from '../components/ConsentManager';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://veltora-global.vercel.app';
 
@@ -53,6 +54,19 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body className="bg-slate-50 text-slate-900">
+        <Script id="gtm-consent-default" strategy="beforeInteractive">
+          {`window.dataLayer = window.dataLayer || [];
+          window.gtag = window.gtag || function(){window.dataLayer.push(arguments);};
+          window.gtag('consent','default',{
+            analytics_storage:'denied',
+            ad_storage:'denied',
+            ad_user_data:'denied',
+            ad_personalization:'denied',
+            functionality_storage:'granted',
+            security_storage:'granted',
+            wait_for_update:500
+          });`}
+        </Script>
         <noscript>
           <iframe
             src="https://www.googletagmanager.com/ns.html?id=GTM-KCC7PNZ4"
@@ -63,6 +77,7 @@ export default function RootLayout({ children }) {
           />
         </noscript>
         {children}
+        <ConsentManager />
         <Script id="google-tag-manager" strategy="afterInteractive">
           {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
           new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
