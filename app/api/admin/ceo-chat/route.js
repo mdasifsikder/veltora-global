@@ -15,11 +15,11 @@ export async function POST(req) {
 
   let body;
   try { body = await req.json(); } catch { return fail('সঠিক বার্তা পাঠানো হয়নি।'); }
-  const messages = Array.isArray(body?.messages) ? body.messages.slice(-8) : [];
+  const messages = Array.isArray(body?.messages) ? body.messages.slice(-12) : [];
   const safeMessages = messages.filter(m =>
     m && ['user','assistant'].includes(m.role) &&
     typeof m.content === 'string' && m.content.trim().length > 0
-  ).map(m => ({ role: m.role, content: m.content.trim().slice(0, 1200) }));
+  ).map(m => ({ role: m.role, content: m.content.trim().slice(0, 4000) }));
   const audio = body?.audio && typeof body.audio === 'object' ? body.audio : null;
   const allowedAudioTypes = new Set(['audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/wav','audio/aac','audio/flac','audio/3gpp']);
   if (audio) {
