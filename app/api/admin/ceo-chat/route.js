@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../lib/server-admin';
+import geminiRouting from '../../../../lib/gemini-model.cjs';
 
 export const runtime = 'nodejs';
 
@@ -56,10 +57,7 @@ export async function POST(req) {
     };
 
     const transcript = safeMessages.map(m => (m.role === 'user' ? 'মালিক: ' : 'CEO Agent: ') + m.content).join('\n');
-    const model = new GoogleGenerativeAI(key).getGenerativeModel({
-      model: 'gemini-3.5-flash-lite',
-      generationConfig: { maxOutputTokens: 420, temperature: 0.2 }
-    });
+    const client = new GoogleGenerativeAI(key);
     const prompt = [
       'তুমি Veltora Global-এর CEO Operations Agent। মালিকের সঙ্গে বাংলায় স্বাভাবিক, পেশাদার ভয়েস মিটিং করো।',
       'তোমার কাজ হলো বাস্তব ব্যবসার অবস্থা ব্যাখ্যা করা, সমস্যা চিহ্নিত করা, অগ্রাধিকার বলা এবং নিরাপদ পরবর্তী পদক্ষেপ প্রস্তাব করা।',
@@ -74,7 +72,7 @@ export async function POST(req) {
       'CEO Agent-এর পরবর্তী উত্তর:'
     ].join('\n\n');
 
-    const result = await model.generateContent(prompt);
+    const { result } = await geminiRouting.generateContentWithFallback(client, prompt, { maxOutputTokens: 420, temperature: 0.2 });
     const reply = String(result.response.text() || '').trim().slice(0, 3000);
     if (!reply) return fail('CEO Agent থেকে উত্তর পাওয়া যায়নি। আবার চেষ্টা করো।', 502);
     return NextResponse.json({ reply, contextUpdatedAt: new Date().toISOString() });
