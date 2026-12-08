@@ -57,7 +57,7 @@ export async function POST(req) {
 
     const transcript = safeMessages.map(m => (m.role === 'user' ? 'মালিক: ' : 'CEO Agent: ') + m.content).join('\n');
     const model = new GoogleGenerativeAI(key).getGenerativeModel({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash-lite',
       generationConfig: { maxOutputTokens: 420, temperature: 0.2 }
     });
     const prompt = [
