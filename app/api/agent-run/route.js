@@ -42,7 +42,7 @@ Mark every social item as DRAFT — DO NOT PUBLISH AUTOMATICALLY.
 Do not recommend paid ads or paid tools.
 Verified published products: ${JSON.stringify(safeProducts)}
 Outbound affiliate clicks in last 7 days: ${clicks}`;
-   const {result:response}=await geminiRouting.generateContentWithFallback(client,prompt,{maxOutputTokens:1200,temperature:0.3});
+   const {result:response}=await geminiRouting.generateContentWithFallback(client,prompt);
    const generated=String(response.response.text()||'').trim().slice(0,6000);
    if(generated)return {text:generated,mode:'Gemini AI generated draft'};
   }catch(e){
