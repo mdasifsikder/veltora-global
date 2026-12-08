@@ -84,7 +84,6 @@ async function syncJoinedCjDrafts(db){
   return {status:'invalid_credentials',message:'CJ PAT, CID or PID is missing or invalid.'};
  let advertisers=[];
  let productResult=null;
- let lookupFailed=false;
  try{
   const lookupUrl=new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
   lookupUrl.searchParams.set('requestor-cid',cid);
@@ -103,43 +102,23 @@ async function syncJoinedCjDrafts(db){
     epc:Number((cjXmlValue(block,'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/)||[0])[0])||0};
   }).filter(a=>/^\d+$/.test(a.id)&&a.relationship==='joined'&&a.accountStatus==='active');
  }catch(error){
-  lookupFailed=true;
-  // Feed presence alone does not prove a joined relationship. Require CJ
-  // to generate a valid HTTPS click URL for Veltora's configured PID.
+  // Feed presence and generated PID click URLs do not prove an accepted,
+  // active advertiser relationship. Keep these feed candidates research-only.
   const feedResponse=await fetch('https://ads.api.cj.com/query',{
    method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},
-   body:'{ productFeeds: productFeeds(companyId: "'+cid+'") { totalCount count resultList { adId feedName advertiserId productCount advertiserName } } }',
+   body:'{ productFeeds: productFeeds(companyId: "'+cid+'") { totalCount count resultList { adId productCount } } }',
    signal:AbortSignal.timeout(20000),cache:'no-store'
   });
   const feedPayload=await feedResponse.json().catch(()=>({}));
   if(!feedResponse.ok||feedPayload.errors?.length||!feedPayload.data?.productFeeds)
    throw new Error('CJ Advertiser Lookup failed and Product Feed fallback could not load feed summaries.');
   const feeds=feedPayload.data.productFeeds.resultList||[];
-  const rankedFeeds=[...feeds].filter(feed=>/^\d+$/.test(String(feed.adId||''))&&Number(feed.productCount||0)>0)
-   .sort((a,b)=>Number(b.productCount||0)-Number(a.productCount||0));
-  const adIds=rankedFeeds.slice(0,100).map(feed=>String(feed.adId));
-  const scannedFeedCount=adIds.length;
-  const feedByAdvertiser=new Map(feeds.map(feed=>[String(feed.advertiserId||''),feed]));
-  let verified=[];
-  if(adIds.length){
-   const productQuery='{ products: products(companyId: "'+cid+'", adIds: ['+adIds.map(id=>'"'+id+'"').join(', ')+'], limit: 500) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink } } } }';
-   const productResponse=await fetch('https://ads.api.cj.com/query',{
-    method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},
-    body:productQuery,signal:AbortSignal.timeout(30000),cache:'no-store'
-   });
-   const productPayload=await productResponse.json().catch(()=>({}));
-   if(productResponse.ok&&!productPayload.errors?.length&&productPayload.data?.products){
-    verified=(productPayload.data.products.resultList||[]).filter(product=>{
-     try{return new URL(String(product?.linkCode?.clickUrl||'')).protocol==='https:';}catch{return false;}
-    });
-   }
-  }
-  productResult={totalCount:verified.length,resultList:verified,scannedFeedCount};
-  const verifiedIds=new Set(verified.map(product=>String(product.advertiserId||'')));
-  advertisers=[...verifiedIds].filter(id=>/^\d+$/.test(id)).map(id=>({
-   id,name:String(feedByAdvertiser.get(id)?.advertiserName||'CJ advertiser'),
-   relationship:'joined',accountStatus:'active',category:'CJ product feed',epc:0
-  }));
+  const eligibleFeeds=feeds.filter(feed=>/^\\d+$/.test(String(feed.adId||''))&&Number(feed.productCount||0)>0);
+  return {
+   status:'relationship_unverified',joined_advertisers:0,imported:0,skipped:0,
+   eligible_feeds:eligibleFeeds.length,scanned_feeds:Math.min(eligibleFeeds.length,100),
+   message:'CJ Product Feed API shows catalog feeds, but feed presence and generated PID click URLs do not prove an accepted, active advertiser relationship. CJ Advertiser Lookup failed, so no products were imported. Retry when relationship status can be verified.'
+  };
  }
  if(!advertisers.length)return {
   status:lookupFailed?'tracking_link_unverified':'no_joined_advertisers',joined_advertisers:0,imported:0,skipped:0,
