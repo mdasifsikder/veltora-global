@@ -494,6 +494,18 @@ export async function POST(req){
    }else if(agentId==='security-auditor'){
     agent='security-auditor';status='needs_approval';result='Security review requires a separate verified database-policy inspection. No settings were changed.';
    }
+   if(status==='needs_approval'){
+    const {error:approvalError}=await db.from('agent_approval_requests').upsert({
+     task_id:task.id,agent_name:agent,
+     action_type:mentionsSocialPlatform?'social_account_or_publishing':'external_or_unconfigured_action',
+     title:String(task.title||task.command||'এজেন্টের অনুমতি প্রয়োজন').slice(0,180),
+     explanation:String(result||'এই কাজটি করার আগে মালিকের অনুমতি বা প্রয়োজনীয় সংযোগ দরকার।').slice(0,4000),
+     risk_level:mentionsSocialPlatform?'high':'medium',
+     requested_payload:{task_id:task.id,agent_name:agent,command:String(task.command||'').slice(0,2000)},
+     status:'pending'
+    },{onConflict:'task_id',ignoreDuplicates:true});
+    if(approvalError)throw approvalError;
+   }
    const {error:finishError}=await db.from('ai_tasks').update({agent_name:agent,status,result,updated_at:new Date().toISOString()}).eq('id',task.id).eq('status','running');
    if(finishError)throw finishError;
    activeTaskId=null;
