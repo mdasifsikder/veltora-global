@@ -66,3 +66,17 @@ test('quota and network errors are not retried against another model', async () 
   );
   assert.equal(calls, 1);
 });
+
+test('application endpoints do not hardcode the retired Gemini 2.5 Flash model', () => {
+  const fs = require('node:fs');
+  const paths = [
+    '../app/api/chat/route.js',
+    '../app/api/admin/ceo-chat/route.js',
+    '../app/api/agent-run/route.js'
+  ];
+  for (const path of paths) {
+    const source = fs.readFileSync(require('node:path').join(__dirname, path), 'utf8');
+    assert.doesNotMatch(source, /gemini-2\.5-flash/);
+    assert.match(source, /generateContentWithFallback/);
+  }
+});
