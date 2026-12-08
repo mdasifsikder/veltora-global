@@ -3,7 +3,7 @@ import { supabase } from '../../../lib/supabase';
 import marketAvailability from '../../../lib/market-availability.cjs';
 
 export const runtime = 'nodejs';
-const { normalizeCountryCode } = marketAvailability;
+const { normalizeCountryCode, isCurrentAvailableMarket } = marketAvailability;
 
 export async function POST(req) {
   try {
@@ -18,14 +18,14 @@ export async function POST(req) {
     const safe = term.replace(/[%,()]/g, ' ').trim();
     const { data: marketRows, error: marketError } = await supabase
       .from('product_market_availability')
-      .select('product_id,country_code,merchant_destination_url,local_price,currency,delivery_note,verified_at')
+      .select('product_id,country_code,availability_status,merchant_destination_url,local_price,currency,delivery_note,evidence_url,evidence_type,verified_at,expires_at,checkout_url,checkout_embed_enabled')
       .eq('country_code', marketCode)
       .eq('availability_status', 'available')
       .order('verified_at', { ascending: false })
-      .limit(300);
+      .limit(1000);
     if (marketError) return NextResponse.json({ error: 'Country availability search is temporarily unavailable.' }, { status: 503 });
 
-    const marketByProduct = new Map((marketRows || []).map(row => [row.product_id, row]));
+    const marketByProduct = new Map((marketRows || []).filter(row => isCurrentAvailableMarket(row)).map(row => [row.product_id, row]));
     const ids = [...marketByProduct.keys()];
     if (!ids.length) return NextResponse.json({ products: [], market_code: marketCode });
 
@@ -34,11 +34,11 @@ export async function POST(req) {
       .select('id,title,description,category,image_url,partner_name,is_published')
       .eq('is_published', true)
       .in('id', ids)
-      .ilike('title', '%' + safe + '%')
-      .limit(30);
+      .limit(1000);
     if (error) return NextResponse.json({ error: 'Catalog search unavailable.' }, { status: 503 });
 
-    const products = (data || []).map(product => {
+    const terms = safe.toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+    const products = (data || []).filter(product => terms.every(word => [product.title, product.description, product.category, product.partner_name].some(value => String(value || '').toLocaleLowerCase().includes(word)))).slice(0, 30).map(product => {
       const market = marketByProduct.get(product.id);
       return {
         ...product,
