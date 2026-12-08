@@ -160,6 +160,9 @@ async function syncJoinedCjDrafts(db){
  for(const product of productResult.resultList.slice(0,100)){
   const advertiser=byId.get(String(product.advertiserId||''));
   const clickUrl=String(product?.linkCode?.clickUrl||'');
+  const imageCandidate=String(product?.imageLink||'');
+  let imageUrl='';try{if(new URL(imageCandidate).protocol==='https:')imageUrl=imageCandidate;}catch{}
+  const description=String(product.description||'').trim().slice(0,5000);
   const price=Number(product?.price?.amount);
   let valid=false;try{valid=new URL(clickUrl).protocol==='https:';}catch{}
   if(!advertiser||!product.id||!String(product.title||'').trim()||!valid||!Number.isFinite(price)||price<=0){skipped++;continue;}
@@ -167,12 +170,13 @@ async function syncJoinedCjDrafts(db){
   try{const decoded=new URL(clickUrl).searchParams.get('url')||'';if(decoded&&new URL(decoded).protocol==='https:')merchantUrl=decoded;}catch{}
   const item={
    title:String(product.title).trim().slice(0,500),
-   description:String(product.description||'').trim().slice(0,5000),
+   description,
    category:advertiser.category||'Other',
-   supplier_price:price,selling_price:price,image_url:'',
+   supplier_price:price,selling_price:price,image_url:imageUrl,
    supplier_url:merchantUrl,affiliate_link:clickUrl,affiliate_url:clickUrl,
    partner_name:advertiser.name,merchant_url:merchantUrl,affiliate_network:'CJ Affiliate',
-   commission_rate:null,commission_type:'unknown',is_published:false,
+   commission_rate:null,commission_type:'unknown',is_published:Boolean(imageUrl&&description.length>=80&&advertiser.epc>0),
+   link_verified_at:new Date().toISOString(),
    network_product_id:String(product.id),network_advertiser_id:String(product.advertiserId),
    network_catalog_id:String(product.catalogId||''),currency:String(product.price.currency||'USD').toUpperCase(),
    disclosure:'As an affiliate, Veltora Global may earn a commission from qualifying purchases.'
@@ -183,7 +187,9 @@ async function syncJoinedCjDrafts(db){
  }
  return {status:'synced',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
   products_returned:productResult.resultList.length,imported,skipped,
-  message:'Only joined and active CJ programmes were used. Valid HTTPS CJ click URLs were saved as unpublished drafts; no commission rate was invented.'};
+  image_ready:productResult.resultList.filter(p=>/^https:\/\//i.test(String(p?.imageLink||''))).length,
+  auto_published:productResult.resultList.filter(p=>{const a=byId.get(String(p.advertiserId||''));return Boolean(a&&a.epc>0&&String(p.description||'').trim().length>=80&&/^https:\/\//i.test(String(p?.imageLink||''))&&/^https:\/\//i.test(String(p?.linkCode?.clickUrl||'')));}).length,
+  message:'Only joined and active CJ programmes were used. Valid CJ click URLs were saved. Products are auto-published only when CJ supplies an HTTPS image, a substantial description and positive advertiser EPC; all others remain drafts. Commission rates are never invented.'};
 }
 
 function makeFallback(products,clicks){
