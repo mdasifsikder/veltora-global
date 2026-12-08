@@ -1,7 +1,7 @@
 -- Durable owner approval inbox for actions agents cannot safely perform autonomously.
 CREATE TABLE IF NOT EXISTS public.agent_approval_requests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  task_id uuid REFERENCES public.ai_tasks(id) ON DELETE SET NULL,
+  task_id bigint REFERENCES public.ai_tasks(id) ON DELETE SET NULL,
   agent_name text NOT NULL DEFAULT 'ceo-orchestrator',
   action_type text NOT NULL DEFAULT 'external_action',
   title text NOT NULL,
