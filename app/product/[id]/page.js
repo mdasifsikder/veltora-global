@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { adminDb } from "../../../lib/server-admin";
+import ProductAnalytics from "../../../components/ProductAnalytics";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -46,6 +47,7 @@ export default async function ProductDetailPage({ params }) {
   const embedded = product.checkout_embed_enabled === true && /^https:\/\//i.test(product.checkout_url || "");
   return (
     <main className="min-h-screen bg-[#fafaf9] text-slate-900">
+      <ProductAnalytics product={product} />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
           <a href="/" className="text-lg font-black tracking-tight">VELTORA<span className="text-blue-600">.</span><span className="ml-1 text-[10px] tracking-widest text-slate-400">GLOBAL</span></a>
