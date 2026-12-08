@@ -13,11 +13,36 @@ export default function CjCatalogDiscoveryPage() {
   const [relationship, setRelationship] = useState('joined');
   const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);
+  const [prospects, setProspects] = useState([]);
+  const [prospectMeta, setProspectMeta] = useState(null);
+  const [prospectBusy, setProspectBusy] = useState(false);
+
+  const loadProspects = async (refresh = false) => {
+    setProspectBusy(true);
+    try {
+      const response = await fetch('/api/admin/networks/cj/prospects', {
+        method: refresh ? 'POST' : 'GET',
+        headers: { 'Content-Type': 'application/json' },
+        body: refresh ? JSON.stringify({}) : undefined
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Could not load CJ opportunities.');
+      setProspects(payload.prospects || []);
+      setProspectMeta(refresh ? (payload.discovery || payload) : payload);
+      return payload;
+    } catch (err) {
+      setError(err.message || 'Could not load CJ opportunities.');
+      return null;
+    } finally {
+      setProspectBusy(false);
+    }
+  };
 
   useEffect(() => {
     fetch('/api/auth').then(response => response.json()).then(async data => {
       setAuthenticated(Boolean(data.authenticated));
       if (data.authenticated) {
+        await loadProspects(false);
         setBusy(true);
         try {
           const response = await fetch('/api/admin/networks/cj/discover', {
@@ -94,6 +119,37 @@ export default function CjCatalogDiscoveryPage() {
           <button onClick={() => discover(1, 'joined')} disabled={busy} className={`rounded-lg px-4 py-2 text-sm font-semibold ${relationship === 'joined' ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-white'}`}>My joined advertisers</button>
           <button onClick={() => discover(page, relationship)} disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-sm"><RefreshCw size={14} className={busy ? 'animate-spin' : ''}/>{busy ? 'Loading CJ…' : 'Refresh'}</button>
         </div>
+      </section>
+      <section className="rounded-2xl border border-indigo-800/60 bg-slate-900 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-bold">Daily CJ advertiser opportunities</h2>
+            <p className="mt-1 text-xs text-slate-400">Saved prospect list, ranked by a transparent rule-based score. This is not an approval or an AI prediction.</p>
+          </div>
+          <button onClick={() => loadProspects(true)} disabled={prospectBusy} className="rounded-lg bg-indigo-500 px-4 py-2 text-xs font-bold disabled:opacity-50">
+            {prospectBusy ? 'Scanning CJ…' : 'Run discovery now'}
+          </button>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <div className="rounded-lg bg-slate-800 p-3"><p className="text-[11px] text-slate-400">Saved prospects</p><p className="mt-1 text-xl font-bold">{Number(prospectMeta?.total_saved || 0).toLocaleString()}</p></div>
+          <div className="rounded-lg bg-slate-800 p-3"><p className="text-[11px] text-slate-400">CJ matching advertisers</p><p className="mt-1 text-xl font-bold">{Number(prospectMeta?.total_matched || 0).toLocaleString()}</p></div>
+          <div className="rounded-lg bg-slate-800 p-3"><p className="text-[11px] text-slate-400">Last discovery</p><p className="mt-1 text-xs font-semibold">{prospectMeta?.last_run_at ? new Date(prospectMeta.last_run_at).toLocaleString() : 'Not run yet'}</p></div>
+        </div>
+        <div className="mt-3 divide-y divide-slate-800">
+          {prospects.map(item => <div key={item.advertiser_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">{item.advertiser_name || 'CJ advertiser'} <span className="text-[10px] font-normal text-slate-500">· {item.advertiser_id}</span></p>
+              <p className="mt-1 text-[11px] text-slate-400">{(item.category || []).join(' · ') || 'Category not supplied'} · {item.account_status || 'Status not supplied'} · 3-month EPC: {item.three_month_epc ?? 'Not supplied'}</p>
+              <p className="mt-1 text-[10px] text-slate-500">{item.priority_reason}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="rounded bg-indigo-950 px-2 py-1 text-xs font-bold text-indigo-200">Score {item.priority_score}/100</span>
+              {item.program_url && <a href={item.program_url} target="_blank" rel="noreferrer" className="rounded-lg bg-amber-400 px-3 py-2 text-[11px] font-bold text-slate-950">Open CJ programme</a>}
+            </div>
+          </div>)}
+          {!prospects.length && <p className="py-3 text-xs text-slate-400">No saved prospects yet. Run discovery now or wait for the daily scheduled agent.</p>}
+        </div>
+        <p className="mt-3 text-[10px] leading-5 text-slate-500">The daily agent scans five 100-record CJ pages per run and rotates its page cursor to cover the full catalogue over time. Prospects remain research-only: no application is submitted, no programme is marked approved, and no non-joined product is imported.</p>
       </section>
       {error && <div className="rounded-xl border border-red-900 bg-red-950/50 p-3 text-sm text-red-300">{error}</div>}
       {result && <>
