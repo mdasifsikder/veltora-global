@@ -5,6 +5,13 @@ import Script from 'next/script';
 export default function AdSenseBanner(){
  const [config,setConfig]=useState(null);
  const [scriptReady,setScriptReady]=useState(false);
+ const [adsAllowed,setAdsAllowed]=useState(false);
+ useEffect(()=>{
+  const readChoice=()=>{try{setAdsAllowed(localStorage.getItem('veltora_privacy_choice')==='all');}catch{setAdsAllowed(false);}};
+  readChoice();
+  window.addEventListener('veltora-consent-updated',readChoice);
+  return()=>window.removeEventListener('veltora-consent-updated',readChoice);
+ },[]);
  useEffect(()=>{
   let active=true;
   fetch('/api/ad-config',{cache:'no-store'})
@@ -14,10 +21,10 @@ export default function AdSenseBanner(){
   return()=>{active=false;};
  },[]);
  useEffect(()=>{
-  if(!config||!scriptReady)return;
+  if(!config||!scriptReady||!adsAllowed)return;
   try{(window.adsbygoogle=window.adsbygoogle||[]).push({});}catch{}
- },[config,scriptReady]);
- if(!config)return null;
+ },[config,scriptReady,adsAllowed]);
+ if(!config||!adsAllowed)return null;
  return <aside aria-label="Sponsored" className="flex w-full max-w-[336px] items-center gap-2">
   <span className="shrink-0 text-[9px] font-medium uppercase tracking-wider text-slate-400">Ad</span>
   <div className="min-w-0 flex-1 overflow-hidden">
