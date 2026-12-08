@@ -27,8 +27,14 @@ export function middleware(request) {
     return hardenPrivateResponse(NextResponse.rewrite(destination));
   }
 
-  // Never expose the conventional Admin route, even as a login-page hint.
-  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+  // Keep the conventional /admin entry available as a hardened login page.
+  // The owner UI still requires the signed HttpOnly admin session for every API.
+  if (pathname === '/admin') {
+    return hardenPrivateResponse(NextResponse.next());
+  }
+
+  // Do not expose arbitrary paths beneath the admin namespace.
+  if (pathname.startsWith('/admin/')) {
     return hardenPrivateResponse(new NextResponse('Not Found', { status: 404 }));
   }
 

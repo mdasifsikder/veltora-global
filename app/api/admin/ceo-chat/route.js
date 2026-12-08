@@ -20,8 +20,17 @@ export async function POST(req) {
     m && ['user','assistant'].includes(m.role) &&
     typeof m.content === 'string' && m.content.trim().length > 0
   ).map(m => ({ role: m.role, content: m.content.trim().slice(0, 1200) }));
-  if (!safeMessages.length || safeMessages[safeMessages.length - 1].role !== 'user') {
-    return fail('প্রথমে তোমার প্রশ্ন বা কথা পাঠাও।');
+  const audio = body?.audio && typeof body.audio === 'object' ? body.audio : null;
+  const allowedAudioTypes = new Set(['audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/wav','audio/aac','audio/flac','audio/3gpp']);
+  if (audio) {
+    if (typeof audio.data !== 'string' || !audio.data || audio.data.length > 3_500_000) {
+      return fail('ভয়েস রেকর্ডিং খালি বা সীমার বেশি। ছোট করে আবার রেকর্ড করো।', 413);
+    }
+    if (!allowedAudioTypes.has(String(audio.mimeType || '').split(';')[0].toLowerCase())) {
+      return fail('এই অডিও ফরম্যাটটি সমর্থিত নয়। আবার মাইক্রোফোনে রেকর্ড করো।', 415);
+    }
+  } else if (!safeMessages.length || safeMessages[safeMessages.length - 1].role !== 'user') {
+    return fail('প্রথমে তোমার প্রশ্ন লিখে পাঠাও অথবা মাইক্রোফোনে বলো।');
   }
 
   const key = process.env.GEMINI_API_KEY;
@@ -72,10 +81,37 @@ export async function POST(req) {
       'CEO Agent-এর পরবর্তী উত্তর:'
     ].join('\n\n');
 
-    const { result } = await geminiRouting.generateContentWithFallback(client, prompt, { maxOutputTokens: 420, temperature: 0.2 });
-    const reply = String(result.response.text() || '').trim().slice(0, 3000);
+    let reply = '';
+    let voiceTranscript = '';
+    if (audio) {
+      const audioPrompt = [
+        'The attached audio is the owner speaking to Veltora Global CEO Agent, usually in Bengali.',
+        'First accurately transcribe the speech in its original language. Then answer the owner naturally in Bengali using the business context and previous conversation below.',
+        'If speech is unclear, do not guess; say so in the reply.',
+        'Return ONLY valid JSON with exactly two string fields: transcript and reply.',
+        'BUSINESS CONTEXT AND INSTRUCTIONS:',
+        prompt
+      ].join('\\n\\n');
+      const { result } = await geminiRouting.generateContentWithFallback(
+        client,
+        [{ inlineData: { mimeType: String(audio.mimeType).split(';')[0].toLowerCase(), data: audio.data } }, { text: audioPrompt }],
+        { maxOutputTokens: 720, temperature: 0.2, responseMimeType: 'application/json' }
+      );
+      const raw = String(result.response.text() || '').trim();
+      try {
+        const parsed = JSON.parse(raw.replace(/^\x60\x60\x60(?:json)?\s*/i, '').replace(/\s*\x60\x60\x60$/, ''));
+        voiceTranscript = String(parsed.transcript || '').trim().slice(0, 1200);
+        reply = String(parsed.reply || '').trim().slice(0, 3000);
+      } catch {
+        throw new Error('ভয়েসের উত্তরটি সঠিকভাবে তৈরি হয়নি। আবার ছোট করে বলো।');
+      }
+      if (!voiceTranscript) throw new Error('মাইক্রোফোনের কথা পরিষ্কার বোঝা যায়নি। আরেকবার বলো।');
+    } else {
+      const { result } = await geminiRouting.generateContentWithFallback(client, prompt, { maxOutputTokens: 420, temperature: 0.2 });
+      reply = String(result.response.text() || '').trim().slice(0, 3000);
+    }
     if (!reply) return fail('CEO Agent থেকে উত্তর পাওয়া যায়নি। আবার চেষ্টা করো।', 502);
-    return NextResponse.json({ reply, contextUpdatedAt: new Date().toISOString() });
+    return NextResponse.json({ reply, transcript: voiceTranscript, contextUpdatedAt: new Date().toISOString() });
   } catch (error) {
     return fail(String(error?.message || 'CEO মিটিং সাময়িকভাবে কাজ করছে না।').slice(0, 500), 502);
   }
