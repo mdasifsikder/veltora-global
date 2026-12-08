@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../lib/server-admin';
 import geminiRouting from '../../../../lib/gemini-model.cjs';
+import agentRouting from '../../../../lib/agent-routing.cjs';
 
 export const runtime = 'nodejs';
 
@@ -111,7 +112,37 @@ export async function POST(req) {
       reply = String(result.response.text() || '').trim().slice(0, 3000);
     }
     if (!reply) return fail('CEO Agent থেকে উত্তর পাওয়া যায়নি। আবার চেষ্টা করো।', 502);
-    return NextResponse.json({ reply, transcript: voiceTranscript, contextUpdatedAt: new Date().toISOString() });
+        let delegatedTasks = [];
+    const latestOwnerMessage = [...safeMessages].reverse().find(m => m.role === 'user')?.content || '';
+    const actionIntent = /(?:\\b(?:do|fix|build|run|research|check|audit|launch|complete|handle|start|organize)\\b|করো|করুন|করে দাও|ঠিক কর|সমাধান কর|চালু কর|শুরু কর|কাজ শুরু|কাজগুলো কর|যা বাকি|সবকিছু|সমস্ত কাজ|এগিয়ে নাও)/i.test(latestOwnerMessage);
+    const isQuestionOnly = /(?:কি করব|কী করব|কিভাবে|কীভাবে|কেন|কোনটা|কত টাকা|সম্ভব কি|পারব কি|করতে হবে কি|should i|how do i|what is|why is)\\s*[?؟]?$/i.test(latestOwnerMessage.trim());
+    if (actionIntent && !isQuestionOnly && latestOwnerMessage.trim().length >= 8) {
+      const broadMission = /(?:সবকিছু|সমস্ত কাজ|পুরো ব্যবসা|পুরো সাইট|যা বাকি|এন্ড.?টু.?এন্ড|everything|all remaining|whole business)/i.test(latestOwnerMessage);
+      const specialistJobs = broadMission ? [
+        ['product-research','Owner mission: verified product sourcing','Run CJ joined+active advertiser sync, diagnose skipped product reasons, and create only complete unpublished drafts. Never publish.'],
+        ['market-research','Owner mission: partner readiness','Review actual network accounts and saved advertiser prospects; report realistic approved-program next steps. Do not apply or contact brands.'],
+        ['affiliate-auditor','Owner mission: affiliate tracking audit','Audit every existing product tracking URL and report exact invalid/missing destinations. Read-only.'],
+        ['catalog-manager','Owner mission: catalog integrity','Audit product drafts and published catalog fields, duplicates and missing required evidence. Do not publish.'],
+        ['analytics-agent','Owner mission: analytics baseline','Sync official CJ commission records and report clicks, conversions and approved commission only.'],
+        ['seo-agent','Owner mission: SEO readiness','Audit live site technical SEO and available catalog metadata; make no unsupported product claims.'],
+        ['content-agent','Owner mission: factual content readiness','Prepare drafts only from verified published product facts; do not invent product content.'],
+        ['marketing-agent','Owner mission: free organic growth plan','Prepare free organic growth actions from verified facts and current measured clicks; no paid spend or auto-posting.'],
+        ['ceo-orchestrator','Owner mission: cross-agent operations report','Review all current task results, blockers and specialist outputs; provide one prioritized operations report. Read-only.']
+      ] : [[
+        agentRouting.resolveAgentId('ceo-orchestrator', latestOwnerMessage, {
+          configuredAgentIds: new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','affiliate-auditor','catalog-manager','analytics-agent','ceo-orchestrator'])
+        }),
+        'Owner-directed specialist task',
+        latestOwnerMessage.trim().slice(0, 3000)
+      ]];
+      const rows = specialistJobs.filter(([agentId]) => context && agentId).map(([agentId,title,command]) => ({
+        title, command, agent_name: agentId, status: 'queued'
+      }));
+      const { data: queued, error: queueError } = await db.from('ai_tasks').insert(rows).select('id,title,agent_name,status');
+      if (queueError) throw new Error('CEO task delegation failed: ' + queueError.message);
+      delegatedTasks = queued || [];
+    }
+    return NextResponse.json({ reply, transcript: voiceTranscript, contextUpdatedAt: new Date().toISOString(), delegatedTasks, taskDelegated: delegatedTasks.length > 0 });
   } catch (error) {
     return fail(String(error?.message || 'CEO মিটিং সাময়িকভাবে কাজ করছে না।').slice(0, 500), 502);
   }
