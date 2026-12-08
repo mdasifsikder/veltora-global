@@ -9,6 +9,7 @@ import { syncCjCommissions } from '../../../lib/server-cj-commissions';
 import retryPolicy from '../../../lib/agent-retry-policy.cjs';
 import geminiRouting from '../../../lib/gemini-model.cjs';
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
+import agentRouting from '../../../lib/agent-routing.cjs';
 
 export const runtime='nodejs';
 
@@ -23,21 +24,17 @@ async function authorized(req){
 async function buildMarketingDraft(products,clicks){
  const key=process.env.GEMINI_API_KEY;
  const safeProducts=products.slice(0,12).map(p=>({
-  title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),seller:p.partner_name||'Partner seller'
+  title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),seller:p.partner_name||'Partner seller',market_eligibility:'UNVERIFIED — country-specific delivery/availability evidence is not present in the current product record'
  }));
  if(key){
   try{
    const client=new GoogleGenerativeAI(key);
-   const prompt=`You are Veltora Global's organic growth strategist for a US-focused affiliate discovery storefront.
+   const prompt=`You are Veltora Global's international, multi-market organic growth strategist. Veltora serves visitors in multiple countries; never treat Bangladesh as the only market or assume one product is deliverable worldwide.
 Create a practical daily marketing pack using ONLY the verified product facts below.
-Do not invent prices, discounts, ratings, reviews, shipping promises, product benefits, availability, certifications, or seller claims.
+Do not invent prices, discounts, ratings, reviews, shipping promises, product benefits, availability, certifications, seller claims, local taxes, delivery times, or country eligibility.
 Do not claim Veltora sells or fulfils products. The partner seller handles checkout and delivery.
-Write in natural US English. Include:
-1) today's growth objective and target audience;
-2) one SEO title (max 60 chars) and meta description (max 155 chars);
-3) one ready-to-review Instagram/Facebook caption with a clear CTA and relevant hashtags;
-4) a 20-second short-video script;
-5) three organic actions for today and a simple KPI to watch.
+IMPORTANT MARKET RULE: the current product facts do not include verified country-by-country shipping eligibility. Explicitly mark product market availability as UNVERIFIED; do not recommend promoting a product as deliverable in a particular country unless an approved merchant/network source has confirmed it. You may propose country-market research as a hypothesis, but label it UNVERIFIED and never show it as product availability.
+Prepare an international plan: (1) global growth objective and country-market research priorities; (2) list the exact market evidence still needed for each product (eligible countries, local currency/price, merchant destination and restrictions); (3) English master SEO title and meta description; (4) region-specific localization drafts only when a real target market and language are supplied, otherwise label localization as pending; (5) social and short-video drafts that make no unsupported shipping or availability claims; (6) three free organic traffic actions and measurable KPIs.
 Mark every social item as DRAFT — DO NOT PUBLISH AUTOMATICALLY.
 Do not recommend paid ads or paid tools.
 Verified published products: ${JSON.stringify(safeProducts)}
@@ -255,11 +252,11 @@ export async function POST(req){
   // Durable daily work queue: every enabled, ready agent receives one scoped task per day.
   // The worker only executes capabilities implemented below; external account actions remain gated.
   const dailyJobs=[
-   {id:'market-research',title:'Daily Partner & Network Readiness Review',command:'Affiliate partner recruitment planner: review current network account statuses, partner readiness and catalog opportunities. Prepare factual next-step recommendations and outreach draft. Do not contact brands or submit applications.'},
-   {id:'product-research',title:'Daily Product Opportunity & Quality Review',command:'Execute the connected CJ workflow: discover non-joined advertiser prospects, sync joined and active advertiser products, save provider-issued HTTPS tracking links and images, and publish only products that pass the configured evidence gate. Report imported, updated, published, draft and skipped counts. Never claim demand/trend evidence unless a real source supplies it.'},
+   {id:'market-research',title:'Daily Partner & Network Readiness Review',command:'Affiliate partner recruitment planner: review global network account statuses, new advertiser prospects from all available markets, partner readiness and catalog opportunities. Prepare factual next-step recommendations and outreach drafts. Do not contact brands or submit applications.'},
+   {id:'product-research',title:'Daily Product Opportunity & Quality Review',command:'Execute the connected CJ workflow: discover new non-joined advertiser prospects across the worldwide CJ catalogue, sync joined and active advertiser product feeds, save provider-issued HTTPS tracking links and images, and create unpublished drafts only. Check whether country-by-country merchant delivery eligibility, local price/currency and destination evidence are available; mark missing evidence as UNVERIFIED. Never infer shipping eligibility from advertiser headquarters, advertiser country or feed currency. Report discoveries, imports, drafts, verified markets, unknown markets and skipped counts. Never publish automatically.'},
    {id:'seo-agent',title:'Daily SEO Catalog Audit',command:'SEO audit: review published product metadata, descriptions, images and affiliate destination readiness. Provide actionable recommendations; do not change records.'},
    {id:'content-agent',title:'Daily Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
-   {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'Daily marketing growth review: prepare SEO, social and organic campaign drafts from verified published products and measured clicks. Do not publish or spend money.'},
+   {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'International daily growth review: prepare global and country-specific SEO, localization and organic campaign drafts from verified published product facts and measured clicks. Use country-specific shipping/availability only when a provider or merchant source verifies it; otherwise label the market UNVERIFIED and do not claim the product ships there. Do not publish or spend money.'},
    {id:'affiliate-auditor',title:'Daily Affiliate Destination Audit',command:'Affiliate link audit: inspect product affiliate destinations and identify missing or invalid HTTPS links. Read-only; do not alter product records.'},
    {id:'catalog-manager',title:'Daily Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
    {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
@@ -301,21 +298,9 @@ export async function POST(req){
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
    const configuredAgentIds=new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','affiliate-auditor','catalog-manager','analytics-agent','ceo-orchestrator']);
-   let agentId=configuredAgentIds.has(task.agent_name)?task.agent_name:'ceo-orchestrator';
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
-   if(!configuredAgentIds.has(task.agent_name)){
-   if(mentionsSocialPlatform&&requestsSocialAccount)agentId='social-agent';
-   else if(/affiliate partner|brand partnership|market research|recruitment|partner recruitment/.test(command))agentId='market-research';
-   else if(/product research|research products|product opportunities|find products/.test(command))agentId='product-research';
-   else if(/seo audit|seo review|search optimization|search engine/.test(command))agentId='seo-agent';
-   else if(/content draft|write content|blog draft|product copy/.test(command))agentId='content-agent';
-   else if(/marketing|campaign|seo|social|content|growth/.test(command))agentId='marketing-agent';
-   else if(/affiliate|tracking link|deep link|link audit|link check/.test(command))agentId='affiliate-auditor';
-   else if(/catalog|product inventory|product report/.test(command))agentId='catalog-manager';
-   else if(/click|traffic|analytics|performance report/.test(command))agentId='analytics-agent';
-   else if(/security|permission|privacy|rls/.test(command))agentId='security-auditor';
-   }
+   const agentId=agentRouting.resolveAgentId(task.agent_name,command,{mentionsSocialPlatform,requestsSocialAccount,configuredAgentIds});
    const control=settings.get(agentId);
    if(!control||!control.enabled||control.integration_status!=='ready'){
     agent=control?.id||agentId;
