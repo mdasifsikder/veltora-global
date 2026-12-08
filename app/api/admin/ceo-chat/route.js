@@ -23,7 +23,7 @@ export async function POST(req) {
   const audio = body?.audio && typeof body.audio === 'object' ? body.audio : null;
   const allowedAudioTypes = new Set(['audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/wav','audio/aac','audio/flac','audio/3gpp']);
   if (audio) {
-    if (typeof audio.data !== 'string' || !audio.data || audio.data.length > 5_000_000) {
+    if (typeof audio.data !== 'string' || !audio.data || audio.data.length > 3_500_000) {
       return fail('ভয়েস রেকর্ডিং খালি বা ৫ MB সীমার বেশি। ছোট করে আবার রেকর্ড করো।', 413);
     }
     if (!allowedAudioTypes.has(String(audio.mimeType || '').split(';')[0].toLowerCase())) {
@@ -99,7 +99,7 @@ export async function POST(req) {
       );
       const raw = String(result.response.text() || '').trim();
       try {
-        const parsed = JSON.parse(raw.replace(/^\\u0060\\u0060\\u0060(?:json)?\\s*/i, '').replace(/\\s*\\u0060\\u0060\\u0060$/, ''));
+        const parsed = JSON.parse(raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, ''));
         voiceTranscript = String(parsed.transcript || '').trim().slice(0, 1200);
         reply = String(parsed.reply || '').trim().slice(0, 3000);
       } catch {
