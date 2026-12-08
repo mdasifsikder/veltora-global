@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 function normalizePanelPath(value) {
   const segment = String(value || '').trim();
-  if (!segment || segment.length < 24 || segment.length > 120 || segment.includes('/') || !/^[a-zA-Z0-9_-]+$/.test(segment)) return '';
+  if (!segment || segment.length < 32 || segment.length > 120 || segment.includes('/') || !/^[a-zA-Z0-9_-]+$/.test(segment)) return '';
   return '/' + segment;
 }
 
@@ -20,17 +20,21 @@ export function middleware(request) {
   const pathname = request.nextUrl.pathname;
   const panelPath = normalizePanelPath(process.env.ADMIN_PANEL_PATH);
 
+  // Only the private, high-entropy owner URL may reach the Admin UI.
   if (panelPath && (pathname === panelPath || pathname.startsWith(panelPath + '/'))) {
     const destination = request.nextUrl.clone();
     destination.pathname = '/admin' + pathname.slice(panelPath.length);
     return hardenPrivateResponse(NextResponse.rewrite(destination));
   }
 
-  if (
-    pathname === '/admin' || pathname.startsWith('/admin/') ||
-    pathname === '/owner-networks' || pathname.startsWith('/owner-networks/')
-  ) {
-    return hardenPrivateResponse(NextResponse.next());
+  // Never expose the conventional Admin route, even as a login-page hint.
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return hardenPrivateResponse(new NextResponse('Not Found', { status: 404 }));
+  }
+
+  // Owner-only affiliate controls are also non-indexable and non-cacheable.
+  if (pathname === '/owner-networks' || pathname.startsWith('/owner-networks/')) {
+    return hardenPrivateResponse(new NextResponse('Not Found', { status: 404 }));
   }
 
   if (
@@ -40,6 +44,7 @@ export function middleware(request) {
     const response = NextResponse.next();
     response.headers.set('Cache-Control', 'private, no-store, max-age=0');
     response.headers.set('X-Content-Type-Options', 'nosniff');
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     return response;
   }
 
