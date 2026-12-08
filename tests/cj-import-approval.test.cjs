@@ -27,3 +27,15 @@ test('CJ catalog UI describes imports as unpublished drafts', () => {
   assert.match(source, /Import joined products as unpublished drafts/);
   assert.match(source, /create unpublished drafts/);
 });
+
+
+test('CJ feed fallback never infers an accepted relationship from feed presence or a PID click URL', () => {
+  const scheduled = read('app/api/agent-run/route.js');
+  const manual = read('app/api/admin/networks/cj/import/route.js');
+  assert.match(scheduled, /status:'relationship_unverified'/);
+  assert.match(scheduled, /feed presence and generated PID click URLs do not prove an accepted, active advertiser relationship/i);
+  assert.doesNotMatch(scheduled, /relationship:'joined',accountStatus:'active',category:'CJ product feed'/);
+  assert.match(manual, /CJ feed availability only; relationship unverified/);
+  assert.match(manual, /Product feed availability does not prove that Veltora has an accepted, active advertiser relationship/i);
+  assert.doesNotMatch(manual, /relationship: 'joined', accountStatus: 'active'/);
+});
