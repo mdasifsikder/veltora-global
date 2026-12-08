@@ -23,7 +23,7 @@ export async function GET(req, { params }) {
     const db = adminDb();
     const { data: market, error: marketError } = await db
       .from('product_market_availability')
-      .select('product_id,country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,verified_at,expires_at,currency,checkout_embed_enabled')
+      .select('product_id,country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,verified_at,expires_at,currency,checkout_embed_enabled,checkout_url')
       .eq('product_id', id)
       .eq('country_code', marketCode)
       .eq('availability_status', 'available')
