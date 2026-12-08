@@ -148,7 +148,7 @@ async function syncJoinedCjDrafts(db){
  const selected=advertisers.sort((a,b)=>b.epc-a.epc).slice(0,20);
  const partnerIds=selected.map(a=>'"'+a.id+'"').join(', ');
  if(!productResult){
-  const query='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } } } }';
+  const query='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink } } } }';
   const response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:query,signal:AbortSignal.timeout(25000),cache:'no-store'});
   const payload=await response.json().catch(()=>({}));
   if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList))
