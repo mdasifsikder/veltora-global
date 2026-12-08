@@ -13,6 +13,10 @@ export default async function sitemap() {
     ["/policies", "monthly", 0.5],
     ["/privacy", "yearly", 0.3],
     ["/terms", "yearly", 0.3],
+    ["/guides", "monthly", 0.7],
+    ["/guides/product-research", "monthly", 0.7],
+    ["/guides/compare-sellers", "monthly", 0.7],
+    ["/guides/shop-safely", "monthly", 0.7],
   ];
   const entries = staticRoutes.map(([path, changeFrequency, priority]) => ({
     url: base + path,
