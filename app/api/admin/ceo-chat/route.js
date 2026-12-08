@@ -29,10 +29,10 @@ export async function POST(req) {
   try {
     const db = adminDb();
     const [products, networks, clicks, conversions, tasks, approvals] = await Promise.all([
-      db.from('products').select('id,is_published', { count: 'exact' }),
+      db.from('products').select('id,is_published', { count: 'exact' }).limit(2000),
       db.from('affiliate_network_accounts').select('id,status,enabled'),
       db.from('affiliate_clicks').select('id', { count: 'exact', head: true }),
-      db.from('affiliate_conversions').select('id,status,commission_amount,currency', { count: 'exact' }),
+      db.from('affiliate_conversions').select('id,status,commission_amount,currency', { count: 'exact' }).limit(5000),
       db.from('ai_tasks').select('title,status,agent_name,result,updated_at').order('updated_at', { ascending: false }).limit(8),
       db.from('agent_approval_requests').select('id,status,risk_level,agent_name,title,requested_at').eq('status','pending').order('requested_at',{ascending:false}).limit(10)
     ]);
