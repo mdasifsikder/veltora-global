@@ -115,7 +115,7 @@ export async function POST() {
       let verifiedProducts = [];
       if (adIds.length) {
         try {
-          const previewData = await cjGraphql(pat, '{ products: products(companyId: "'+cid+'", adIds: ['+adIds.map(id => '"'+id+'"').join(', ')+'], limit: 500) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } } } }');
+          const previewData = await cjGraphql(pat, '{ products: products(companyId: "'+cid+'", adIds: ['+adIds.map(id => '"'+id+'"').join(', ')+'], limit: 500) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink } } } }');
           verifiedProducts = (previewData?.products?.resultList || []).filter(product => {
             try { return new URL(String(product?.linkCode?.clickUrl || '')).protocol === 'https:'; } catch { return false; }
           }).map(product => ({
@@ -166,7 +166,7 @@ export async function POST() {
           description
           price { amount currency }
           linkCode(pid: "${pid}") { clickUrl }
-          ... on Shopping { imageLink } ... on Shopping { imageLink }
+          ... on Shopping { imageLink }
         }
       }
     }`;
