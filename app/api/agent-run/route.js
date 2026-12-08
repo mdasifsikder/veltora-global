@@ -388,7 +388,7 @@ export async function POST(req){
      'Commission ledger: '+conversions.length+' total records; '+approved.length+' approved; '+pending.length+' pending; '+rejected.length+' rejected.',
      'Net approved USD commission recorded (including provider corrections): $'+approvedUsd.toFixed(2)+'.',
      'Only accepted/locked/closed transactions count as approved. Pending transactions are not withdrawable income; actual payout timing and withdrawals remain controlled by CJ.'
-    ].join('\\n');
+    ].join('\n');
    }else if(agentId==='ceo-orchestrator'){
     agent='ceo-orchestrator';
     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
