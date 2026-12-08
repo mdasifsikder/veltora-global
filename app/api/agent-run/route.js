@@ -3,7 +3,8 @@ import { cookies } from 'next/headers';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
-import { discoverCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
+import { discoverCjAdvertiserProspects, listCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
+import { buildCjProspectSummary } from '../../../lib/cj-prospect-report.cjs';
 import { syncCjCommissions } from '../../../lib/server-cj-commissions';
 import retryPolicy from '../../../lib/agent-retry-policy.cjs';
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
@@ -350,6 +351,14 @@ export async function POST(req){
     ]);
     const failed=[networkResult,productResult,clickResult].find(x=>x.error);
     if(failed)throw failed.error;
+    let cjProspectSnapshot=null;
+    let cjProspectReadError='';
+    try {
+     cjProspectSnapshot=await listCjAdvertiserProspects(db,500);
+    } catch(error) {
+     cjProspectReadError=String(error?.message||'CJ prospect data could not be read.').slice(0,220);
+    }
+    const cjProspectLines=buildCjProspectSummary(cjProspectSnapshot,8);
     const networks=networkResult.data||[];
     const approved=networks.filter(n=>n.status==='approved'&&n.enabled===true);
     const pending=networks.filter(n=>n.status==='applied');
@@ -357,13 +366,16 @@ export async function POST(req){
     const published=products.filter(p=>p.is_published===true&&String(p.affiliate_url||'').startsWith('https://'));
     const lines=[
      'AFFILIATE PARTNER RECRUITMENT PLAN — LOCAL DATABASE REVIEW',
-     'Research mode: local account/catalog review only. No live external brand search was performed.',
+     'Research sources: Veltora network records, tracked clicks, product catalogue and saved CJ Advertiser Lookup prospects. No advertiser applications are submitted by this report.',
      'Network accounts recorded: '+networks.length+'. Approved and enabled: '+approved.length+'. Applications marked submitted: '+pending.length+'.',
      'Published products with HTTPS affiliate destinations: '+published.length+'. Total products: '+products.length+'.',
      'Tracked outbound clicks in the last 7 days: '+(clickResult.count||0)+'.',
      '',
+     ...cjProspectLines,
+     cjProspectReadError?'CJ prospect read warning: '+cjProspectReadError:'CJ prospect data read: successful.',
+     '',
      'PRIORITY ACTIONS',
-     approved.length?'1. Verify provider credentials and tracking-link generation for: '+approved.map(n=>n.display_name).join(', ')+'.':'1. Secure at least one real affiliate approval. Impact Marketplace access is not available on the current account; use brand-issued direct signup links or invitations where offered.',
+     approved.length?'1. Verify provider credentials and tracking-link generation for: '+approved.map(n=>n.display_name).join(', ')+'.':'1. Secure at least one real affiliate approval through the network or an official merchant publisher portal; do not represent a prospect as approved.',
      pending.length?'2. Follow up on submitted applications: '+pending.map(n=>n.display_name).join(', ')+'.':'2. Apply only through official network or brand publisher portals; record the actual submitted status after you submit.',
      published.length?'3. Audit the existing published catalog and confirm every link is a valid network-issued tracking link.':'3. Do not publish products yet. First obtain a genuine approved partner relationship and a working tracking URL.',
      '4. After approval, add the publisher ID and provider-issued API/feed credentials through Multi-Network Control. Never paste secrets into task commands.',
