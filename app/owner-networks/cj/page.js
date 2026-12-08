@@ -28,7 +28,7 @@ export default function CjCatalogDiscoveryPage() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'Could not load CJ opportunities.');
       setProspects(payload.prospects || []);
-      setProspectMeta(refresh ? (payload.discovery || payload) : payload);
+      setProspectMeta(payload);
       return payload;
     } catch (err) {
       setError(err.message || 'Could not load CJ opportunities.');
