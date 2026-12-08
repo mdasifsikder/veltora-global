@@ -16,6 +16,7 @@ export async function POST(req) {
     if (!marketCode) return NextResponse.json({ products: [], market_required: true });
 
     const safe = term.replace(/[%,()]/g, ' ').trim();
+    if (!safe) return NextResponse.json({ products: [], market_code: marketCode });
     const { data: marketRows, error: marketError } = await supabase
       .from('product_market_availability')
       .select('product_id,country_code,availability_status,merchant_destination_url,local_price,currency,delivery_note,evidence_url,evidence_type,verified_at,expires_at,checkout_url,checkout_embed_enabled')
@@ -37,7 +38,7 @@ export async function POST(req) {
       .limit(1000);
     if (error) return NextResponse.json({ error: 'Catalog search unavailable.' }, { status: 503 });
 
-    const terms = safe.toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+    const terms = safe.toLocaleLowerCase().split(/\s+/).filter(Boolean);
     const products = (data || []).filter(product => terms.every(word => [product.title, product.description, product.category, product.partner_name].some(value => String(value || '').toLocaleLowerCase().includes(word)))).slice(0, 30).map(product => {
       const market = marketByProduct.get(product.id);
       return {
