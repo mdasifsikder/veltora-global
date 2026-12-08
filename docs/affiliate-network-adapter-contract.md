@@ -34,7 +34,7 @@ Each method returns a documented normalized shape and a pagination cursor. Provi
 - Product: `externalId, programExternalId, title, description, category, imageUrl, price, currency, trackingUrl, commissionRate`.
 - Conversion: `externalId, productExternalId, commissionAmount, currency, status, occurredAt, correction`.
 
-Provider corrections may carry signed commission deltas. Negative amounts are valid only when the provider explicitly identifies a correction; preserve them as separate idempotent ledger entries so net commission can be reconciled. Manual owner-entered commission records remain non-negative.
+Provider corrections may carry signed commission deltas. Negative amounts are valid only when the provider explicitly identifies a correction; preserve them as separate idempotent ledger entries so net commission can be reconciled. Manual owner-entered commission records remain non-negative. Keep commission approval status separate from payout stage: `not_ready | approved_not_locked | in_payout_cycle | prepared_for_payment | not_eligible | unknown`. Only the network payout dashboard can confirm funds actually available to withdraw.
 
 Keep the provider's external IDs. Product imports must be idempotent on `network + program + product external ID`; conversion imports must be idempotent on `network + conversion external ID`.
 
@@ -49,7 +49,7 @@ Auto-publish only if the publisher account is approved, credentials are connecte
 3. Program pagination and status normalization.
 4. Product pagination, image, currency, price and tracking-link validation.
 5. Duplicate import, refresh and stale-product behavior.
-6. Conversion pagination, status mapping, duplicate prevention and signed provider correction handling.
+6. Conversion pagination, status mapping, duplicate prevention, signed provider correction handling and payout-stage mapping. Provider-managed statuses must not be editable from the owner UI.
 7. Owner-only actions and Emergency Stop enforcement.
 8. Rate limits, timeouts, bounded retries and safe error messages.
 9. CI build plus all adapter conformance tests.
