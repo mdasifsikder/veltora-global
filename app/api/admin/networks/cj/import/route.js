@@ -98,7 +98,7 @@ export async function POST() {
           relationship: xmlText(block, 'relationship-status').toLowerCase(),
           accountStatus: xmlText(block, 'account-status').toLowerCase(),
           category: xmlText(categoryBlock, 'child') || xmlText(categoryBlock, 'parent') || 'Other',
-          epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)/) || [0])[0]) || 0
+          epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/) || [0])[0]) || 0
         };
       }).filter(item => item.id && item.relationship === 'joined' && item.accountStatus === 'active');
     } catch (lookupError) {
@@ -106,7 +106,7 @@ export async function POST() {
       // active advertiser relationship. Keep feed candidates research-only.
       const feedData = await cjGraphql(pat, `{ productFeeds: productFeeds(companyId: "${cid}") { totalCount count resultList { adId productCount } } }`);
       const feeds = feedData?.productFeeds?.resultList || [];
-      const eligibleFeeds = feeds.filter(feed => /^\\d+$/.test(String(feed.adId || '')) && Number(feed.productCount || 0) > 0);
+      const eligibleFeeds = feeds.filter(feed => /^\d+$/.test(String(feed.adId || '')) && Number(feed.productCount || 0) > 0);
       return NextResponse.json({
         ok: true, imported: 0, skipped: 0, joined_advertisers: 0,
         verification_method: 'CJ feed availability only; relationship unverified',
