@@ -1,8 +1,0 @@
-name: Legacy Store Sync (Disabled)
-on:
-  workflow_dispatch:
-jobs:
-  retired:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "Retired: the old workflow called a placeholder URL and modified repository files."

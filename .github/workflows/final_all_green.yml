@@ -1,8 +1,0 @@
-name: Legacy Auto Patch Workflow (Disabled)
-on:
-  workflow_dispatch:
-jobs:
-  retired:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "Retired: this workflow previously overwrote authentication and task routes."

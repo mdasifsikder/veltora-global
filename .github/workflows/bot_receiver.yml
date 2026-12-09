@@ -1,8 +1,0 @@
-name: Legacy Bot Receiver (Disabled)
-on:
-  workflow_dispatch:
-jobs:
-  retired:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "Retired: Veltora task execution is handled by the authenticated API worker."
