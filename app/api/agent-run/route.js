@@ -149,6 +149,21 @@ async function syncJoinedCjDrafts(db){
   if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList))
    throw new Error('CJ Product Feed API could not return joined advertiser products.');
   productResult=payload.data.products;
+  let productQueryMode='joined_partner_filter';
+  if(productResult.resultList.length>0&&productResult.resultList.every(p=>!String(p?.linkCode?.clickUrl||'').trim())){
+   const fallbackQuery='{ products: products(companyId: "'+cid+'", limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink } } } }';
+   const fallbackResponse=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:fallbackQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
+   const fallbackPayload=await fallbackResponse.json().catch(()=>({}));
+   if(fallbackResponse.ok&&!fallbackPayload.errors&&Array.isArray(fallbackPayload.data?.products?.resultList)){
+    const joinedIds=new Set(selected.map(a=>a.id));
+    const joinedFallback=(fallbackPayload.data.products.resultList||[]).filter(p=>joinedIds.has(String(p.advertiserId||'')));
+    if(joinedFallback.some(p=>String(p?.linkCode?.clickUrl||'').trim())){
+     productResult={...fallbackPayload.data.products,resultList:joinedFallback};
+     productQueryMode='company_id_fallback_with_joined_filter';
+    }
+   }
+  }
+  productResult.query_mode=productQueryMode;
  }
  const byId=new Map(selected.map(a=>[a.id,a]));
  let imported=0,skipped=0,imagesSaved=0;const skipReasons={advertiser_not_in_selected_joined_active:0,missing_product_id:0,missing_title:0,invalid_tracking_url:0,invalid_price:0,duplicate_product:0};const linkDiagnostics={link_code_null:0,click_url_missing:0,non_https_click_url:0,https_click_url:0};
@@ -187,7 +202,7 @@ async function syncJoinedCjDrafts(db){
   if(rows?.length){imported++;if(item.image_url)imagesSaved++;}else{skipped++;skipReasons.duplicate_product++;}
  }
  return {status:imported>0?'synced':'no_valid_products_imported',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
-   promotional_property:promotionalPropertySummary,advertiser_samples:selected.map(a=>({id:a.id,name:a.name,category:a.category,three_month_epc:a.epc})),
+   promotional_property:promotionalPropertySummary,advertiser_samples:selected.map(a=>({id:a.id,name:a.name,category:a.category,three_month_epc:a.epc})),product_query_mode:productResult.query_mode||'joined_partner_filter',
    tracking_link_diagnostics:linkDiagnostics,
    sample_tracking_link_states:productResult.resultList.slice(0,5).map(p=>({advertiser_id:String(p.advertiserId||''),title:String(p.title||'').slice(0,100),link_code_returned:p?.linkCode!=null,click_url_present:Boolean(String(p?.linkCode?.clickUrl||'').trim())})),
   products_returned:productResult.resultList.length,imported,skipped,skip_reasons:skipReasons,
