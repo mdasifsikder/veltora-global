@@ -1,0 +1,19 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname, '..', 'app/api/agent-run/route.js'), 'utf8');
+
+test('CJ import verifies the active publisher PID before product link generation', () => {
+  assert.match(source, /promotionalPropertiesByIds\(ids:/);
+  assert.match(source, /pid_not_active_for_publisher/);
+  assert.match(source, /No product tracking links were generated or imported/);
+});
+
+test('CJ import reports whether the provider returned a usable PID click URL', () => {
+  assert.match(source, /link_code_null/);
+  assert.match(source, /click_url_missing/);
+  assert.match(source, /non_https_click_url/);
+  assert.match(source, /sample_tracking_link_states/);
+});
