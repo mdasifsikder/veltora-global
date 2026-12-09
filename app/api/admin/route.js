@@ -63,6 +63,29 @@ export async function POST(req) {
       if (error) return fail(error.message, 500);
       return NextResponse.json({ agent: data });
     }
+    if (type === 'browser-agent-recover') {
+      const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+      const { data: stale, error: staleError } = await db.from('ai_tasks')
+        .select('id,attempt_count,max_attempts').eq('agent_name', 'browser-agent').eq('status', 'running')
+        .or('locked_at.is.null,locked_at.lt.' + cutoff).limit(20);
+      if (staleError) return fail(staleError.message, 500);
+      const recovered = [];
+      for (const item of stale || []) {
+        const attempts = Number(item.attempt_count || 0);
+        const maxAttempts = Math.max(1, Math.min(5, Number(item.max_attempts || 3)));
+        const retry = attempts < maxAttempts;
+        const { data, error } = await db.from('ai_tasks').update({
+          status: retry ? 'queued' : 'failed', locked_at: null,
+          next_retry_at: retry ? new Date().toISOString() : null,
+          last_error: 'Local browser worker lease expired; recovered on owner PC reconnect.',
+          result: retry ? 'Local browser worker restarted; task returned to its queue.' : 'Local browser worker lease expired and retry limit was reached.',
+          updated_at: new Date().toISOString()
+        }).eq('id', item.id).eq('agent_name', 'browser-agent').eq('status', 'running').select('id,status').maybeSingle();
+        if (error) return fail(error.message, 500);
+        if (data) recovered.push(data);
+      }
+      return NextResponse.json({ recovered });
+    }
     if (type === 'browser-agent-claim') {
       const id = Number(body.id);
       if (!Number.isSafeInteger(id) || id <= 0) return fail('A valid browser task ID is required.');
