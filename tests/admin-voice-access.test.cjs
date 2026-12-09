@@ -44,7 +44,8 @@ test('voice transcript must be reviewed before it enters the CEO conversation', 
   assert.doesNotMatch(page, /audio:\{data,mimeType:[^}]+\}\)\}\);const updated=\[\.\.\.meetingMessages/);
 });
 
-\ntest('CEO operations agent is conversational and explains real agent task feedback', () => {
+
+test('CEO operations agent is conversational and explains real agent task feedback', () => {
   const api = read('app/api/admin/ceo-chat/route.js');
   const page = read('app/admin/page.js');
   assert.match(api, /দ্বিমুখী, স্বাভাবিক মানবসুলভ কথোপকথনকারী/);
