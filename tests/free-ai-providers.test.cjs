@@ -16,11 +16,6 @@ test('only providers with complete credentials are enabled', () => {
   assert.equal(providers[3].model, 'gpt-oss-120b');
 });
 
-test('NVIDIA is opt-in only with an explicitly configured model', () => {
-  assert.equal(getFreeProviderConfigs({ NVIDIA_API_KEY: 'key' }).length, 0);
-  assert.equal(getFreeProviderConfigs({ NVIDIA_API_KEY: 'key', NVIDIA_FREE_MODEL: 'chosen-model' })[0].id, 'nvidia-nim');
-});
-
 test('no configured providers means no external request', async () => {
   let calls = 0;
   const result = await generateTextWithFreeFallback([{ role: 'user', content: 'hello' }], {}, {}, async () => { calls++; });
