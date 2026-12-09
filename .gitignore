@@ -14,5 +14,5 @@ vitest.config.mts.timestamp-*.mjs
 vitest.config.cts.timestamp-*.mjs
 
 # Local browser agent profile and evidence
-.veltora-browser-profile/
+.veltora-browser-agent-profile/
 browser-agent-evidence/\n
