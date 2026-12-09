@@ -17,3 +17,10 @@ test('CJ import reports whether the provider returned a usable PID click URL', (
   assert.match(source, /non_https_click_url/);
   assert.match(source, /sample_tracking_link_states/);
 });
+
+test('CJ product sync retries without partner filtering only when all initial click URLs are null', () => {
+  assert.match(source, /company_id_fallback_with_joined_filter/);
+  assert.match(source, /productResult\.resultList\.every\(p=>!String\(p\?\.linkCode\?\.clickUrl/);
+  assert.match(source, /joinedFallback\.some\(p=>String\(p\?\.linkCode\?\.clickUrl/);
+  assert.match(source, /product_query_mode/);
+});
