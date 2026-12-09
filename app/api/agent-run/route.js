@@ -143,15 +143,24 @@ async function syncJoinedCjDrafts(db){
  const selected=advertisers.sort((a,b)=>b.epc-a.epc).slice(0,20);
  const partnerIds=selected.map(a=>'"'+a.id+'"').join(', ');
  if(!productResult){
-  const query='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink } } } }';
-  const response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:query,signal:AbortSignal.timeout(25000),cache:'no-store'});
-  const payload=await response.json().catch(()=>({}));
+  // Prefer CJ's explicit Shopping product resolver. The generic products resolver
+  // returned product metadata but a null linkCode for every candidate in the
+  // previous production run. Keep the documented generic resolver as fallback.
+  const query='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink } } }';
+  let response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:query,signal:AbortSignal.timeout(25000),cache:'no-store'});
+  let payload=await response.json().catch(()=>({}));
+  let productQueryMode='joined_shopping_products';
+  if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList)){
+   const genericQuery='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink } } } }';
+   response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:genericQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
+   payload=await response.json().catch(()=>({}));
+   productQueryMode='joined_products_fallback';
+  }
   if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList))
-   throw new Error('CJ Product Feed API could not return joined advertiser products.');
+   throw new Error('CJ Product Feed API could not return joined advertiser products through Shopping or generic product search.');
   productResult=payload.data.products;
-  let productQueryMode='joined_partner_filter';
   if(productResult.resultList.length>0&&productResult.resultList.every(p=>!String(p?.linkCode?.clickUrl||'').trim())){
-   const fallbackQuery='{ products: products(companyId: "'+cid+'", limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink } } } }';
+   const fallbackQuery='{ products: shoppingProducts(companyId: "'+cid+'", limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink } } }';
    const fallbackResponse=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:fallbackQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
    const fallbackPayload=await fallbackResponse.json().catch(()=>({}));
    if(fallbackResponse.ok&&!fallbackPayload.errors&&Array.isArray(fallbackPayload.data?.products?.resultList)){
