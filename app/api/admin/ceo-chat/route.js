@@ -56,7 +56,12 @@ export async function POST(req) {
       if (!transcript) return fail('কথা পরিষ্কার বোঝা যায়নি। আবার রেকর্ড করো অথবা লিখে পাঠাও।', 422);
       return NextResponse.json({ transcript, needsReview: true });
     } catch (error) {
-      return fail(String(error?.message || 'ভয়েস ট্রান্সক্রিপশন ব্যর্থ হয়েছে।').slice(0, 300), 502);
+      const status = Number(error?.status || error?.statusCode || error?.response?.status || 0);
+      const message = String(error?.message || '');
+      if ([429, 500, 503, 504].includes(status) || /high demand|overloaded|resource exhausted|temporarily unavailable/i.test(message)) {
+        return NextResponse.json({ error: 'ভয়েস সেবা এই মুহূর্তে ব্যস্ত। রেকর্ডিংটি আবার পাঠাও—৩০ সেকেন্ড পরে চেষ্টা করো।' }, { status: 503, headers: { 'Retry-After': '30', 'Cache-Control': 'no-store' } });
+      }
+      return fail('ভয়েস ট্রান্সক্রিপশন তৈরি করা যায়নি। আবার রেকর্ড করো।', 502);
     }
   }
 
