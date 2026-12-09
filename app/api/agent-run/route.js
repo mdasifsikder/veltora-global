@@ -135,7 +135,7 @@ async function syncJoinedCjDrafts(db){
   productResult=payload.data.products;
  }
  const byId=new Map(selected.map(a=>[a.id,a]));
- let imported=0,skipped=0,imagesSaved=0;
+ let imported=0,skipped=0,imagesSaved=0;const skipReasons={advertiser_not_in_selected_joined_active:0,missing_product_id:0,missing_title:0,invalid_tracking_url:0,invalid_price:0,duplicate_product:0};
  for(const product of productResult.resultList.slice(0,100)){
   const advertiser=byId.get(String(product.advertiserId||''));
   const clickUrl=String(product?.linkCode?.clickUrl||'');
@@ -144,7 +144,11 @@ async function syncJoinedCjDrafts(db){
   const description=String(product.description||'').trim().slice(0,5000);
   const price=Number(product?.price?.amount);
   let valid=false;try{valid=new URL(clickUrl).protocol==='https:';}catch{}
-  if(!advertiser||!product.id||!String(product.title||'').trim()||!valid||!Number.isFinite(price)||price<=0){skipped++;continue;}
+  if(!advertiser){skipReasons.advertiser_not_in_selected_joined_active++;skipped++;continue;}
+  if(!product.id){skipReasons.missing_product_id++;skipped++;continue;}
+  if(!String(product.title||'').trim()){skipReasons.missing_title++;skipped++;continue;}
+  if(!valid){skipReasons.invalid_tracking_url++;skipped++;continue;}
+  if(!Number.isFinite(price)||price<=0){skipReasons.invalid_price++;skipped++;continue;}
   let merchantUrl='';
   try{const decoded=new URL(clickUrl).searchParams.get('url')||'';if(decoded&&new URL(decoded).protocol==='https:')merchantUrl=decoded;}catch{}
   const item={
@@ -162,13 +166,15 @@ async function syncJoinedCjDrafts(db){
   };
   const {data:rows,error:upsertError}=await db.from('products').upsert(item,{onConflict:'affiliate_network,network_advertiser_id,network_product_id',ignoreDuplicates:true}).select('id');
   if(upsertError)throw new Error('CJ draft import failed safely: '+upsertError.message);
-  if(rows?.length){imported++;if(item.image_url)imagesSaved++;}else skipped++;
+  if(rows?.length){imported++;if(item.image_url)imagesSaved++;}else{skipped++;skipReasons.duplicate_product++;}
  }
- return {status:'synced',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
-  products_returned:productResult.resultList.length,imported,skipped,
+ return {status:imported>0?'synced':'no_valid_products_imported',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
+  products_returned:productResult.resultList.length,imported,skipped,skip_reasons:skipReasons,
   image_ready:productResult.resultList.filter(p=>/^https:\/\//i.test(String(p?.imageLink||''))).length,
   published:0,drafts:imported,images_saved:imagesSaved,
-  message:'Only joined and active CJ programmes were used. Valid CJ click URLs were saved. Every imported product remains an unpublished draft until the owner reviews and explicitly publishes it. Commission rates are never invented.'};
+  message:imported>0
+   ? 'Imported '+imported+' real product draft(s) from joined and active CJ programmes. Skipped '+skipped+' candidate(s); exact skip reasons are included. Drafts remain unpublished pending owner review.'
+   : 'IMPORT BLOCKED: CJ returned '+productResult.resultList.length+' candidate(s), but none passed validation or were newly inserted. Exact skip reasons are included. No products were published.'};
 }
 
 function makeFallback(products,clicks){
@@ -446,7 +452,9 @@ export async function POST(req){
     result=[
      'PRODUCT RESEARCH REPORT — EXISTING VELTORA DATA ONLY',
      'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
-     'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New products imported: '+Number(cjSync.imported||0)+'. Images saved: '+Number(cjSync.images_saved||0)+'. Auto-published: '+Number(cjSync.auto_published||0)+'. Skipped: '+Number(cjSync.skipped||0)+'.',
+     'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New products imported: '+Number(cjSync.imported||0)+'. Images saved: '+Number(cjSync.images_saved||0)+'. Auto-published: 0 (owner review required). Skipped: '+Number(cjSync.skipped||0)+'.',
+     'IMPORT STATUS: '+(Number(cjSync.imported||0)>0?'REAL PRODUCT DRAFTS IMPORTED':(cjSync.status==='no_joined_advertisers'?'BLOCKED — no joined and active CJ advertiser programme':(cjSync.status==='relationship_unverified'?'BLOCKED — CJ advertiser relationship could not be verified':(cjSync.status==='no_valid_products_imported'?'BLOCKED — all returned candidates failed validation or were duplicates':'BLOCKED/NOT RUN — '+String(cjSync.status||'unknown')))))+'.',
+     'IMPORT SKIP REASONS: '+JSON.stringify(cjSync.skip_reasons||{})+'.',
      'CJ daily non-joined advertiser discovery: '+cjProspects.status+'. Total matched: '+Number(cjProspects.total_matched||0)+'. Pages scanned: '+(cjProspects.pages_scanned||[]).join(', ')+'. Records saved or refreshed: '+Number(cjProspects.saved_count||0)+'.',
      cjProspects.message,
      cjSync.message,
