@@ -83,20 +83,19 @@ async function syncJoinedCjDrafts(db){
  const pid=String(credentials.promotional_property_id||'').trim();
  if(!pat||!/^\d+$/.test(cid)||!/^\d+$/.test(pid))
   return {status:'invalid_credentials',message:'CJ PAT, CID or PID is missing or invalid.'};
- const propertyQuery='{ promotionalPropertiesByIds(ids: ["'+pid+'"]) { id publisherId name status propertyTypeDetails { type ... on PromotionalPropertyWebsiteDetails { websiteUrl } } } promotionalProperties(publisherId: "'+cid+'", status: ACTIVE, limit: 100, offset: 0) { resultList { id publisherId name status propertyTypeDetails { type ... on PromotionalPropertyWebsiteDetails { websiteUrl } } } } }';
+ const propertyQuery='{ promotionalProperties(publisherId: "'+cid+'", status: ACTIVE, limit: 100, offset: 0) { resultList { id publisherId name status propertyTypeDetails { type ... on PromotionalPropertyWebsiteDetails { websiteUrl } } } } }';
  const propertyResponse=await fetch('https://accounts.api.cj.com/graphql',{
   method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/json',Accept:'application/json'},
   body:JSON.stringify({query:propertyQuery}),signal:AbortSignal.timeout(20000),cache:'no-store'
  });
  const propertyPayload=await propertyResponse.json().catch(()=>({}));
- const propertyList=propertyPayload?.data?.promotionalPropertiesByIds||[];
- const activePropertyList=propertyPayload?.data?.promotionalProperties?.resultList||[];
- if(!propertyResponse.ok||propertyPayload.errors?.length||!Array.isArray(propertyPayload?.data?.promotionalPropertiesByIds))
+ const propertyList=propertyPayload?.data?.promotionalProperties?.resultList||[];
+ if(!propertyResponse.ok||propertyPayload.errors?.length||!Array.isArray(propertyPayload?.data?.promotionalProperties?.resultList))
   return {status:'pid_verification_failed',message:'CJ could not verify the supplied promotional property ID against this publisher account. No products were imported.'};
  const promotionalProperty=propertyList.find(item=>String(item.id)===pid&&String(item.publisherId)===cid&&String(item.status||'').toUpperCase()==='ACTIVE');
  if(!promotionalProperty)
   return {status:'pid_not_active_for_publisher',promotional_property_id:pid,
-   active_properties:activePropertyList.slice(0,20).map(item=>({id:String(item.id),publisher_id:String(item.publisherId||''),name:String(item.name||''),status:String(item.status||''),website_url:String(item.propertyTypeDetails?.websiteUrl||'')})),
+   active_properties:propertyList.slice(0,20).map(item=>({id:String(item.id),publisher_id:String(item.publisherId||''),name:String(item.name||''),status:String(item.status||''),website_url:String(item.propertyTypeDetails?.websiteUrl||'')})),
    message:'The supplied PID was not found among this publisher account’s active CJ promotional properties. No product tracking links were generated or imported. Select the active Veltora website property PID in Secure API / Feed Setup.'};
  const promotionalPropertySummary={id:String(promotionalProperty.id),name:String(promotionalProperty.name||''),website_url:String(promotionalProperty.propertyTypeDetails?.websiteUrl||'')};
  let advertisers=[];
