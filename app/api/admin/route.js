@@ -3,6 +3,8 @@ import { cookies } from 'next/headers';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../lib/server-admin';
 import browserPolicy from '../../../lib/browser-agent-policy.cjs';
 const { classifyReadOnlyBrowserTask } = browserPolicy;
+import publicationGate from '../../../lib/product-publication-gate.cjs';
+const { resolveVerifiedLinkTimestamp, hasCurrentMarketEvidence } = publicationGate;
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -123,7 +125,24 @@ export async function POST(req) {
       if (!p.title?.trim()) return fail('A product title is required.');
       const affiliateUrl = String(p.affiliate_url || '').trim();
       if (affiliateUrl && !/^https:\/\//i.test(affiliateUrl)) return fail('Affiliate destination must use HTTPS.');
-      if (p.is_published === true && !affiliateUrl) return fail('Add a real HTTPS affiliate link before publishing this product.');
+      let existingProduct = null;
+      if (p.id) {
+        const { data, error } = await db.from('products').select('id,affiliate_url,link_verified_at').eq('id', p.id).maybeSingle();
+        if (error) return fail(error.message, 500);
+        if (!data) return fail('Product not found.', 404);
+        existingProduct = data;
+      }
+      // Verification belongs to the exact URL and must come from a trusted server-side workflow.
+      // Never accept a client-supplied timestamp as proof of a working affiliate redirect.
+      const linkVerifiedAt = resolveVerifiedLinkTimestamp(existingProduct, affiliateUrl);
+      if (p.is_published === true) {
+        if (!p.id || !linkVerifiedAt) return fail('Cannot publish: this exact affiliate tracking URL has not been verified by a trusted server-side workflow. HTTPS format alone is not proof.');
+        const { data: marketRows, error: marketError } = await db.from('product_market_availability')
+          .select('country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,verified_at,expires_at')
+          .eq('product_id', p.id).eq('availability_status', 'available');
+        if (marketError) return fail(marketError.message, 500);
+        if (!hasCurrentMarketEvidence(marketRows)) return fail('Cannot publish: at least one current country-specific availability record with HTTPS merchant evidence is required.');
+      }
       if (p.commission_rate !== '' && p.commission_rate != null && (!Number.isFinite(Number(p.commission_rate)) || Number(p.commission_rate) < 0 || Number(p.commission_rate) > 100)) return fail('Commission rate must be between 0 and 100.');
       if (p.image_url && !/^https:\/\//i.test(p.image_url)) return fail('Product image URL must use HTTPS.');
       if (p.checkout_url) { try { if (new URL(p.checkout_url).protocol !== 'https:') return fail('Embedded checkout URL must use HTTPS.'); } catch { return fail('Embedded checkout URL must be a valid HTTPS URL.'); } }
@@ -138,7 +157,7 @@ export async function POST(req) {
         affiliate_network: p.affiliate_network || '',
         commission_rate: p.commission_rate === '' || p.commission_rate == null ? null : Number(p.commission_rate),
         commission_type: p.commission_type || 'unknown', is_published: p.is_published === true,
-        link_verified_at: p.link_verified_at || null,
+        link_verified_at: linkVerifiedAt,
         disclosure: 'As an affiliate, Veltora Global may earn a commission from qualifying purchases.',
         // Legacy columns are required by the existing database but are not used for affiliate income.
         supplier_price: 0, selling_price: 0
