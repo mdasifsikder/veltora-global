@@ -191,7 +191,8 @@ export async function POST() {
         commission_rate: null,
         commission_type: 'unknown',
         is_published: false,
-        link_verified_at: new Date().toISOString(),
+        // URL syntax validation alone does not verify the affiliate redirect destination.
+        link_verified_at: null,
         network_product_id: String(product.id),
         network_advertiser_id: String(product.advertiserId),
         network_catalog_id: String(product.catalogId || ''),

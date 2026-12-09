@@ -201,7 +201,9 @@ async function syncJoinedCjDrafts(db){
    supplier_url:merchantUrl,affiliate_link:clickUrl,affiliate_url:clickUrl,
    partner_name:advertiser.name,merchant_url:merchantUrl,affiliate_network:'CJ Affiliate',
    commission_rate:null,commission_type:'unknown',is_published:false,
-   link_verified_at:new Date().toISOString(),
+   // A syntactically valid HTTPS URL is not proof that the tracking redirect works.
+   // Set this only after a non-self-click redirect verification workflow exists.
+   link_verified_at:null,
    network_product_id:String(product.id),network_advertiser_id:String(product.advertiserId),
    network_catalog_id:String(product.catalogId||''),currency:String(product.price.currency||'USD').toUpperCase(),
    disclosure:'As an affiliate, Veltora Global may earn a commission from qualifying purchases.'

@@ -39,3 +39,13 @@ test('CJ feed fallback never infers an accepted relationship from feed presence 
   assert.match(manual, /Product feed availability does not prove that Veltora has an accepted, active advertiser relationship/i);
   assert.doesNotMatch(manual, /relationship: 'joined', accountStatus: 'active'/);
 });
+
+
+test('CJ imports do not label URL-shape validation as a verified tracking link', () => {
+  const scheduled = read('app/api/agent-run/route.js');
+  const manual = read('app/api/admin/networks/cj/import/route.js');
+  assert.match(scheduled, /link_verified_at:null/);
+  assert.match(manual, /link_verified_at: null/);
+  assert.doesNotMatch(scheduled, /link_verified_at:\s*new Date\s*\(/);
+  assert.doesNotMatch(manual, /link_verified_at:\s*new Date\s*\(/);
+});
