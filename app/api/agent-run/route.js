@@ -17,8 +17,9 @@ async function authorized(req){
  const cookieStore=await cookies();
  const token=cookieStore.get(adminCookieName())?.value;
  if(verifyAdminSession(token))return true;
- const secret=process.env.CRON_SECRET,auth=req.headers.get('authorization')||'';
- return !!secret&&safeEqual(auth,`Bearer ${secret}`);
+ const auth=req.headers.get('authorization')||'';
+ const secrets=[process.env.CRON_SECRET,process.env.SUPABASE_CRON_SECRET].filter(Boolean);
+ return secrets.some(secret=>safeEqual(auth,`Bearer ${secret}`));
 }
 
 async function buildMarketingDraft(products,clicks){
