@@ -28,5 +28,5 @@ test('CEO API returns a safe retry message for provider overloads', () => {
   assert.match(ceoRoute, /\[429, 500, 503, 504\]/);
   assert.match(ceoRoute, /Retry-After': '30'/);
   assert.match(ceoRoute, /AI সেবা এই মুহূর্তে অতিরিক্ত ব্যস্ত/);
-  assert.doesNotMatch(ceoRoute, /return fail\(String\(error\?\.message/);
+  assert.match(ceoRoute, /return fail\('CEO মিটিংয়ের উত্তর তৈরি করা যায়নি। আবার চেষ্টা করো।', 502\)/);
 });
