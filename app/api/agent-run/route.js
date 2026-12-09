@@ -295,7 +295,7 @@ export async function POST(req){
    if(insertError)throw insertError;
   }
   const dueNow=new Date().toISOString();
-  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').or('next_retry_at.is.null,next_retry_at.lte.'+dueNow).order('created_at',{ascending:true}).limit(20);
+  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').neq('agent_name','browser-agent').or('next_retry_at.is.null,next_retry_at.lte.'+dueNow).order('created_at',{ascending:true}).limit(20);
   if(error)throw error;
   const results=[];
   for(const task of tasks||[]){
