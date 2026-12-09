@@ -1,0 +1,40 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const adminPage = fs.readFileSync(path.join(root, 'app/admin/page.js'), 'utf8');
+const adminApi = fs.readFileSync(path.join(root, 'app/api/admin/route.js'), 'utf8');
+const networkApi = fs.readFileSync(path.join(root, 'app/api/admin/networks/route.js'), 'utf8');
+
+test('admin mutation forms are wired to submit handlers', () => {
+  const formCount = (adminPage.match(/<form/g) || []).length;
+  const submitCount = (adminPage.match(/onSubmit=/g) || []).length;
+  assert.ok(formCount >= 7, 'expected login and admin data forms');
+  assert.equal(formCount, submitCount, 'every form must have an onSubmit handler');
+});
+
+test('primary admin interactive actions have matching handlers', () => {
+  for (const name of ['refresh','logout','updateAgent','decideApproval','updateConversion','runWorker','sendMeetingMessage','queueLastMeetingInstruction','startVoiceInput','stopVoiceInput']) {
+    assert.ok(adminPage.includes('const ' + name + '=') || adminPage.includes('function ' + name + '('), name + ' handler is missing');
+  }
+  for (const action of ['onClick={refresh}','onClick={runWorker}','onClick={sendMeetingMessage}']) {
+    assert.ok(adminPage.includes(action), 'missing button action ' + action);
+  }
+});
+
+test('admin API supports product, market, partner, task and settings form actions', () => {
+  for (const type of ['product','product-market','delete-product-market','automation-control','ads-settings','delete-product','partner','delete-partner','conversion','task']) {
+    assert.ok(adminApi.includes("type === '" + type + "'") || adminApi.includes("type !== '" + type + "'"), 'missing API action ' + type);
+  }
+  assert.ok(networkApi.includes('export async function GET'));
+  assert.ok(networkApi.includes('export async function POST'));
+  assert.ok(networkApi.includes('export async function PATCH'));
+});
+
+test('approval and agent controls are handled by protected PATCH routes', () => {
+  for (const type of ['agent-control','approval-decision','conversion-status']) {
+    assert.ok(adminApi.includes("body.type === '" + type + "'"), 'missing PATCH action ' + type);
+  }
+});
