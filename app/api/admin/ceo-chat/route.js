@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../lib/server-admin';
 import geminiRouting from '../../../../lib/gemini-model.cjs';
+import freeAiProviders from '../../../../lib/free-ai-providers.cjs';
 
 export const runtime = 'nodejs';
 
@@ -34,7 +35,7 @@ export async function POST(req) {
   }
 
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return fail('CEO ভয়েস মিটিং চালু করতে GEMINI_API_KEY প্রয়োজন। এটি Vercel-এর server-side Environment Variables-এ যোগ করতে হবে।', 503);
+  if (!key && audio) return fail('ভয়েস ট্রান্সক্রিপশনের জন্য GEMINI_API_KEY প্রয়োজন। লিখিত CEO chat-এ কনফিগার করা free AI providers ব্যবহার করা যাবে।', 503);
 
   if (audio && body?.transcribeOnly === true) {
     try {
@@ -117,6 +118,7 @@ export async function POST(req) {
 
     let reply = '';
     let voiceTranscript = '';
+    let aiProvider = key ? 'gemini' : '';
     if (audio) {
       const audioPrompt = [
         'The attached audio is the owner speaking to Veltora Global CEO Agent, usually in Bengali.',
@@ -141,11 +143,37 @@ export async function POST(req) {
       }
       if (!voiceTranscript) throw new Error('মাইক্রোফোনের কথা পরিষ্কার বোঝা যায়নি। আরেকবার বলো।');
     } else {
-      const { result } = await geminiRouting.generateContentWithFallback(client, prompt, { maxOutputTokens: 420, temperature: 0.2 });
-      reply = String(result.response.text() || '').trim().slice(0, 3000);
+      let geminiError = null;
+      if (key) {
+        try {
+          const client = new GoogleGenerativeAI(key);
+          const { result } = await geminiRouting.generateContentWithFallback(client, prompt, { maxOutputTokens: 420, temperature: 0.2 });
+          reply = String(result.response.text() || '').trim().slice(0, 3000);
+        } catch (error) {
+          geminiError = error;
+        }
+      }
+      if (!reply) {
+        try {
+          const fallback = await freeAiProviders.generateTextWithFreeFallback(
+            [{ role: 'user', content: prompt }],
+            { maxTokens: 420, temperature: 0.2 }
+          );
+          if (fallback) {
+            reply = fallback.text.slice(0, 3000);
+            aiProvider = fallback.provider;
+          } else if (geminiError) {
+            throw geminiError;
+          } else {
+            return fail('কোনো AI provider কনফিগার করা নেই। Gemini API অথবা একটি free provider key যোগ করতে হবে।', 503);
+          }
+        } catch (fallbackError) {
+          throw geminiError || fallbackError;
+        }
+      }
     }
     if (!reply) return fail('CEO Agent থেকে উত্তর পাওয়া যায়নি। আবার চেষ্টা করো।', 502);
-    return NextResponse.json({ reply, transcript: voiceTranscript, contextUpdatedAt: new Date().toISOString() });
+    return NextResponse.json({ reply, transcript: voiceTranscript, aiProvider, contextUpdatedAt: new Date().toISOString() });
   } catch (error) {
     const status = Number(error?.status || error?.statusCode || error?.response?.status || 0);
     const message = String(error?.message || '');
