@@ -6,7 +6,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '..', 'app/api/agent-run/route.js'), 'utf8');
 
 test('CJ import verifies the active publisher PID before product link generation', () => {
-  assert.match(source, /promotionalProperties\(publisherId:/);
+  assert.match(source, /promotionalPropertiesByIds\(ids:/);
   assert.match(source, /pid_not_active_for_publisher/);
   assert.match(source, /No product tracking links were generated or imported/);
 });
