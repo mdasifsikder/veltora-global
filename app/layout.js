@@ -53,9 +53,9 @@ export const metadata = {
     canonical: '/',
   },
   icons: {
-    icon: '/veltora-global-logo.svg',
-    shortcut: '/veltora-global-logo.svg',
-    apple: '/veltora-global-logo.svg',
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+    shortcut: '/icon.svg',
+    apple: '/icon.svg',
   },
   openGraph: {
     type: 'website',
