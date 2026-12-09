@@ -6,7 +6,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '..', 'app/api/agent-run/route.js'), 'utf8');
 
 test('agent worker accepts separate GitHub and Supabase cron bearer secrets', () => {
-  assert.match(source, /process\\.env\\.CRON_SECRET/);
-  assert.match(source, /process\\.env\\.SUPABASE_CRON_SECRET/);
-  assert.match(source, /secrets\\.some\\(secret=>safeEqual\\(auth/);
+  assert.match(source, /process\.env\.CRON_SECRET/);
+  assert.match(source, /process\.env\.SUPABASE_CRON_SECRET/);
+  assert.match(source, /secrets\.some\(secret=>safeEqual\(auth/);
 });
