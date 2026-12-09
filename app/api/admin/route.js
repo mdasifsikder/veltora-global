@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../lib/server-admin';
+import browserPolicy from '../../../lib/browser-agent-policy.cjs';
+const { classifyReadOnlyBrowserTask } = browserPolicy;
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -49,6 +51,50 @@ export async function POST(req) {
   try {
     const body = await req.json();
     const type = body.type;
+    if (type === 'browser-agent-status') {
+      const connected = body.connected === true;
+      const { data, error } = await db.from('agent_settings').upsert({
+        id: 'browser-agent', display_name: 'Veltora Local Browser Agent',
+        enabled: connected, integration_status: connected ? 'ready' : 'not_connected',
+        description: 'Owner-run browser on the owner Windows PC. Read-only public HTTPS page review; no paid browser service.',
+        capabilities: ['read_public_https_pages','extract_visible_page_text','save_local_screenshot_evidence'],
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'id' }).select().single();
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ agent: data });
+    }
+    if (type === 'browser-agent-claim') {
+      const id = Number(body.id);
+      if (!Number.isSafeInteger(id) || id <= 0) return fail('A valid browser task ID is required.');
+      const { data: agent, error: agentError } = await db.from('agent_settings').select('enabled,integration_status').eq('id', 'browser-agent').maybeSingle();
+      if (agentError) return fail(agentError.message, 500);
+      if (!agent?.enabled || agent.integration_status !== 'ready') return fail('The local browser agent is not connected or enabled.', 409);
+      const { data: queued, error: queuedError } = await db.from('ai_tasks').select('id,title,command,agent_name,attempt_count,max_attempts').eq('id', id).eq('agent_name', 'browser-agent').eq('status', 'queued').maybeSingle();
+      if (queuedError) return fail(queuedError.message, 500);
+      if (!queued) return fail('This browser task is no longer queued.', 409);
+      const now = new Date().toISOString();
+      const attempts = Number(queued.attempt_count || 0) + 1;
+      const maxAttempts = Math.max(1, Math.min(5, Number(queued.max_attempts || 3)));
+      const { data: task, error } = await db.from('ai_tasks').update({ status: 'running', attempt_count: attempts, max_attempts: maxAttempts, locked_at: now, next_retry_at: null, last_error: '', updated_at: now }).eq('id', id).eq('agent_name', 'browser-agent').eq('status', 'queued').select('id,title,command,agent_name,attempt_count,max_attempts').maybeSingle();
+      if (error) return fail(error.message, 500);
+      if (!task) return fail('Another worker already claimed this browser task.', 409);
+      return NextResponse.json({ task });
+    }
+    if (type === 'browser-agent-result') {
+      const id = Number(body.id);
+      const status = String(body.status || '');
+      const result = String(body.result || '').trim().slice(0, 9000);
+      if (!Number.isSafeInteger(id) || id <= 0 || !['completed','failed','needs_approval'].includes(status) || !result) return fail('A valid task ID, result and final status are required.');
+      const now = new Date().toISOString();
+      const { data, error } = await db.from('ai_tasks').update({ status, result, locked_at: null, next_retry_at: null, last_error: status === 'failed' ? result.slice(0, 500) : '', updated_at: now }).eq('id', id).eq('agent_name', 'browser-agent').eq('status', 'running').select('id,status,result,updated_at').maybeSingle();
+      if (error) return fail(error.message, 500);
+      if (!data) return fail('The browser task is not currently running or was already completed.', 409);
+      if (status === 'completed') {
+        const { error: logError } = await db.from('agent_logs').insert({ agent_name: 'browser-agent', action_summary: result.slice(0, 4000) });
+        if (logError) return fail(logError.message, 500);
+      }
+      return NextResponse.json({ task: data });
+    }
     if (type === 'product') {
       const p = body.product || {};
       if (!p.title?.trim()) return fail('A product title is required.');
@@ -215,9 +261,12 @@ export async function POST(req) {
     if (type === 'task') {
       const command = String(body.command || '').trim();
       if (!command) return fail('Command is required.');
-      const { data, error } = await db.from('ai_tasks').insert({ title: command.slice(0, 120), command, agent_name: 'ceo', status: 'queued' }).select().single();
+      const browserTask = classifyReadOnlyBrowserTask(command);
+      if (browserTask.isBrowserTask && !browserTask.allowed) return fail(browserTask.reason);
+      const agentName = browserTask.allowed ? 'browser-agent' : 'ceo';
+      const { data, error } = await db.from('ai_tasks').insert({ title: command.slice(0, 120), command, agent_name: agentName, status: 'queued' }).select().single();
       if (error) return fail(error.message, 500);
-      return NextResponse.json({ task: data }, { status: 201 });
+      return NextResponse.json({ task: data, routed_to: agentName, message: agentName === 'browser-agent' ? 'Queued for the owner-run local browser agent. It will only read the supplied public HTTPS page.' : 'Queued for the existing Veltora task worker.' }, { status: 201 });
     }
     return fail('Unsupported action.');
   } catch (error) { return fail(error.message || 'Request failed.', 500); }
@@ -229,7 +278,7 @@ export async function PATCH(req) {
   try {
     const body = await req.json();
     if (body.type === 'agent-control') {
-      const allowed = ['ceo-orchestrator','affiliate-auditor','catalog-manager','analytics-agent','marketing-agent','security-auditor','market-research','product-research','supplier-verification','seo-agent','content-agent','social-agent','traffic-growth','developer-agent'];
+      const allowed = ['ceo-orchestrator','affiliate-auditor','catalog-manager','analytics-agent','marketing-agent','security-auditor','market-research','product-research','supplier-verification','seo-agent','content-agent','social-agent','traffic-growth','developer-agent','browser-agent'];
       if (!allowed.includes(body.id) || typeof body.enabled !== 'boolean') return fail('Invalid agent control request.');
       const { data: agent, error: lookupError } = await db.from('agent_settings').select('id,integration_status').eq('id', body.id).single();
       if (lookupError || !agent) return fail('Agent configuration not found.', 404);
