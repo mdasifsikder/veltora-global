@@ -31,3 +31,15 @@ test('CEO voice API validates audio and sends it to Gemini for transcription', (
   assert.match(source, /voiceTranscript/);
   assert.match(source, /verifyAdminSession\(token\)/);
 });
+
+test('voice transcript must be reviewed before it enters the CEO conversation', () => {
+  const api = read('app/api/admin/ceo-chat/route.js');
+  const page = read('app/admin/page.js');
+  assert.match(api, /body\?\.transcribeOnly === true/);
+  assert.match(api, /do not translate/i);
+  assert.match(api, /\[অস্পষ্ট\]/);
+  assert.match(api, /needsReview: true/);
+  assert.match(page, /transcribeOnly:true/);
+  assert.match(page, /setMeetingInput\(response\.transcript/);
+  assert.doesNotMatch(page, /audio:\{data,mimeType:[^}]+\}\)\}\);const updated=\[\.\.\.meetingMessages/);
+});
