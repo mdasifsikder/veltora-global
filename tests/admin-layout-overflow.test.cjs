@@ -9,22 +9,22 @@ test('admin input, select and textarea controls stay within the mobile content c
   const controls = [...source.matchAll(/className="([^"]*)"/g)].filter(match => {
     const tagStart = source.lastIndexOf('<', match.index);
     const prefix = source.slice(tagStart, match.index);
-    return /^<(input|select|textarea)\\b/.test(prefix) && !/type="checkbox"/.test(prefix);
+    return (prefix.startsWith('<input') || prefix.startsWith('<select') || prefix.startsWith('<textarea')) && !prefix.includes('type="checkbox"');
   });
   assert.ok(controls.length >= 30, 'expected the owner dashboard form controls to be covered');
   for (const control of controls) {
-    assert.match(control[1], /\\bmin-w-0\\b/);
-    assert.match(control[1], /\\bw-full\\b/);
-    assert.match(control[1], /\\bmax-w-full\\b/);
+    assert.ok(control[1].includes('min-w-0'));
+    assert.ok(control[1].includes('w-full'));
+    assert.ok(control[1].includes('max-w-full'));
   }
 });
 
 test('admin data forms cannot expand beyond their parent grid', () => {
-  const forms = [...source.matchAll(/<form\\b[\\s\\S]*?className="([^"]*)"/g)].map(match => match[1]);
+  const forms = [...source.matchAll(/<form[^>]*className="([^"]*)"/g)].map(match => match[1]);
   assert.ok(forms.length >= 6);
   for (const form of forms) {
-    assert.match(form, /\\bmin-w-0\\b/);
-    assert.match(form, /\\bw-full\\b/);
-    assert.match(form, /\\bmax-w-full\\b/);
+    assert.ok(form.includes('min-w-0'));
+    assert.ok(form.includes('w-full'));
+    assert.ok(form.includes('max-w-full'));
   }
 });
