@@ -34,7 +34,7 @@ export default function Storefront(){
  useEffect(()=>{
   const term=query.trim();
   if(!marketResolved||loading||!marketCountry||filtered.length>0||(term.length<2&&category==='All')){
-   if(!term&&category==='All'){setNetworkProducts([]);setNetworkMessage('');setNetworkError('');}
+   if(filtered.length>0||(term.length<2&&category==='All')){setNetworkProducts([]);setNetworkMessage('');setNetworkError('');}
    setNetworkLoading(false);
    return;
   }
