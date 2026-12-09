@@ -478,7 +478,7 @@ export async function POST(req){
      'CJ promotional property verification: '+JSON.stringify(cjSync.promotional_property||{status:cjSync.status,promotional_property_id:cjSync.promotional_property_id||null})+'.',
      'CJ joined advertiser samples: '+JSON.stringify(cjSync.advertiser_samples||[]) +'.',
      'CJ click URL diagnostics: '+JSON.stringify(cjSync.tracking_link_diagnostics||{})+'.',
-     'CJ sample product link states: '+JSON.stringify(cjSync.sample_tracking_link_states||[]) +'.'
+     'CJ sample product link states: '+JSON.stringify(cjSync.sample_tracking_link_states||[]) +'.',
      'IMPORT SKIP REASONS: '+JSON.stringify(cjSync.skip_reasons||{})+'.',
      'CJ daily non-joined advertiser discovery: '+cjProspects.status+'. Total matched: '+Number(cjProspects.total_matched||0)+'. Pages scanned: '+(cjProspects.pages_scanned||[]).join(', ')+'. Records saved or refreshed: '+Number(cjProspects.saved_count||0)+'.',
      cjProspects.message,
