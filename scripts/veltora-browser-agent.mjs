@@ -222,7 +222,13 @@ async function main() {
         const status = await adminRequest(page, { type: 'browser-agent-status', connected: true });
         if (status.status === 200) {
           connected = true;
-          console.log('Local browser agent connected and enabled in Veltora.');
+          const recovery = await adminRequest(page, { type: 'browser-agent-recover' });
+          if (recovery.status === 200) {
+            const count = Array.isArray(recovery.body?.recovered) ? recovery.body.recovered.length : 0;
+            console.log('Local browser agent connected. Recovered ' + count + ' abandoned task(s).');
+          } else {
+            console.log('Local browser agent connected; stale task recovery unavailable: ' + (recovery.body?.error || recovery.status));
+          }
         } else {
           console.log('Could not register local browser agent: ' + (status.body?.error || status.status));
           await sleep(POLL_MS);

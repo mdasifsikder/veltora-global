@@ -251,7 +251,7 @@ export async function POST(req){
   const nowIso=new Date().toISOString();
   const staleCutoff=new Date(Date.now()-15*60*1000).toISOString();
   const {data:staleTasks,error:staleError}=await db.from('ai_tasks')
-   .select('id,attempt_count,max_attempts').eq('status','running')
+   .select('id,attempt_count,max_attempts').eq('status','running').neq('agent_name','browser-agent')
    .or('locked_at.is.null,locked_at.lt.'+staleCutoff).limit(20);
   if(staleError)throw staleError;
   for(const staleTask of staleTasks||[]){
