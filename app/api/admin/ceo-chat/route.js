@@ -142,6 +142,11 @@ export async function POST(req) {
     if (!reply) return fail('CEO Agent থেকে উত্তর পাওয়া যায়নি। আবার চেষ্টা করো।', 502);
     return NextResponse.json({ reply, transcript: voiceTranscript, contextUpdatedAt: new Date().toISOString() });
   } catch (error) {
-    return fail(String(error?.message || 'CEO মিটিং সাময়িকভাবে কাজ করছে না।').slice(0, 500), 502);
+    const status = Number(error?.status || error?.statusCode || error?.response?.status || 0);
+    const message = String(error?.message || '');
+    if ([429, 500, 503, 504].includes(status) || /high demand|overloaded|resource exhausted|temporarily unavailable/i.test(message)) {
+      return NextResponse.json({ error: 'AI সেবা এই মুহূর্তে অতিরিক্ত ব্যস্ত। তোমার লেখা রাখা হয়েছে—৩০ সেকেন্ড পরে আবার চেষ্টা করো।' }, { status: 503, headers: { 'Retry-After': '30', 'Cache-Control': 'no-store' } });
+    }
+    return fail('CEO মিটিংয়ের উত্তর তৈরি করা যায়নি। আবার চেষ্টা করো।', 502);
   }
 }
