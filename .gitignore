@@ -12,4 +12,7 @@ vitest.config.cjs.timestamp-*.mjs
 vitest.config.ts.timestamp-*.mjs
 vitest.config.mts.timestamp-*.mjs
 vitest.config.cts.timestamp-*.mjs
-\n# Local browser agent profile and evidence\n.veltora-browser-profile/\nbrowser-agent-evidence/\n
+
+# Local browser agent profile and evidence
+.veltora-browser-profile/
+browser-agent-evidence/\n
