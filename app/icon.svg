@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Veltora Global</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5fbff"/>
+      <stop offset="1" stop-color="#e5efff"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#25b9ff"/>
+      <stop offset=".55" stop-color="#2457e6"/>
+      <stop offset="1" stop-color="#10285f"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffc247"/>
+      <stop offset="1" stop-color="#f06a16"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="250" r="166" fill="url(#blue)"/>
+  <g fill="none" stroke="#e5f6ff" stroke-width="13" stroke-linecap="round" opacity=".96">
+    <path d="M132 214c34-37 69-54 111-54 31 0 48 15 75 15 22 0 42-14 66-29"/>
+    <path d="M105 276c50-27 87-19 118 4 27 20 50 27 86 15 29-10 53-8 91 14"/>
+    <path d="M217 91c-31 45-47 98-47 157 0 69 30 127 79 170"/>
+    <path d="M296 87c39 49 59 104 59 162 0 63-20 118-58 166"/>
+  </g>
+  <path d="M76 333c111 73 273 56 365-46 26-29 43-59 52-94" fill="none" stroke="url(#orange)" stroke-width="25" stroke-linecap="round"/>
+  <path d="M353 357h77l-14 46h-52l-11-46zm-16-22h20l18 22m-6 47a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm54 0a10 10 0 1 0 0 20 10 10 0 0 0 0-20z" fill="none" stroke="#15366f" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M181 140l75 189 78-189" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" opacity=".92"/>
+</svg>
