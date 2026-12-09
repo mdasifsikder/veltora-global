@@ -83,19 +83,19 @@ async function syncJoinedCjDrafts(db){
  const pid=String(credentials.promotional_property_id||'').trim();
  if(!pat||!/^\d+$/.test(cid)||!/^\d+$/.test(pid))
   return {status:'invalid_credentials',message:'CJ PAT, CID or PID is missing or invalid.'};
- const propertyQuery='{ promotionalProperties(publisherId: "'+cid+'", status: ACTIVE, limit: 100, offset: 0) { totalCount resultList { id name status propertyTypeDetails { type ... on PromotionalPropertyWebsiteDetails { websiteUrl } } } } }';
+ const propertyQuery='{ promotionalPropertiesByIds(ids: ["'+pid+'"] ) { id publisherId name status propertyTypeDetails { type ... on PromotionalPropertyWebsiteDetails { websiteUrl } } } }';
  const propertyResponse=await fetch('https://accounts.api.cj.com/graphql',{
   method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/json',Accept:'application/json'},
   body:JSON.stringify({query:propertyQuery}),signal:AbortSignal.timeout(20000),cache:'no-store'
  });
  const propertyPayload=await propertyResponse.json().catch(()=>({}));
- const propertyList=propertyPayload?.data?.promotionalProperties?.resultList||[];
- if(!propertyResponse.ok||propertyPayload.errors?.length||!propertyPayload?.data?.promotionalProperties)
+ const propertyList=propertyPayload?.data?.promotionalPropertiesByIds||[];
+ if(!propertyResponse.ok||propertyPayload.errors?.length||!Array.isArray(propertyPayload?.data?.promotionalPropertiesByIds))
   return {status:'pid_verification_failed',message:'CJ could not verify the supplied promotional property ID against this publisher account. No products were imported.'};
- const promotionalProperty=propertyList.find(item=>String(item.id)===pid&&String(item.status||'').toUpperCase()==='ACTIVE');
+ const promotionalProperty=propertyList.find(item=>String(item.id)===pid&&String(item.publisherId)===cid&&String(item.status||'').toUpperCase()==='ACTIVE');
  if(!promotionalProperty)
   return {status:'pid_not_active_for_publisher',promotional_property_id:pid,
-   active_properties:propertyList.slice(0,20).map(item=>({id:String(item.id),name:String(item.name||''),website_url:String(item.propertyTypeDetails?.websiteUrl||'')})),
+   active_properties:propertyList.slice(0,20).map(item=>({id:String(item.id),publisher_id:String(item.publisherId||''),name:String(item.name||''),status:String(item.status||''),website_url:String(item.propertyTypeDetails?.websiteUrl||'')})),
    message:'The supplied PID was not found among this publisher account’s active CJ promotional properties. No product tracking links were generated or imported. Select the active Veltora website property PID in Secure API / Feed Setup.'};
  const promotionalPropertySummary={id:String(promotionalProperty.id),name:String(promotionalProperty.name||''),website_url:String(promotionalProperty.propertyTypeDetails?.websiteUrl||'')};
  let advertisers=[];
@@ -474,7 +474,11 @@ export async function POST(req){
      'PRODUCT RESEARCH REPORT — EXISTING VELTORA DATA ONLY',
      'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
      'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New products imported: '+Number(cjSync.imported||0)+'. Images saved: '+Number(cjSync.images_saved||0)+'. Auto-published: 0 (owner review required). Skipped: '+Number(cjSync.skipped||0)+'.',
-     'IMPORT STATUS: '+(Number(cjSync.imported||0)>0?'REAL PRODUCT DRAFTS IMPORTED':(cjSync.status==='no_joined_advertisers'?'BLOCKED — no joined and active CJ advertiser programme':(cjSync.status==='relationship_unverified'?'BLOCKED — CJ advertiser relationship could not be verified':(cjSync.status==='no_valid_products_imported'?'BLOCKED — all returned candidates failed validation or were duplicates':'BLOCKED/NOT RUN — '+String(cjSync.status||'unknown')))))+'.',
+     'IMPORT STATUS: '+(Number(cjSync.imported||0)>0?'REAL PRODUCT DRAFTS IMPORTED':(cjSync.status==='no_joined_advertisers'?'BLOCKED — no joined and active CJ advertiser programme':(cjSync.status==='relationship_unverified'?'BLOCKED — CJ advertiser relationship could not be verified':(cjSync.status==='pid_not_active_for_publisher'?'BLOCKED — supplied PID is not active for this CJ publisher':(cjSync.status==='pid_verification_failed'?'BLOCKED — CJ could not verify the supplied PID':(cjSync.status==='no_valid_products_imported'?'BLOCKED — all returned candidates failed validation or were duplicates':'BLOCKED/NOT RUN — '+String(cjSync.status||'unknown')))))))+'.',
+     'CJ promotional property verification: '+JSON.stringify(cjSync.promotional_property||{status:cjSync.status,promotional_property_id:cjSync.promotional_property_id||null})+'.',
+     'CJ joined advertiser samples: '+JSON.stringify(cjSync.advertiser_samples||[]) +'.',
+     'CJ click URL diagnostics: '+JSON.stringify(cjSync.tracking_link_diagnostics||{})+'.',
+     'CJ sample product link states: '+JSON.stringify(cjSync.sample_tracking_link_states||[]) +'.'
      'IMPORT SKIP REASONS: '+JSON.stringify(cjSync.skip_reasons||{})+'.',
      'CJ daily non-joined advertiser discovery: '+cjProspects.status+'. Total matched: '+Number(cjProspects.total_matched||0)+'. Pages scanned: '+(cjProspects.pages_scanned||[]).join(', ')+'. Records saved or refreshed: '+Number(cjProspects.saved_count||0)+'.',
      cjProspects.message,
