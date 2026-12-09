@@ -31,20 +31,37 @@ export default function Storefront(){
  useEffect(()=>{let live=true;(async()=>{if(!marketResolved)return;if(!/^[A-Z]{2}$/.test(marketCountry)){setProducts([]);setLoading(false);return;}setLoading(true);setError('');const {data:marketRows,error:marketError}=await supabase.from('product_market_availability').select('product_id,country_code,availability_status,local_price,currency,merchant_destination_url,checkout_url,checkout_embed_enabled,delivery_note,evidence_url,evidence_type,verified_at,expires_at').eq('country_code',marketCountry).eq('availability_status','available').order('verified_at',{ascending:false}).limit(1000);if(!live)return;if(marketError){setError('Country-specific product availability is temporarily unavailable.');setProducts([]);setLoading(false);return;}const marketMap=new Map((marketRows||[]).filter(row=>isCurrentAvailableMarket(row)).map(row=>[row.product_id,row]));const ids=[...marketMap.keys()];if(!ids.length){setProducts([]);setLoading(false);return;}const {data,error:productError}=await supabase.from('products').select('id,title,description,category,image_url,partner_name,is_published,created_at').in('id',ids).eq('is_published',true).order('created_at',{ascending:false}).limit(1000);if(!live)return;if(productError){setError('Product catalog is temporarily unavailable.');setProducts([]);}else{const rows=(data||[]).map(p=>{const market=marketMap.get(p.id);return {...p,affiliate_url:market?.merchant_destination_url||'',checkout_url:market?.checkout_url||'',checkout_embed_enabled:market?.checkout_embed_enabled===true,market_currency:market?.currency||'',market_price:market?.local_price??null,market_delivery_note:market?.delivery_note||'',market_verified_at:market?.verified_at||null};}).filter(p=>p.affiliate_url&&/^https:\/\//i.test(p.affiliate_url));setProducts(rows);window.dataLayer=window.dataLayer||[];window.dataLayer.push({event:'view_item_list',ecommerce:{item_list_id:'veltora_catalog_'+marketCountry.toLowerCase(),item_list_name:'Veltora Global Catalog - '+marketCountry,items:rows.slice(0,100).map((p,index)=>({item_id:String(p.id),item_name:p.title,item_category:p.category||'Featured',item_brand:p.partner_name||'Partner seller',index}))}});}setLoading(false);})();return()=>{live=false;};},[marketCountry,marketResolved]);
  const partnerOptions=useMemo(()=>['All',...Array.from(new Set(products.map(p=>p.partner_name).filter(Boolean))).sort((a,b)=>a.localeCompare(b))],[products]);
  const filtered=useMemo(()=>{const q=normalizeSearch(query);const rows=products.filter(p=>categoryMatches(p.category,category)&&(partnerFilter==='All'||p.partner_name===partnerFilter)&&(!q||[p.title,p.description,p.category,p.partner_name].some(v=>normalizeSearch(v).includes(q))));return rows.sort((a,b)=>sortBy==='az'?String(a.title||'').localeCompare(String(b.title||'')):new Date(b.created_at||0)-new Date(a.created_at||0));},[products,category,partnerFilter,query,sortBy]);
- async function submitSearch(event){
+ useEffect(()=>{
+  const term=query.trim();
+  if(!marketResolved||loading||!marketCountry||filtered.length>0||(term.length<2&&category==='All')){
+   if(!term&&category==='All'){setNetworkProducts([]);setNetworkMessage('');setNetworkError('');}
+   setNetworkLoading(false);
+   return;
+  }
+  const controller=new AbortController();
+  let timedOut=false;
+  const debounce=setTimeout(async()=>{
+   setNetworkLoading(true);setNetworkError('');setNetworkMessage('');setNetworkProducts([]);
+   const timeout=setTimeout(()=>{timedOut=true;controller.abort();},12000);
+   try{
+    const response=await fetch('/api/network-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:term,category,market:marketCountry}),signal:controller.signal});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||'Partner network search is temporarily unavailable.');
+    setNetworkProducts(Array.isArray(data.products)?data.products:[]);
+    setNetworkMessage(data.message||'Network search completed.');
+   }catch(err){
+    if(!controller.signal.aborted)setNetworkError(err.message||'Partner network search failed.');
+    else if(timedOut)setNetworkError('Partner network search is taking longer than expected. Your catalog results remain available.');
+   }finally{
+    clearTimeout(timeout);
+    if(!controller.signal.aborted||timedOut)setNetworkLoading(false);
+   }
+  },450);
+  return()=>{clearTimeout(debounce);controller.abort();};
+ },[query,category,marketCountry,marketResolved,filtered.length,loading]);
+ function submitSearch(event){
   event.preventDefault();
   document.getElementById('catalog-results')?.scrollIntoView({behavior:'smooth',block:'nearest'});
-  setNetworkProducts([]);setNetworkMessage('');setNetworkError('');
-  if(!query.trim()||filtered.length>0||!marketCountry)return;
-  setNetworkLoading(true);
-  try{
-   const response=await fetch('/api/network-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:query.trim(),market:marketCountry}),signal:AbortSignal.timeout(8500)});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error(data.error||'Partner network search is temporarily unavailable.');
-   setNetworkProducts(Array.isArray(data.products)?data.products:[]);
-   setNetworkMessage(data.message||'Network search completed.');
-  }catch(err){setNetworkError(err.name==='TimeoutError'||err.name==='AbortError'?'Partner network search is taking longer than expected. Your local results remain available; please try again shortly.':(err.message||'Partner network search failed.'));}
-  finally{setNetworkLoading(false);}
  }
  const embedded=p=>{try{const u=new URL(p.checkout_url);return p.checkout_embed_enabled===true&&u.protocol==='https:'&&u.origin!==window.location.origin;}catch{return false;}};
  return <main className="min-h-screen overflow-hidden bg-[#fafaf9] text-[#1c2430]">
