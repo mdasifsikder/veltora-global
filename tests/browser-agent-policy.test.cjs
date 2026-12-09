@@ -27,6 +27,6 @@ test('blocks private and local network destinations', () => {
 });
 
 test('blocks non-HTTPS and credential-bearing URLs', () => {
-  assert.equal(classifyReadOnlyBrowserTask('Open http://example.com').isBrowserTask, false);
+  assert.equal(classifyReadOnlyBrowserTask('Open http://example.com').allowed, false);
   assert.equal(classifyReadOnlyBrowserTask('Open https://user:pass@example.com').allowed, false);
 });
