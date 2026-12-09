@@ -83,6 +83,21 @@ async function syncJoinedCjDrafts(db){
  const pid=String(credentials.promotional_property_id||'').trim();
  if(!pat||!/^\d+$/.test(cid)||!/^\d+$/.test(pid))
   return {status:'invalid_credentials',message:'CJ PAT, CID or PID is missing or invalid.'};
+ const propertyQuery='{ promotionalProperties(publisherId: "'+cid+'", status: ACTIVE, limit: 100, offset: 0) { totalCount resultList { id name status propertyTypeDetails { type ... on PromotionalPropertyWebsiteDetails { websiteUrl } } } } }';
+ const propertyResponse=await fetch('https://accounts.api.cj.com/graphql',{
+  method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/json',Accept:'application/json'},
+  body:JSON.stringify({query:propertyQuery}),signal:AbortSignal.timeout(20000),cache:'no-store'
+ });
+ const propertyPayload=await propertyResponse.json().catch(()=>({}));
+ const propertyList=propertyPayload?.data?.promotionalProperties?.resultList||[];
+ if(!propertyResponse.ok||propertyPayload.errors?.length||!propertyPayload?.data?.promotionalProperties)
+  return {status:'pid_verification_failed',message:'CJ could not verify the supplied promotional property ID against this publisher account. No products were imported.'};
+ const promotionalProperty=propertyList.find(item=>String(item.id)===pid&&String(item.status||'').toUpperCase()==='ACTIVE');
+ if(!promotionalProperty)
+  return {status:'pid_not_active_for_publisher',promotional_property_id:pid,
+   active_properties:propertyList.slice(0,20).map(item=>({id:String(item.id),name:String(item.name||''),website_url:String(item.propertyTypeDetails?.websiteUrl||'')})),
+   message:'The supplied PID was not found among this publisher account’s active CJ promotional properties. No product tracking links were generated or imported. Select the active Veltora website property PID in Secure API / Feed Setup.'};
+ const promotionalPropertySummary={id:String(promotionalProperty.id),name:String(promotionalProperty.name||''),website_url:String(promotionalProperty.propertyTypeDetails?.websiteUrl||'')};
  let advertisers=[];
  let productResult=null;
  try{
@@ -136,15 +151,17 @@ async function syncJoinedCjDrafts(db){
   productResult=payload.data.products;
  }
  const byId=new Map(selected.map(a=>[a.id,a]));
- let imported=0,skipped=0,imagesSaved=0;const skipReasons={advertiser_not_in_selected_joined_active:0,missing_product_id:0,missing_title:0,invalid_tracking_url:0,invalid_price:0,duplicate_product:0};
+ let imported=0,skipped=0,imagesSaved=0;const skipReasons={advertiser_not_in_selected_joined_active:0,missing_product_id:0,missing_title:0,invalid_tracking_url:0,invalid_price:0,duplicate_product:0};const linkDiagnostics={link_code_null:0,click_url_missing:0,non_https_click_url:0,https_click_url:0};
  for(const product of productResult.resultList.slice(0,100)){
   const advertiser=byId.get(String(product.advertiserId||''));
-  const clickUrl=String(product?.linkCode?.clickUrl||'');
+  const linkCode=product?.linkCode;
+   const clickUrl=String(linkCode?.clickUrl||'').trim();
   const imageCandidate=String(product?.imageLink||'');
   let imageUrl='';try{if(new URL(imageCandidate).protocol==='https:')imageUrl=imageCandidate;}catch{}
   const description=String(product.description||'').trim().slice(0,5000);
   const price=Number(product?.price?.amount);
   let valid=false;try{valid=new URL(clickUrl).protocol==='https:';}catch{}
+   if(linkCode==null)linkDiagnostics.link_code_null++;else if(!clickUrl)linkDiagnostics.click_url_missing++;else if(valid)linkDiagnostics.https_click_url++;else linkDiagnostics.non_https_click_url++;
   if(!advertiser){skipReasons.advertiser_not_in_selected_joined_active++;skipped++;continue;}
   if(!product.id){skipReasons.missing_product_id++;skipped++;continue;}
   if(!String(product.title||'').trim()){skipReasons.missing_title++;skipped++;continue;}
@@ -170,6 +187,9 @@ async function syncJoinedCjDrafts(db){
   if(rows?.length){imported++;if(item.image_url)imagesSaved++;}else{skipped++;skipReasons.duplicate_product++;}
  }
  return {status:imported>0?'synced':'no_valid_products_imported',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
+   promotional_property:promotionalPropertySummary,advertiser_samples:selected.map(a=>({id:a.id,name:a.name,category:a.category,three_month_epc:a.epc})),
+   tracking_link_diagnostics:linkDiagnostics,
+   sample_tracking_link_states:productResult.resultList.slice(0,5).map(p=>({advertiser_id:String(p.advertiserId||''),title:String(p.title||'').slice(0,100),link_code_returned:p?.linkCode!=null,click_url_present:Boolean(String(p?.linkCode?.clickUrl||'').trim())})),
   products_returned:productResult.resultList.length,imported,skipped,skip_reasons:skipReasons,
   image_ready:productResult.resultList.filter(p=>/^https:\/\//i.test(String(p?.imageLink||''))).length,
   published:0,drafts:imported,images_saved:imagesSaved,
