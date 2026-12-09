@@ -5,7 +5,6 @@ import marketAvailability from '../../../lib/market-availability.cjs';
 import catalogCategories from '../../../lib/catalog-categories.cjs';
 const { categoryMatches } = catalogCategories;
 
-// Reuse the joined/active advertiser snapshot across searches in the same server instance.
 const advertiserCache = new Map();
 const advertiserInFlight = new Map();
 const ADVERTISER_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -15,6 +14,81 @@ async function getJoinedActiveAdvertisers(cid, token) {
   if (cached && cached.expiresAt > Date.now()) return cached.advertisers;
   if (advertiserInFlight.has(cid)) return advertiserInFlight.get(cid);
   const pending = (async () => {
+    const lookupUrl = new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
+    lookupUrl.searchParams.set('requestor-cid', cid);
+    lookupUrl.searchParams.set('advertiser-ids', 'joined');
+    lookupUrl.searchParams.set('page-number', '1');
+    lookupUrl.searchParams.set('records-per-page', '100');
+    const lookup = await fetch(lookupUrl, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/xml' }, signal: AbortSignal.timeout(4500), cache: 'no-store' });
+    const xml = await lookup.text();
+    if (!lookup.ok) throw new Error('CJ advertiser eligibility could not be verified right now.');
+    const advertisers = [...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
+      const block = match[1];
+      const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
+      return { id: xmlValue(block, 'advertiser-id'), name: xmlValue(block, 'advertiser-name'), status: xmlValue(block, 'account-status').toLowerCase(), relationship: xmlValue(block, 'relationship-status').toLowerCase(), category: xmlValue(categoryBlock, 'child') || xmlValue(categoryBlock, 'parent') || 'Other' };
+    }).filter(item => /^\d+$/.test(item.id) && item.relationship === 'joined' && item.status === 'active');
+    advertiserCache.set(cid, { advertisers, expiresAt: Date.now() + ADVERTISER_CACHE_TTL_MS });
+    return advertisers;
+  })();
+  advertiserInFlight.set(cid, pending);
+  try { return await pending; } finally { advertiserInFlight.delete(cid); }
+}
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+function decrypt(value) {
+  const [version, iv, tag, data] = String(value || '').split('.');
+  if (version !== 'v1' || !iv || !tag || !data) throw new Error('Stored affiliate credentials have an unsupported format.');
+  const raw = Buffer.from(process.env.AFFILIATE_CREDENTIALS_ENCRYPTION_KEY || '', 'base64');
+  if (raw.length !== 32) throw new Error('Affiliate credential encryption is not configured.');
+  const decipher = createDecipheriv('aes-256-gcm', raw, Buffer.from(iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(tag, 'base64'));
+  return JSON.parse(Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8'));
+}
+
+function xmlValue(block, tag) {
+  const match = block.match(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>', 'i'));
+  if (!match) return '';
+  return match[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").trim();
+}
+
+function httpsUrl(value) {
+  try { const url = new URL(String(value || '')); return url.protocol === 'https:' ? url.toString() : ''; }
+  catch { return ''; }
+}
+
+export async function POST(req) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const term = String(body.query || '').trim().slice(0, 80);
+    const category = String(body.category || 'All').trim().slice(0, 80) || 'All';
+    const market = marketAvailability.normalizeCountryCode(body.market);
+    if (term.length < 2 && category === 'All') return NextResponse.json({ products: [], message: 'Enter a search or choose a category.' });
+    if (!market) return NextResponse.json({ error: 'Choose a valid shopping country first.' }, { status: 400 });
+
+    const db = adminDb();
+    const { data: account, error: accountError } = await db.from('affiliate_network_accounts')
+      .select('id,status,enabled').eq('network_key', 'cj').maybeSingle();
+    if (accountError) throw accountError;
+    if (!account || account.status !== 'approved' || account.enabled !== true) {
+      return NextResponse.json({ products: [], networks: [{ network: 'CJ Affiliate', status: 'not_enabled' }], message: 'No approved live product-search network is enabled.' });
+    }
+    const { data: saved, error: credentialError } = await db.from('affiliate_network_credentials')
+      .select('encrypted_payload,connection_status').eq('network_account_id', account.id).maybeSingle();
+    if (credentialError) throw credentialError;
+    if (!saved?.encrypted_payload || saved.connection_status !== 'connected') {
+      return NextResponse.json({ products: [], networks: [{ network: 'CJ Affiliate', status: 'not_connected' }], message: 'CJ Affiliate API credentials are not connected.' });
+    }
+
+    const credentials = decrypt(saved.encrypted_payload);
+    const token = String(credentials.api_token || '').trim();
+    const cid = String(credentials.company_id || '').trim();
+    const pid = String(credentials.promotional_property_id || '').trim();
+    if (!token || !/^\d+$/.test(cid) || !/^\d+$/.test(pid)) throw new Error('CJ publisher credentials are incomplete.');
+
     const advertisers = await getJoinedActiveAdvertisers(cid, token);
 
     if (!advertisers.length) {
