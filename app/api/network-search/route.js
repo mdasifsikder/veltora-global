@@ -64,7 +64,7 @@ export async function POST(req) {
     lookupUrl.searchParams.set('records-per-page', '100');
     const lookup = await fetch(lookupUrl, {
       headers: { Authorization: 'Bearer ' + token, Accept: 'application/xml' },
-      signal: AbortSignal.timeout(12000), cache: 'no-store'
+      signal: AbortSignal.timeout(4500), cache: 'no-store'
     });
     const xml = await lookup.text();
     if (!lookup.ok) return NextResponse.json({ error: 'CJ advertiser eligibility could not be verified right now.' }, { status: 503 });
@@ -89,7 +89,7 @@ export async function POST(req) {
     const response = await fetch('https://ads.api.cj.com/query', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/graphql', Accept: 'application/json' },
-      body: query, signal: AbortSignal.timeout(15000), cache: 'no-store'
+      body: query, signal: AbortSignal.timeout(5500), cache: 'no-store'
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || payload.errors?.length || !Array.isArray(payload.data?.products?.resultList)) {
