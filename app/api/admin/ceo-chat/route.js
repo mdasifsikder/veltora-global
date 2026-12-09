@@ -96,7 +96,6 @@ export async function POST(req) {
     };
 
     const transcript = safeMessages.map(m => (m.role === 'user' ? 'মালিক: ' : 'CEO Agent: ') + m.content).join('\n');
-    const client = new GoogleGenerativeAI(key);
     const prompt = [
       'তুমি Veltora Global-এর CEO Operations Agent। মালিকের সঙ্গে বাংলায় স্বাভাবিক, পেশাদার ভয়েস মিটিং করো।',
       'তুমি শুধু নির্দেশ গ্রহণকারী বট নও; তুমি মালিকের সঙ্গে দ্বিমুখী, স্বাভাবিক মানবসুলভ কথোপকথনকারী CEO সহকারী।',
@@ -120,6 +119,7 @@ export async function POST(req) {
     let voiceTranscript = '';
     let aiProvider = key ? 'gemini' : '';
     if (audio) {
+      const client = new GoogleGenerativeAI(key);
       const audioPrompt = [
         'The attached audio is the owner speaking to Veltora Global CEO Agent, usually in Bengali.',
         'First accurately transcribe the speech in its original language. Then answer the owner naturally in Bengali using the business context and previous conversation below.',
