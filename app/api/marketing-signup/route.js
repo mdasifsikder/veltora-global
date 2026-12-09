@@ -46,7 +46,7 @@ export async function POST(req) {
       status: 'pending_confirmation',
       consent_given: true,
       consent_at: new Date().toISOString(),
-      consent_source: 'website_footer',
+      consent_source: 'product_updates_page',
       consent_version: '2026-12-08',
       updated_at: new Date().toISOString(),
     }, { onConflict: 'email_normalized' });
