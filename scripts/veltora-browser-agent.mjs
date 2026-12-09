@@ -47,6 +47,7 @@ function startChrome() {
   mkdirSync(PROFILE_DIR, { recursive: true });
   const child = spawn(executable, [
     '--remote-debugging-port=' + DEBUG_PORT,
+    '--remote-allow-origins=*',
     '--user-data-dir=' + PROFILE_DIR,
     '--no-first-run',
     '--no-default-browser-check',
@@ -183,8 +184,13 @@ async function main() {
   if (Number(process.versions.node.split('.')[0]) < 22 || typeof WebSocket === 'undefined') {
     throw new Error('Node.js 22 or newer is required for the built-in WebSocket connection. No npm package or paid browser service is used.');
   }
-  try { await waitForDebugEndpoint(); }
-  catch { startChrome(); }
+  const endpoint = 'http://127.0.0.1:' + DEBUG_PORT + '/json/version';
+  let portAlreadyUsed = false;
+  try { const response = await fetch(endpoint); portAlreadyUsed = response.ok; } catch {}
+  if (portAlreadyUsed) {
+    throw new Error('The local debugging port is already in use. Close the other browser-debugging session or set VELTORA_CDP_PORT to a free port. The agent will not attach to an unknown browser profile.');
+  }
+  startChrome();
   const version = await waitForDebugEndpoint();
   const page = await createAdminPage(version.webSocketDebuggerUrl);
 
