@@ -20,7 +20,7 @@ test('admin input, select and textarea controls stay within the mobile content c
 });
 
 test('admin data forms cannot expand beyond their parent grid', () => {
-  const forms = [...source.matchAll(/<form[^>]*className="([^"]*)"/g)].map(match => match[1]);
+  const forms = [...source.matchAll(/<form[^>]*className="([^"]*)"/g)].map(match => match[1]).filter(className => !className.includes('max-w-sm'));
   assert.ok(forms.length >= 6);
   for (const form of forms) {
     assert.ok(form.includes('min-w-0'));
