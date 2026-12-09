@@ -19,7 +19,7 @@ test('scheduled CJ sync always creates unpublished drafts', () => {
   assert.match(source, /is_published:false/);
   assert.doesNotMatch(source, /is_published:Boolean\s*\(/);
   assert.match(source, /published:0,drafts:imported/);
-  assert.match(source, /owner reviews and explicitly publishes it/i);
+  assert.match(source, /Drafts remain unpublished pending owner review/i);
 });
 
 test('CJ catalog UI describes imports as unpublished drafts', () => {
