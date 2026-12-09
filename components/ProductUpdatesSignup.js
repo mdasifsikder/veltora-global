@@ -39,7 +39,7 @@ export default function ProductUpdatesSignup() {
           <p className="text-xs font-bold uppercase tracking-[.18em] text-blue-300">Stay in the loop</p>
           <h2 id="product-updates-title" className="mt-2 text-2xl font-black">Hear about new finds.</h2>
           <p className="mt-2 max-w-lg text-sm leading-6 text-slate-300">
-            Leave your email if you would like Veltora to share new product discoveries and collection updates. No account is required.
+            Optionally subscribe to Veltora product announcements. This is separate from buying, checkout and order processing. Your subscription stays inactive until email verification is available.
           </p>
         </div>
         <form onSubmit={submit} className="space-y-3">
@@ -63,10 +63,10 @@ export default function ProductUpdatesSignup() {
           </div>
           <label className="flex items-start gap-2 text-xs leading-5 text-slate-300">
             <input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-1" />
-            <span>I agree to receive Veltora product and collection updates by email. I can withdraw my consent. Read the <a href="/privacy" className="underline">Privacy Policy</a>.</span>
+            <span>I agree that Veltora may email me about new products and collection updates. This is optional, separate from any purchase, and I can withdraw consent. Read the <a href="/privacy" className="underline">Privacy Policy</a>.</span>
           </label>
           {status && <p role="status" aria-live="polite" className="text-xs text-blue-200">{status}</p>}
-          <p className="text-[10px] leading-4 text-slate-400">Signup requests are being collected, but email campaigns are not active yet. We will not send marketing emails until confirmation and unsubscribe controls are ready.</p>
+          <p className="text-[10px] leading-4 text-slate-400">Your request is stored as pending confirmation. No marketing email will be sent until a working verification and unsubscribe process is enabled.</p>
         </form>
       </div>
     </section>
