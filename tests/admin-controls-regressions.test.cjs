@@ -9,25 +9,28 @@ const adminApi = fs.readFileSync(path.join(root, 'app/api/admin/route.js'), 'utf
 const networkApi = fs.readFileSync(path.join(root, 'app/api/admin/networks/route.js'), 'utf8');
 
 test('admin mutation forms are wired to submit handlers', () => {
-  const forms = [...adminPage.matchAll(/<form\\b[^>]*>/g)].map(match => match[0]);
-  assert.ok(forms.length >= 7, 'expected login and admin data forms');
-  for (const form of forms) assert.match(form, /onSubmit=/, form);
+  const formCount = (adminPage.match(/<form/g) || []).length;
+  const submitCount = (adminPage.match(/onSubmit=/g) || []).length;
+  assert.ok(formCount >= 7, 'expected login and admin data forms');
+  assert.equal(formCount, submitCount, 'every form must have an onSubmit handler');
 });
 
-test('admin interactive actions have matching handlers', () => {
+test('primary admin interactive actions have matching handlers', () => {
   for (const name of ['refresh','logout','updateAgent','decideApproval','updateConversion','runWorker','sendMeetingMessage','queueLastMeetingInstruction','startVoiceInput','stopVoiceInput']) {
-    assert.match(adminPage, new RegExp('(?:const|function)\\s+' + name + '\\s*=|function\\s+' + name + '\\s*\\('), name + ' handler is missing');
+    assert.ok(adminPage.includes('const ' + name + '=') || adminPage.includes('function ' + name + '('), name + ' handler is missing');
   }
-  assert.match(adminPage, /onClick=\\{refresh\\}/);
-  assert.match(adminPage, /onClick=\\{runWorker\\}/);
-  assert.match(adminPage, /onClick=\\{sendMeetingMessage\\}/);
+  for (const action of ['onClick={refresh}','onClick={runWorker}','onClick={sendMeetingMessage}']) {
+    assert.ok(adminPage.includes(action), 'missing button action ' + action);
+  }
 });
 
-test('admin API supports the product, market, partner, task and settings form actions', () => {
+test('admin API supports product, market, partner, task and settings form actions', () => {
   for (const type of ['product','product-market','delete-product-market','automation-control','ads-settings','delete-product','partner','delete-partner','conversion','task']) {
     assert.ok(adminApi.includes("type === '" + type + "'") || adminApi.includes("type !== '" + type + "'"), 'missing API action ' + type);
   }
-  assert.match(networkApi, /export async function (GET|POST|PATCH)/);
+  assert.ok(networkApi.includes('export async function GET'));
+  assert.ok(networkApi.includes('export async function POST'));
+  assert.ok(networkApi.includes('export async function PATCH'));
 });
 
 test('approval and agent controls are handled by protected PATCH routes', () => {
