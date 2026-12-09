@@ -1,11 +1,21 @@
 name: Veltora Affiliate Task Worker
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
+
+# One scheduled runner at a time. Database-side atomic task claims also protect
+# against the independent Vercel Cron trigger and manual admin runs.
+concurrency:
+  group: veltora-agent-task-worker
+  cancel-in-progress: false
+
 jobs:
   process-queued-tasks:
     runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
     steps:
       - name: Process queued owner-approved tasks
         env:
@@ -17,8 +27,10 @@ jobs:
             echo "Missing VELTORA_SITE_URL or CRON_SECRET repository secret."
             exit 1
           fi
-          curl --fail-with-body --silent --show-error --max-time 90 \
+          response="$(curl --fail-with-body --silent --show-error --max-time 150 \
             -X POST "${SITE%/}/api/agent-run" \
             -H "Authorization: Bearer $CRON_SECRET" \
             -H "Content-Type: application/json" \
-            -d '{}'
+            -d '{}')"
+          echo "$response" | jq .
+          echo "$response" | jq -e '.ok == true and (.processed | type == "number")' >/dev/null
