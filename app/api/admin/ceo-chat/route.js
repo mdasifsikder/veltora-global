@@ -36,6 +36,30 @@ export async function POST(req) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return fail('CEO ভয়েস মিটিং চালু করতে GEMINI_API_KEY প্রয়োজন। এটি Vercel-এর server-side Environment Variables-এ যোগ করতে হবে।', 503);
 
+  if (audio && body?.transcribeOnly === true) {
+    try {
+      const client = new GoogleGenerativeAI(key);
+      const transcriptionPrompt = [
+        'Transcribe the attached recording exactly as spoken by the owner.',
+        'The speaker may use Bangla, English, or mixed Bangla-English. Preserve the original language and code-switching; do not translate.',
+        'Do not summarize, rewrite, complete missing phrases, or infer intended commands.',
+        'Keep names, numbers, URLs, product names, agent names, and technical terms literal when audible.',
+        'If a word or phrase is uncertain, mark it as [অস্পষ্ট] instead of guessing.',
+        'Return only the transcript text. No labels, explanation, or answer.'
+      ].join('\\n');
+      const { result } = await geminiRouting.generateContentWithFallback(
+        client,
+        [{ inlineData: { mimeType: String(audio.mimeType).split(';')[0].toLowerCase(), data: audio.data } }, { text: transcriptionPrompt }],
+        { maxOutputTokens: 500, temperature: 0 }
+      );
+      const transcript = String(result.response.text() || '').trim().slice(0, 1200);
+      if (!transcript) return fail('কথা পরিষ্কার বোঝা যায়নি। আবার রেকর্ড করো অথবা লিখে পাঠাও।', 422);
+      return NextResponse.json({ transcript, needsReview: true });
+    } catch (error) {
+      return fail(String(error?.message || 'ভয়েস ট্রান্সক্রিপশন ব্যর্থ হয়েছে।').slice(0, 300), 502);
+    }
+  }
+
   try {
     const db = adminDb();
     const [products, networks, clicks, conversions, tasks, approvals] = await Promise.all([
