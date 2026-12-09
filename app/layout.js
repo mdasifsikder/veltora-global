@@ -4,16 +4,51 @@ import ConsentManager from '../components/ConsentManager';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://veltora-global.vercel.app';
 
-const siteDescription = 'Discover products from independent sellers. Review product details and choose where to shop.';
-const socialDescription = 'Explore products from independent sellers on Veltora Global. Review each seller’s details before buying.';
+const siteDescription = 'Veltora Global is an independent product discovery platform for comparing useful finds from independent sellers, checking seller details and choosing where to shop.';
+const socialDescription = 'Discover products, compare seller details and explore independent shopping guides on Veltora Global. Final purchases are completed with each seller.';
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${siteUrl}/#organization`,
+      name: 'Veltora Global',
+      url: siteUrl,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${siteUrl}/veltora-global-logo.svg`,
+      },
+      description: siteDescription,
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${siteUrl}/#website`,
+      name: 'Veltora Global',
+      alternateName: 'Veltora Global Independent Product Discovery',
+      url: siteUrl,
+      description: siteDescription,
+      publisher: { '@id': `${siteUrl}/#organization` },
+      inLanguage: 'en',
+    },
+  ],
+};
 
 export const metadata = {
   metadataBase: new URL(siteUrl),
+  applicationName: 'Veltora Global',
   title: {
-    default: 'Veltora Global | Independent Product Discovery',
+    default: 'Veltora Global — Independent Shopping & Product Discovery',
     template: '%s | Veltora Global',
   },
   description: siteDescription,
+  keywords: [
+    'Veltora Global',
+    'Veltora Global shopping',
+    'independent product discovery',
+    'compare independent sellers',
+    'online shopping guides',
+  ],
   alternates: {
     canonical: '/',
   },
@@ -26,12 +61,12 @@ export const metadata = {
     type: 'website',
     url: siteUrl,
     siteName: 'Veltora Global',
-    title: 'Veltora Global | Independent Product Discovery',
+    title: 'Veltora Global — Independent Shopping & Product Discovery',
     description: socialDescription,
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Veltora Global | Independent Product Discovery',
+    title: 'Veltora Global — Independent Shopping & Product Discovery',
     description: socialDescription,
   },
   robots: {
@@ -51,6 +86,10 @@ export default function RootLayout({ children }) {
         <meta
           name="impact-site-verification"
           content="92ee1da3-67ba-4ca1-925f-edd130ed42c0"
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
       </head>
       <body className="bg-slate-50 text-slate-900">
