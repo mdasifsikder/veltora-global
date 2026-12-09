@@ -1,5 +1,6 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import geminiRouting from '../../../lib/gemini-model.cjs';
+import freeAiProviders from '../../../lib/free-ai-providers.cjs';
 import { NextResponse } from 'next/server';
 
 const FALLBACK_REPLY = 'Welcome to Veltora Global! Ask me about products, categories or how our affiliate store works.';
@@ -26,10 +27,8 @@ export async function POST(req) {
   }
 
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return NextResponse.json({ reply: FALLBACK_REPLY });
 
   try {
-    const client = new GoogleGenerativeAI(key);
     const prompt = [
       'You are the customer-help assistant for Veltora Global, an affiliate product-discovery storefront.',
       'Answer in at most two concise sentences.',
@@ -40,9 +39,37 @@ export async function POST(req) {
       'Customer message:',
       message
     ].join('\\n');
-    const { result } = await geminiRouting.generateContentWithFallback(client, prompt, { maxOutputTokens: 180, temperature: 0.3 });
-    const reply = String(result.response.text() || '').trim().slice(0, 1200);
-    return NextResponse.json({ reply: reply || FALLBACK_REPLY });
+    let reply = '';
+    let aiProvider = '';
+    let geminiError = null;
+    if (key) {
+      try {
+        const client = new GoogleGenerativeAI(key);
+        const { result } = await geminiRouting.generateContentWithFallback(client, prompt, { maxOutputTokens: 180, temperature: 0.3 });
+        reply = String(result.response.text() || '').trim().slice(0, 1200);
+        aiProvider = 'gemini';
+      } catch (error) {
+        geminiError = error;
+      }
+    }
+    if (!reply) {
+      try {
+        const fallback = await freeAiProviders.generateTextWithFreeFallback(
+          [{ role: 'user', content: prompt }],
+          { maxTokens: 180, temperature: 0.3 }
+        );
+        if (fallback) {
+          reply = fallback.text.slice(0, 1200);
+          aiProvider = fallback.provider;
+        } else if (geminiError) {
+          throw geminiError;
+        }
+      } catch (fallbackError) {
+        if (geminiError) throw geminiError;
+        throw fallbackError;
+      }
+    }
+    return NextResponse.json({ reply: reply || FALLBACK_REPLY, aiProvider: aiProvider || null });
   } catch {
     return NextResponse.json({ reply: FALLBACK_REPLY });
   }
