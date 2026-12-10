@@ -32,3 +32,10 @@ test('migration instructions protect secrets and do not claim deployment', () =>
   assert.ok(docs.includes('SUPABASE_CRON_SECRET'));
   assert.ok(docs.includes('No Netlify URL or production migration is claimed'));
 });
+
+
+test('agent outreach drafts use the live Netlify website URL', () => {
+  const agentRoute = fs.readFileSync(path.join(root, 'app/api/agent-run/route.js'), 'utf8');
+  assert.ok(agentRoute.includes('https://veltora-global.netlify.app/'));
+  assert.ok(!agentRoute.includes('https://veltora-global.vercel.app/'));
+});
