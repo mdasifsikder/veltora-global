@@ -542,7 +542,7 @@ export async function POST(req){
     const missingDescription=published.filter(p=>String(p.description||'').trim().length<80);
     const missingImage=published.filter(p=>!/^https:\/\//.test(p.image_url||''));
     const missingLink=published.filter(p=>!/^https:\/\//.test(p.affiliate_url||''));
-    const siteUrl=process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app';
+    const siteUrl=process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.netlify.app';
     const technical=await runTechnicalSeoAudit(siteUrl);
     status='completed';
     result=[
