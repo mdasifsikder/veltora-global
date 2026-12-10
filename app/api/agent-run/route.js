@@ -475,7 +475,7 @@ export async function POST(req){
     const taskRows=tasks.data||[];
     const handoffRows=agentHandoffs.data||[];
     const handoffReport=handoffRows.length
-     ?handoffRows.map(row=>'['+row.agent_name+' · '+row.status+'] '+row.title+'\\n'+String(row.result||'No result text recorded.').slice(0,900)).join('\\n\\n')
+     ?handoffRows.map(row=>'['+row.agent_name+' · '+row.status+'] '+row.title+'\n'+String(row.result||'No result text recorded.').slice(0,900)).join('\n\n')
      :'No specialist-agent handoff reports were completed in the last 24 hours.';
     status='completed';
     result=[
