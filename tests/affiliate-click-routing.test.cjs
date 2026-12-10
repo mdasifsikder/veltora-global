@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'app/go/[id]/route.js'
 
 test('outbound product click redirects through the affiliate network tracking URL', () => {
   assert.ok(source.includes(".select('id,title,affiliate_url,link_verified_at,partner_name,is_published')"));
-  assert.ok(source.includes('const trackingUrl = String(product?.affiliate_url ||').trim());
+  assert.ok(source.includes("const trackingUrl = String(product?.affiliate_url || '').trim();"));
   assert.ok(source.includes('NextResponse.redirect(trackingDestination.toString(), 302)'));
   assert.ok(!source.includes('NextResponse.redirect(market.merchant_destination_url, 302)'));
 });
