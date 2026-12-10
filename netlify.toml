@@ -4,6 +4,7 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  NEXT_PUBLIC_SITE_URL = "https://veltora-global.netlify.app"
 
 [[edge_functions]]
   path = "/api/storefront-products"
