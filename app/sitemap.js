@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function sitemap() {
-  const base = process.env.NEXT_PUBLIC_SITE_URL || "https://veltora-global.vercel.app";
+  const base = process.env.NEXT_PUBLIC_SITE_URL || "https://veltora-global.netlify.app";
   const now = new Date();
   const staticRoutes = [
     ["", "daily", 1],
