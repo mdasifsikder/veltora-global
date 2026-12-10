@@ -4,6 +4,8 @@ import { cookies } from 'next/headers';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../lib/server-admin';
 import geminiRouting from '../../../../lib/gemini-model.cjs';
 import freeAiProviders from '../../../../lib/free-ai-providers.cjs';
+import localFallback from '../../../../lib/ceo-local-fallback.cjs';
+const { buildLocalContextReply } = localFallback;
 
 export const runtime = 'nodejs';
 
@@ -162,13 +164,13 @@ export async function POST(req) {
           if (fallback) {
             reply = fallback.text.slice(0, 3000);
             aiProvider = fallback.provider;
-          } else if (geminiError) {
-            throw geminiError;
           } else {
-            return fail('কোনো AI provider কনফিগার করা নেই। Gemini API অথবা একটি free provider key যোগ করতে হবে।', 503);
+            reply = buildLocalContextReply(context);
+            aiProvider = 'local-context';
           }
         } catch (fallbackError) {
-          throw geminiError || fallbackError;
+          reply = buildLocalContextReply(context);
+          aiProvider = 'local-context';
         }
       }
     }
