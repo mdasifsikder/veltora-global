@@ -35,7 +35,7 @@ The first migration preserves historical order and lead rows but removes public 
 
 The second migration exposes only catalog display columns to anonymous visitors. Supplier cost, selling price and internal operational fields remain private. The third migration creates a service-role-only ledger for network-reported commissions.
 
-Do not deploy the admin panel until the migrations have been applied to the same database used by Vercel and the server-only service role key and owner session secrets are configured.
+Do not deploy the admin panel until the migrations have been applied to the same database used by Netlify and the server-only service role key and owner session secrets are configured.
 
 ## Affiliate income
 
@@ -52,7 +52,7 @@ The GitHub Actions workflow `.github/workflows/daily_autonomous_bot.yml` calls `
 
 ## Validation
 
-GitHub Actions runs `npm ci`, `npm test` (provider adapter conformance tests), and `npm run build` on pull requests. Database migrations, environment secrets, authenticated live-provider tests and Vercel production deployment are verified separately.
+GitHub Actions runs `npm ci`, `npm test` (provider adapter conformance tests), and `npm run build` on pull requests. Database migrations, environment secrets, authenticated live-provider tests and Netlify production deployment are verified separately.
 
 
 ## Embedded seller checkout
