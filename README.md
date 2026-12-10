@@ -48,7 +48,7 @@ Do not deploy the admin panel until the migrations have been applied to the same
 
 ## Scheduled worker
 
-The GitHub Actions workflow in `vercel.json` calls `/api/agent-run` daily at `03:00 UTC` (09:00 Bangladesh time). The worker is authenticated with `CRON_SECRET`, obeys the persistent owner Emergency Stop, discovers CJ advertiser prospects, syncs joined/active CJ product feeds and images, applies a strict product publication gate, and syncs CJ commission records. Marketing/content tasks remain drafts until a supported social publishing integration is connected. External advertiser approval, social-account verification and withdrawals remain provider/owner-controlled.
+The GitHub Actions workflow `.github/workflows/daily_autonomous_bot.yml` calls `/api/agent-run` every 5 minutes. The worker is authenticated with `CRON_SECRET`, obeys the persistent owner Emergency Stop, discovers CJ advertiser prospects, syncs joined/active CJ product feeds and images, applies a strict product publication gate, and syncs CJ commission records. Marketing/content tasks remain drafts until a supported social publishing integration is connected. External advertiser approval, social-account verification and withdrawals remain provider/owner-controlled.
 
 ## Validation
 
