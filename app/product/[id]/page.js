@@ -32,14 +32,27 @@ async function getMarketProduct(id, countryCode) {
 
     const { data: product, error } = await db
       .from("products")
-      .select("id,title,description,category,image_url,partner_name,is_published")
+      .select("id,title,description,category,image_url,partner_name,is_published,affiliate_url,link_verified_at")
       .eq("id", id)
       .eq("is_published", true)
       .maybeSingle();
     if (error || !product) return null;
+
+    const verifiedAt = Date.parse(product.link_verified_at || "");
+    let trackingDestination;
+    let merchantDestination;
+    try {
+      trackingDestination = new URL(String(product.affiliate_url || "").trim());
+      merchantDestination = new URL(String(market.merchant_destination_url || "").trim());
+    } catch {
+      return null;
+    }
+    if (trackingDestination.protocol !== "https:" ||
+        !Number.isFinite(verifiedAt) || verifiedAt > Date.now() ||
+        trackingDestination.href === merchantDestination.href) return null;
+
     return {
       ...product,
-      affiliate_url: market.merchant_destination_url,
       checkout_url: market.checkout_url,
       checkout_embed_enabled: market.checkout_embed_enabled === true,
       market
