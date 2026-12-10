@@ -2,7 +2,7 @@ import './globals.css';
 import Script from 'next/script';
 import ConsentManager from '../components/ConsentManager';
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://veltora-global.vercel.app';
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://veltora-global.netlify.app';
 
 const siteDescription = 'Veltora Global is an independent product discovery platform for comparing useful finds from independent sellers, checking seller details and choosing where to shop.';
 const socialDescription = 'Discover products, compare seller details and explore independent shopping guides on Veltora Global. Final purchases are completed with each seller.';
