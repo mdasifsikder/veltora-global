@@ -1,5 +1,5 @@
 export default function robots() {
-  const base = process.env.NEXT_PUBLIC_SITE_URL || 'https://veltora-global.vercel.app';
+  const base = process.env.NEXT_PUBLIC_SITE_URL || 'https://veltora-global.netlify.app';
 
   return {
     rules: {
