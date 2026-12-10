@@ -23,7 +23,7 @@ function displayMarketPrice(product){
 }
 const FALLBACK='https://placehold.co/600x450/e2e8f0/64748b?text=Product+image+not+available';
 export default function Storefront(){
- const [products,setProducts]=useState([]),[loading,setLoading]=useState(true),[query,setQuery]=useState(''),[category,setCategory]=useState('All'),[partnerFilter,setPartnerFilter]=useState('All'),[sortBy,setSortBy]=useState('newest'),[error,setError]=useState(''),[checkoutProduct,setCheckoutProduct]=useState(null),[menuOpen,setMenuOpen]=useState(false),[marketCountry,setMarketCountry]=useState(''),[marketResolved,setMarketResolved]=useState(false),[networkProducts,setNetworkProducts]=useState([]),[networkLoading,setNetworkLoading]=useState(false),[networkMessage,setNetworkMessage]=useState(''),[networkError,setNetworkError]=useState('');
+ const [products,setProducts]=useState([]),[loading,setLoading]=useState(true),[query,setQuery]=useState(''),[category,setCategory]=useState('All'),[partnerFilter,setPartnerFilter]=useState('All'),[sortBy,setSortBy]=useState('newest'),[error,setError]=useState(''),[checkoutProduct,setCheckoutProduct]=useState(null),[menuOpen,setMenuOpen]=useState(false),[marketCountry,setMarketCountry]=useState(''),[marketResolved,setMarketResolved]=useState(false),[networkProducts,setNetworkProducts]=useState([]),[networkLoading,setNetworkLoading]=useState(false),[networkMessage,setNetworkMessage]=useState(''),[networkError,setNetworkError]=useState(''),[serverSearchResults,setServerSearchResults]=useState(null),[serverSearchTerm,setServerSearchTerm]=useState(''),[serverSearchLoading,setServerSearchLoading]=useState(false);
  useEffect(()=>{let live=true;(async()=>{try{const response=await fetch('/api/market-context',{cache:'no-store'});const context=await response.json().catch(()=>({}));if(live&&/^[A-Z]{2}$/.test(String(context.country_code||'')))setMarketCountry(context.country_code);}catch{}finally{if(live)setMarketResolved(true);}})();return()=>{live=false;};},[]);
  useEffect(()=>{let live=true;(async()=>{
   if(!marketResolved)return;
@@ -56,10 +56,32 @@ export default function Storefront(){
   })];
  },[products,networkProducts]);
  const partnerOptions=useMemo(()=>['All',...Array.from(new Set(products.map(p=>p.partner_name).filter(Boolean))).sort((a,b)=>a.localeCompare(b))],[products]);
- const filtered=useMemo(()=>{const q=normalizeSearch(query);const rows=products.filter(p=>categoryMatches(p.category,category)&&(partnerFilter==='All'||p.partner_name===partnerFilter)&&(!q||[p.title,p.description,p.category,p.partner_name].some(v=>normalizeSearch(v).includes(q))));return rows.sort((a,b)=>sortBy==='az'?String(a.title||'').localeCompare(String(b.title||'')):new Date(b.created_at||0)-new Date(a.created_at||0));},[products,category,partnerFilter,query,sortBy]);
+ const filtered=useMemo(()=>{const q=normalizeSearch(query);const source=q.length>=2&&serverSearchTerm===query.trim()&&Array.isArray(serverSearchResults)?serverSearchResults:products;const rows=source.filter(p=>categoryMatches(p.category,category)&&(partnerFilter==='All'||p.partner_name===partnerFilter)&&(!q||[p.title,p.description,p.category,p.partner_name].some(v=>normalizeSearch(v).includes(q))));return rows.sort((a,b)=>sortBy==='az'?String(a.title||'').localeCompare(String(b.title||'')):new Date(b.created_at||0)-new Date(a.created_at||0));},[products,serverSearchResults,serverSearchTerm,category,partnerFilter,query,sortBy]);
  useEffect(()=>{
   const term=query.trim();
-  if(!marketResolved||loading||!marketCountry||filtered.length>0||(term.length<2&&category==='All')){
+  if(!marketResolved||loading||!marketCountry||term.length<2||filtered.length>0){
+   if(term.length<2||(filtered.length>0&&serverSearchTerm!==term)){setServerSearchResults(null);setServerSearchTerm('');}
+   setServerSearchLoading(false);
+   return;
+  }
+  if(serverSearchTerm===term&&Array.isArray(serverSearchResults)){setServerSearchLoading(false);return;}
+  const controller=new AbortController();
+  setServerSearchLoading(true);
+  const debounce=setTimeout(async()=>{
+   try{
+    const response=await fetch('/api/smart-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:term,market:marketCountry}),signal:controller.signal});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||'Indexed catalog search is temporarily unavailable.');
+    if(!controller.signal.aborted){setServerSearchResults(Array.isArray(data.products)?data.products:[]);setServerSearchTerm(term);}
+   }catch{
+    if(!controller.signal.aborted){setServerSearchResults([]);setServerSearchTerm(term);}
+   }finally{if(!controller.signal.aborted)setServerSearchLoading(false);}
+  },180);
+  return()=>{clearTimeout(debounce);controller.abort();};
+ },[query,marketCountry,marketResolved,loading,filtered.length,serverSearchTerm,serverSearchResults]);
+ useEffect(()=>{
+  const term=query.trim();
+  if(!marketResolved||loading||!marketCountry||filtered.length>0||serverSearchLoading||(term.length>=2&&serverSearchTerm!==term)||(term.length<2&&category==='All')){
    if(filtered.length>0||(term.length<2&&category==='All')){setNetworkProducts([]);setNetworkMessage('');setNetworkError('');}
    setNetworkLoading(false);
    return;
@@ -84,7 +106,7 @@ export default function Storefront(){
    }
   },450);
   return()=>{clearTimeout(debounce);controller.abort();};
- },[query,category,marketCountry,marketResolved,filtered.length,loading]);
+ },[query,category,marketCountry,marketResolved,filtered.length,loading,serverSearchLoading,serverSearchTerm]);
  function submitSearch(event){
   event.preventDefault();
   document.getElementById('catalog-results')?.scrollIntoView({behavior:'smooth',block:'nearest'});
