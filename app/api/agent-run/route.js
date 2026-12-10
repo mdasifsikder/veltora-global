@@ -10,6 +10,8 @@ import retryPolicy from '../../../lib/agent-retry-policy.cjs';
 import geminiRouting from '../../../lib/gemini-model.cjs';
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
+import seoAudit from '../../../lib/seo-technical-audit.cjs';
+const { runTechnicalSeoAudit } = seoAudit;
 
 export const runtime='nodejs';
 
@@ -526,14 +528,14 @@ export async function POST(req){
     const missingDescription=published.filter(p=>String(p.description||'').trim().length<80);
     const missingImage=published.filter(p=>!/^https:\/\//.test(p.image_url||''));
     const missingLink=published.filter(p=>!/^https:\/\//.test(p.affiliate_url||''));
+    const siteUrl=process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app';
+    const technical=await runTechnicalSeoAudit(siteUrl);
     status='completed';
     result=[
-     'SEO CATALOG AUDIT — DATABASE CHECK ONLY',
+     technical.report,
      'Published products checked: '+published.length+'.',
-     'Missing/short descriptions (<80 characters): '+missingDescription.length+'. Missing HTTPS images: '+missingImage.length+'. Missing HTTPS affiliate links: '+missingLink.length+'.',
-     'Recommendations: write unique factual descriptions; use descriptive product titles; add valid HTTPS product images; publish only with real approved affiliate destinations.',
-     'Sitemap, robots.txt and public page HTTP status are not re-fetched by this worker, so this is not a full technical SEO crawl.',
-     'No metadata, product or site settings were changed.'
+     'Missing titles: '+published.filter(p=>!String(p.title||'').trim()).length+'. Missing/short descriptions (<80 characters): '+missingDescription.length+'. Missing HTTPS images: '+missingImage.length+'. Missing HTTPS affiliate links: '+missingLink.length+'.',
+     'No metadata, product, publishing or site settings were changed.'
     ].join('\n');
    }else if(agentId==='content-agent'){
     agent='content-agent';
