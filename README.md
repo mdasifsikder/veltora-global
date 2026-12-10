@@ -11,7 +11,7 @@ Veltora is an affiliate product-discovery website. Visitors browse selected prod
 
 ## Required production configuration
 
-Set these values in Vercel > Project > Settings > Environment Variables:
+Set these values in Netlify > Site configuration > Environment variables:
 
 - `NEXT_PUBLIC_SUPABASE_URL`: Supabase project URL.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Supabase anon/public key.
@@ -19,6 +19,7 @@ Set these values in Vercel > Project > Settings > Environment Variables:
 - `ADMIN_SECRET_PASSWORD`: a long, unique owner password.
 - `ADMIN_SESSION_SECRET`: at least 32 random characters for signing HttpOnly sessions.
 - `CRON_SECRET`: a different long random secret for scheduled worker requests.
+- `NEXT_PUBLIC_SITE_URL`: `https://veltora-global.netlify.app` (the canonical production origin).
 
 Never commit real secrets to this repository or share them in public issues.
 
@@ -47,7 +48,7 @@ Do not deploy the admin panel until the migrations have been applied to the same
 
 ## Scheduled worker
 
-The Vercel Cron in `vercel.json` calls `/api/agent-run` daily at `03:00 UTC` (09:00 Bangladesh time). The worker is authenticated with `CRON_SECRET`, obeys the persistent owner Emergency Stop, discovers CJ advertiser prospects, syncs joined/active CJ product feeds and images, applies a strict product publication gate, and syncs CJ commission records. Marketing/content tasks remain drafts until a supported social publishing integration is connected. External advertiser approval, social-account verification and withdrawals remain provider/owner-controlled.
+The GitHub Actions workflow in `vercel.json` calls `/api/agent-run` daily at `03:00 UTC` (09:00 Bangladesh time). The worker is authenticated with `CRON_SECRET`, obeys the persistent owner Emergency Stop, discovers CJ advertiser prospects, syncs joined/active CJ product feeds and images, applies a strict product publication gate, and syncs CJ commission records. Marketing/content tasks remain drafts until a supported social publishing integration is connected. External advertiser approval, social-account verification and withdrawals remain provider/owner-controlled.
 
 ## Validation
 
