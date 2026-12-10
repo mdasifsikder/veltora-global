@@ -403,7 +403,7 @@ export async function POST(req){
      'Subject: Publisher partnership enquiry — Veltora Global',
      'Hello Partnerships Team,',
      'Veltora Global is an affiliate product-discovery website. We are interested in applying to your publisher or affiliate programme. Could you please share the official publisher application link and the requirements for publishers based in Bangladesh?',
-     'Website: https://veltora-global.vercel.app/',
+     'Website: https://veltora-global.netlify.app/',
      'Publisher: Asif Sikder',
      'Thank you,',
      'Veltora Global Partnerships',
