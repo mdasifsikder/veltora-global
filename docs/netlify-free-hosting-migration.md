@@ -24,8 +24,9 @@ This PR does not create a Netlify site, connect an account, change DNS, deploy t
 4. Set `NEXT_PUBLIC_SITE_URL` to the actual Netlify site URL (or a domain you own and have connected).
 5. Replace the temporary `ADMIN_SECRET_PASSWORD` with a new private password. Generate a new `ADMIN_SESSION_SECRET`; do not reuse a temporary value.
 6. Preserve the exact `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY` used by the existing encrypted Supabase affiliate credentials, otherwise those stored credentials cannot be decrypted.
-7. Preserve the exact `SUPABASE_CRON_SECRET` value that matches the secret stored in Supabase Vault. Supabase `pg_cron` continues to call `/api/agent-run`; no Netlify scheduled function is required.
-8. Verify the Netlify deploy, admin login, country-specific storefront endpoint, affiliate click redirect, and CEO chat before changing any public links or retiring Vercel.
+7. Preserve the exact `SUPABASE_CRON_SECRET` value that matches the secret stored in Supabase Vault. Update Supabase `cron.job` job 1's request URL from the Vercel domain to the actual Netlify site URL, while keeping its Authorization header sourced from Vault. No Netlify scheduled function is required.
+8. If using the new `*.netlify.app` hostname, update the CJ promotional property and any affiliate-network website verification records only after the Netlify site is live and the owner approves the change. A custom domain already approved by CJ may avoid this re-verification.
+9. Verify the Netlify deploy, admin login, country-specific storefront endpoint, affiliate click redirect, and CEO chat before changing any public links or retiring Vercel.
 
 ## Environment variable names
 
