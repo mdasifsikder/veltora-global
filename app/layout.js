@@ -70,7 +70,7 @@ export const metadata = {
   },
   // Google Search Console site ownership verification.
   other: {
-    'google-site-verification': 'ia-wt4AGti8Bmd31eQ1ITF5jZg_8-8sw_-jgG5ZiKrg',
+    'google-site-verification': 'uYTuAYcL6e_pTz7UYCgaTqNz6a0ZvkjYuGRDgTaXm8c',
   },
 };
 
