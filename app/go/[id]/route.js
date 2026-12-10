@@ -34,25 +34,36 @@ export async function GET(req, { params }) {
 
     const { data: product, error } = await db
       .from('products')
-      .select('id,title,affiliate_url,partner_name,is_published')
+      .select('id,title,affiliate_url,link_verified_at,partner_name,is_published')
       .eq('id', id)
       .eq('is_published', true)
       .maybeSingle();
-    if (error || !product || !/^https:\/\//i.test(market.merchant_destination_url || '')) {
-      return NextResponse.json({ error: 'Product link is unavailable.' }, { status: 404 });
+    const trackingUrl = String(product?.affiliate_url || '').trim();
+    const verifiedAt = Date.parse(product?.link_verified_at || '');
+    if (error || !product || !/^https:\/\//i.test(trackingUrl) ||
+        !Number.isFinite(verifiedAt) || verifiedAt > Date.now() ||
+        !/^https:\/\//i.test(market.merchant_destination_url || '')) {
+      return NextResponse.json({ error: 'A current seller-verified product and network-issued tracking link are required.' }, { status: 404 });
+    }
+
+    const trackingDestination = new URL(trackingUrl);
+    const merchantDestination = new URL(market.merchant_destination_url);
+    if (trackingDestination.href === merchantDestination.href) {
+      return NextResponse.json({ error: 'The affiliate tracking URL is not configured for this product.' }, { status: 409 });
     }
 
     try {
-      const host = new URL(market.merchant_destination_url).hostname;
       await db.from('affiliate_clicks').insert({
         product_id: product.id,
         product_title: product.title,
         partner_name: product.partner_name || '',
-        destination_host: host
+        destination_host: merchantDestination.hostname
       });
     } catch {}
 
-    return NextResponse.redirect(market.merchant_destination_url, 302);
+    // Keep the affiliate network's tracking redirect intact so qualifying sales
+    // can be attributed. The merchant URL above is evidence/logging only.
+    return NextResponse.redirect(trackingDestination.toString(), 302);
   } catch {
     return NextResponse.json({ error: 'Product availability could not be verified. Please try again.' }, { status: 503 });
   }
