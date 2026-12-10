@@ -1,4 +1,5 @@
 import { adminDb } from "../lib/server-admin";
+import { buildProductSitemapEntries } from "../lib/product-sitemap.cjs";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -26,25 +27,34 @@ export default async function sitemap() {
   }));
 
   try {
-    const { data, error } = await adminDb()
+    const db = adminDb();
+    const { data: products, error: productError } = await db
       .from("products")
-      .select("id,created_at,affiliate_url")
+      .select("id,created_at,affiliate_url,link_verified_at,is_published")
       .eq("is_published", true)
-      .order("created_at", { ascending: false })
+      .not("link_verified_at", "is", null)
       .limit(5000);
-    if (!error) {
-      for (const product of data || []) {
-        if (!product.id || !/^https:\/\//i.test(product.affiliate_url || "")) continue;
-        entries.push({
-          url: base + "/product/" + product.id,
-          lastModified: product.created_at ? new Date(product.created_at) : now,
-          changeFrequency: "weekly",
-          priority: 0.7,
-        });
-      }
+    if (productError || !products?.length) return entries;
+
+    const eligibleProducts = products.filter(product => /^https:\/\//i.test(product.affiliate_url || ""));
+    if (!eligibleProducts.length) return entries;
+
+    const { data: markets, error: marketError } = await db
+      .from("product_market_availability")
+      .select("product_id,country_code,availability_status,currency,merchant_destination_url,evidence_url,evidence_type,verified_at,expires_at,checkout_url,checkout_embed_enabled")
+      .in("product_id", eligibleProducts.map(product => product.id))
+      .eq("availability_status", "available")
+      .limit(10000);
+    if (!marketError) {
+      entries.push(...buildProductSitemapEntries({
+        products: eligibleProducts,
+        markets: markets || [],
+        baseUrl: base,
+        now: now.getTime(),
+      }));
     }
   } catch {
-    // Keep the public sitemap available if the catalog database is temporarily unavailable.
+    // Keep the public static sitemap available if the catalog database is temporarily unavailable.
   }
 
   return entries;
