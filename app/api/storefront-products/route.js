@@ -8,9 +8,10 @@ export const revalidate = 60;
 export async function GET(req) {
   const url = new URL(req.url);
   const marketCode = normalizeCountryCode(url.searchParams.get('country')) || normalizeCountryCode(req.headers.get('x-vercel-ip-country'));
+  const hasExplicitCountry = Boolean(normalizeCountryCode(url.searchParams.get('country')));
   if (!marketCode) {
     return NextResponse.json({ products: [], market_required: true }, {
-      headers: { 'Cache-Control': 'public, max-age=30, s-maxage=60, stale-while-revalidate=300' }
+      headers: { 'Cache-Control': 'private, no-store, max-age=0' }
     });
   }
 
@@ -27,7 +28,7 @@ export async function GET(req) {
       });
     }
     return NextResponse.json({ products: Array.isArray(data) ? data : [], market_code: marketCode }, {
-      headers: { 'Cache-Control': 'public, max-age=30, s-maxage=60, stale-while-revalidate=300' }
+      headers: { 'Cache-Control': hasExplicitCountry ? 'public, max-age=30, s-maxage=60, stale-while-revalidate=300' : 'private, no-store, max-age=0' }
     });
   } catch {
     return NextResponse.json({ error: 'Product catalog is temporarily unavailable.' }, {
