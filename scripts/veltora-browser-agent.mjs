@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { classifyReadOnlyBrowserTask } = require('../lib/browser-agent-policy.cjs');
 
-const ADMIN_URL = 'https://veltora-global.vercel.app/admin';
+const ADMIN_URL = 'https://veltora-global.netlify.app/admin';
 const DEBUG_PORT = Number(process.env.VELTORA_CDP_PORT || 9222);
 const PROFILE_DIR = path.join(os.homedir(), '.veltora-browser-agent-profile');
 const EVIDENCE_DIR = path.resolve(process.cwd(), 'browser-agent-evidence');
