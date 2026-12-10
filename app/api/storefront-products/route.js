@@ -7,7 +7,7 @@ export const revalidate = 60;
 
 export async function GET(req) {
   const url = new URL(req.url);
-  const marketCode = normalizeCountryCode(url.searchParams.get('country')) || normalizeCountryCode(req.headers.get('x-vercel-ip-country'));
+  const marketCode = normalizeCountryCode(url.searchParams.get('country')) || normalizeCountryCode(req.headers.get('x-vercel-ip-country')) || normalizeCountryCode(req.headers.get('x-market-country'));
   const hasExplicitCountry = Boolean(normalizeCountryCode(url.searchParams.get('country')));
   if (!marketCode) {
     return NextResponse.json({ products: [], market_required: true }, {
