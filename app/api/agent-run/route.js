@@ -451,16 +451,21 @@ export async function POST(req){
    }else if(agentId==='ceo-orchestrator'){
     agent='ceo-orchestrator';
     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
-    const [products,networks,clicks,approved,pending,ads,tasks]=await Promise.all([
+    const [products,networks,clicks,approved,pending,ads,tasks,agentHandoffs]=await Promise.all([
      db.from('products').select('id,is_published',{count:'exact'}),
      db.from('affiliate_network_accounts').select('id,display_name,status,enabled'),
      db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since),
      db.from('affiliate_conversions').select('id,commission_amount,currency',{count:'exact'}).eq('status','approved'),
      db.from('affiliate_conversions').select('id',{count:'exact',head:true}).eq('status','pending'),
      db.from('site_settings').select('value').eq('key','adsense').maybeSingle(),
-     db.from('ai_tasks').select('id,status').gte('created_at',since)
+     db.from('ai_tasks').select('id,status').gte('created_at',since),
+     db.from('ai_tasks').select('id,agent_name,title,status,result,created_at')
+      .in('agent_name',['market-research','product-research','seo-agent','content-agent','marketing-agent','affiliate-auditor','catalog-manager','analytics-agent'])
+      .in('status',['completed','failed','needs_approval'])
+      .gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString())
+      .order('created_at',{ascending:true}).limit(20)
     ]);
-    const failed=[products,networks,clicks,approved,pending,ads,tasks].find(x=>x.error);
+    const failed=[products,networks,clicks,approved,pending,ads,tasks,agentHandoffs].find(x=>x.error);
     if(failed)throw failed.error;
     const published=(products.data||[]).filter(p=>p.is_published===true).length;
     const networkRows=networks.data||[];
@@ -468,6 +473,10 @@ export async function POST(req){
     const approvedUsd=(approved.data||[]).filter(x=>x.currency==='USD').reduce((sum,x)=>sum+Number(x.commission_amount||0),0);
     const adsEnabled=ads.data?.value?.enabled===true;
     const taskRows=tasks.data||[];
+    const handoffRows=agentHandoffs.data||[];
+    const handoffReport=handoffRows.length
+     ?handoffRows.map(row=>'['+row.agent_name+' · '+row.status+'] '+row.title+'\n'+String(row.result||'No result text recorded.').slice(0,900)).join('\n\n')
+     :'No specialist-agent handoff reports were completed in the last 24 hours.';
     status='completed';
     result=[
      'CEO OPERATIONS SNAPSHOT — READ ONLY',
@@ -478,8 +487,13 @@ export async function POST(req){
      'Pending conversions: '+(pending.count||0)+'.',
      'Display ads: '+(adsEnabled?'enabled in settings (publisher approval/serving still must be verified)':'not enabled in settings')+'.',
      'AI tasks created in last 7 days: '+taskRows.length+'; queued: '+taskRows.filter(x=>x.status==='queued').length+'; failed: '+taskRows.filter(x=>x.status==='failed').length+'.',
-     'Priority: connect and verify at least one approved affiliate network, publish real products with verified tracking links, then build measurable organic traffic.',
-     'No records or settings were changed by this report.'
+     '',
+     'SPECIALIST AGENT HANDOFFS — shared task ledger, latest 24 hours:',
+     handoffReport,
+     '',
+     'CEO NEXT-ACTION RULE: resolve upstream blockers first; do not ask marketing/content agents to promote products until Product Research and Affiliate Auditor confirm publishable product data. SEO may optimize only real indexable pages. Analytics reports provider-confirmed commissions only.',
+     'Priority: obtain a genuine approved affiliate relationship, verify provider-issued tracking and country-specific availability, publish only eligible products, then grow qualified organic traffic.',
+     'No records or settings were changed by this CEO summary.'
     ].join('\n');
    }else if(agentId==='product-research'){
     agent='product-research';
