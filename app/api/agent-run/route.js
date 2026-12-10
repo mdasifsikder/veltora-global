@@ -451,7 +451,7 @@ export async function POST(req){
    }else if(agentId==='ceo-orchestrator'){
     agent='ceo-orchestrator';
     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
-    const [products,networks,clicks,approved,pending,ads,tasks]=await Promise.all([
+    const [products,networks,clicks,approved,pending,ads,tasks,agentHandoffs]=await Promise.all([
      db.from('products').select('id,is_published',{count:'exact'}),
      db.from('affiliate_network_accounts').select('id,display_name,status,enabled'),
      db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since),
