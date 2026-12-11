@@ -38,9 +38,11 @@ export function middleware(request) {
     return hardenPrivateResponse(new NextResponse('Not Found', { status: 404 }));
   }
 
-  // Owner-only affiliate controls are also non-indexable and non-cacheable.
+  // The network pages perform their own signed-session check before rendering
+  // private data, and every data operation is enforced again by protected APIs.
+  // Keep these routes hardened, but do not block the Admin dashboard's links.
   if (pathname === '/owner-networks' || pathname.startsWith('/owner-networks/')) {
-    return hardenPrivateResponse(new NextResponse('Not Found', { status: 404 }));
+    return hardenPrivateResponse(NextResponse.next());
   }
 
   if (
