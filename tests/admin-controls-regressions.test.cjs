@@ -7,6 +7,9 @@ const root = path.join(__dirname, '..');
 const adminPage = fs.readFileSync(path.join(root, 'app/admin/page.js'), 'utf8');
 const adminApi = fs.readFileSync(path.join(root, 'app/api/admin/route.js'), 'utf8');
 const networkApi = fs.readFileSync(path.join(root, 'app/api/admin/networks/route.js'), 'utf8');
+const middleware = fs.readFileSync(path.join(root, 'middleware.js'), 'utf8');
+const networkPage = fs.readFileSync(path.join(root, 'app/owner-networks/page.js'), 'utf8');
+const cjPage = fs.readFileSync(path.join(root, 'app/owner-networks/cj/page.js'), 'utf8');
 
 test('admin mutation forms are wired to submit handlers', () => {
   const formCount = (adminPage.match(/<form/g) || []).length;
@@ -37,4 +40,12 @@ test('approval and agent controls are handled by protected PATCH routes', () => 
   for (const type of ['agent-control','approval-decision','conversion-status']) {
     assert.ok(adminApi.includes("body.type === '" + type + "'"), 'missing PATCH action ' + type);
   }
+});
+
+test('affiliate network pages are reachable but retain session and API protection', () => {
+  assert.match(middleware, /pathname === '\/owner-networks' \|\| pathname\.startsWith\('\/owner-networks\/'\)[\s\S]*?hardenPrivateResponse\(NextResponse\.next\(\)\)/);
+  assert.match(networkPage, /request\('\/api\/auth'\)/);
+  assert.match(cjPage, /fetch\('\/api\/auth'\)/);
+  assert.match(networkApi, /verifyAdminSession\(token\)/);
+  assert.doesNotMatch(middleware, /if \(pathname === '\/owner-networks' \|\| pathname\.startsWith\('\/owner-networks\/'\)\) \{\s*return hardenPrivateResponse\(new NextResponse\('Not Found'/);
 });
