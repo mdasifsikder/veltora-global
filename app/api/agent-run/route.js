@@ -71,9 +71,11 @@ function cjXmlValue(block,tag){
 }
 async function syncJoinedCjDrafts(db){
  const {data:account,error:accountError}=await db.from('affiliate_network_accounts')
-  .select('id').eq('network_key','cj').maybeSingle();
+  .select('id,status,enabled').eq('network_key','cj').maybeSingle();
  if(accountError)throw accountError;
  if(!account)return {status:'not_configured',message:'CJ network account record is missing.'};
+ if(account.status!=='approved'||account.enabled!==true)
+  return {status:'network_disabled',message:'CJ network is not approved and enabled in Admin. Scheduled product import was skipped.'};
  const {data:saved,error:savedError}=await db.from('affiliate_network_credentials')
   .select('encrypted_payload,connection_status').eq('network_account_id',account.id).maybeSingle();
  if(savedError)throw savedError;
