@@ -49,3 +49,15 @@ test('affiliate network pages are reachable but retain session and API protectio
   assert.match(networkApi, /verifyAdminSession\(token\)/);
   assert.doesNotMatch(middleware, /if \(pathname === '\/owner-networks' \|\| pathname\.startsWith\('\/owner-networks\/'\)\) \{\s*return hardenPrivateResponse\(new NextResponse\('Not Found'/);
 });
+
+
+test('CJ fallback never presents tracking-link evidence as confirmed advertiser approval', () => {
+  const cjApi = fs.readFileSync(path.join(root, 'app/api/admin/networks/cj/discover/route.js'), 'utf8');
+  assert.match(cjApi, /relationship_status_verified: false/);
+  assert.match(cjApi, /relationship_status: 'unconfirmed'/);
+  assert.match(cjApi, /joined_advertiser_count: null/);
+  assert.match(cjApi, /relationship_status_verified: true/);
+  assert.match(cjPage, /result\.relationship_status_verified !== false/);
+  assert.match(cjPage, /redirect destination not independently checked/);
+  assert.doesNotMatch(cjPage, /click_url_verified/);
+});
