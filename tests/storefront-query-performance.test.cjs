@@ -24,7 +24,7 @@ test('catalog responses have short shared-cache lifetime and stale-while-revalid
 });
 
 test('search uses a GIN-backed full-text index rather than downloading up to 1000 rows', () => {
-  assert.match(migration, /USING GIN \(search_vector\)/);
+  assert.match(baseline, /USING GIN \(search_vector\)/);
   assert.match(migration, /websearch_to_tsquery\('simple'/);
   assert.match(searchRoute, /get_verified_storefront_products/);
   assert.doesNotMatch(searchRoute, /\.limit\(1000\)/);
