@@ -50,3 +50,14 @@ test('CJ saved prospect discovery endpoint rejects requests until API connection
   assert.match(prospectsRoute, /CJ API connection test must succeed before advertiser prospect discovery/);
   assert.ok(prospectsRoute.indexOf("cjCredentials?.connection_status !== 'connected'") < prospectsRoute.indexOf('discoverCjAdvertiserProspects(db)'));
 });
+
+
+test('CJ advertiser discovery performs a fresh live PID and Product Feed API test before lookup', () => {
+  const discoveryRoute = fs.readFileSync(path.join(__dirname, '..', 'app/api/admin/networks/cj/discover/route.js'), 'utf8');
+  assert.match(discoveryRoute, /verifyCjPromotionalProperty/);
+  assert.match(discoveryRoute, /productFeeds: productFeeds\(companyId:/);
+  assert.match(discoveryRoute, /connection_status: 'connected'/);
+  assert.match(discoveryRoute, /CJ Product Feed API connection test failed\. Discovery was not started\./);
+  assert.ok(discoveryRoute.indexOf('connectionResponse.ok') < discoveryRoute.indexOf("new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup')"));
+  assert.ok(!discoveryRoute.includes("saved.connection_status !== 'connected'"));
+});
