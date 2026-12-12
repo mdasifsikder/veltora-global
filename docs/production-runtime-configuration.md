@@ -4,33 +4,37 @@ This file records operational requirements only. Never store API keys, passwords
 
 ## Netlify runtime
 
-The Netlify site is the intended host. After changing environment variables, a new deploy is required before the running functions receive the updated values.
+The canonical production host is `https://veltora-global.netlify.app`. After changing environment variables, a new deploy is required before the running functions receive the updated values. Do not change hosting providers as part of routine fixes.
 
 Required server-side variables:
-- SUPABASE_SERVICE_ROLE_KEY
-- ADMIN_SECRET_PASSWORD
-- ADMIN_SESSION_SECRET
-- AFFILIATE_CREDENTIALS_ENCRYPTION_KEY
-- SUPABASE_CRON_SECRET
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `ADMIN_SECRET_PASSWORD`
+- `ADMIN_SESSION_SECRET` (at least 32 characters)
+- `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY` (preserve the existing 32-byte key exactly)
+- `SUPABASE_CRON_SECRET` (must match the value stored in Supabase Vault)
 
 Optional provider variables:
-- GEMINI_API_KEY
-- GROQ_API_KEY
+- `GEMINI_API_KEY`
+- `GROQ_API_KEY`
 
 Public configuration:
-- NEXT_PUBLIC_SUPABASE_URL
-- NEXT_PUBLIC_SUPABASE_ANON_KEY
-- NEXT_PUBLIC_SITE_URL
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_SITE_URL=https://veltora-global.netlify.app`
+
+The GitHub Actions worker workflow is manual-dispatch only. Its `VELTORA_SITE_URL` and `CRON_SECRET` secrets are optional recovery-workflow settings, not the recurring production scheduler configuration.
 
 ## Affiliate credential handling
 
-CJ credentials must be stored encrypted in the Supabase affiliate credential vault. A successful save is not proof of provider authentication; the CJ connection test must pass before product import is enabled.
+CJ credentials must be stored encrypted in the Supabase affiliate credential vault. A successful save is not proof of provider authentication; the CJ connection test must pass before product import is enabled. Never rotate the encryption key unless there is a tested re-encryption plan for all stored credentials.
 
 ## Production verification still required
 
-- Build and publish a fresh Netlify deploy after runtime variable changes.
-- Verify admin sign-in and protected admin APIs.
-- Verify the CJ Product Feed API connection.
-- Verify the Supabase scheduled worker targets the live Netlify host.
-- Verify only approved advertiser feeds and verified tracking links are used.
-- Keep products unpublished until country availability and tracking links are verified.
+- Confirm the latest GitHub CI and Netlify Deploy Preview are successful.
+- Publish the consolidated Production deploy only when the Netlify Free credit balance permits it.
+- Verify Admin sign-in and protected Admin APIs against the Production host.
+- Verify the CJ Product Feed API connection using the saved encrypted credentials.
+- Verify the Supabase scheduled worker targets the live Netlify host and returns HTTP 200.
+- Verify only approved advertiser feeds and independently verified tracking links are used.
+- Keep products unpublished until current country-specific availability and tracking links are verified.
+- Do not treat a successful Preview or GitHub status as proof that Production has been published.
