@@ -164,22 +164,23 @@ export async function POST(request) {
         .map(feed => ({
           advertiser_id: feed.advertiser_id,
           name: feed.advertiser_name,
-          account_status: 'Tracking link verified by CJ',
-          relationship_status: 'joined',
+          account_status: 'CJ returned an HTTPS tracking URL; advertiser relationship not independently confirmed',
+          relationship_status: 'unconfirmed',
           category: ['CJ product feed'],
           three_month_epc: ''
         }));
       return NextResponse.json({
         ok: true,
         relationship_filter: 'joined',
-        verification_method: 'CJ Product Feed linkCode(pid)',
+        relationship_status_verified: false,
+        verification_method: 'CJ Product Feed linkCode(pid) only; advertiser relationship unconfirmed',
         advertiser_lookup_fallback: true,
         advertiser_lookup_error_code: String(lookupTransportError?.cause?.code || lookupTransportError?.code || lookupTransportError?.name || 'unknown'),
         total_matched: verifiedAdvertisers.length,
         page,
         page_size: 100,
         has_more: false,
-        joined_advertiser_count: verifiedAdvertisers.length,
+        joined_advertiser_count: null,
         returned_advertisers: verifiedAdvertisers.length,
         feed_count: allFeeds.filter(feed => verifiedAdvertiserIds.has(feed.advertiser_id)).length,
         scanned_feed_count: scannedFeedCount,
@@ -190,7 +191,7 @@ export async function POST(request) {
         advertisers: verifiedAdvertisers,
         feeds: allFeeds.filter(feed => verifiedAdvertiserIds.has(feed.advertiser_id)),
         products: verifiedProducts,
-        note: 'Fallback mode: only products for which CJ generated a valid HTTPS click URL for Veltora PID were treated as commission-trackable. Product feed summaries without a valid click URL were excluded. This is direct tracking-link evidence, not an assumption based on feed availability.'
+        note: 'Fallback mode: CJ returned HTTPS PID tracking URLs for these feed products, but the advertiser relationship could not be independently confirmed because Advertiser Lookup was unreachable. Do not treat these advertisers as joined or import them until the relationship is confirmed.'
       });
     }
     if (lookupTransportError) {
@@ -265,8 +266,8 @@ export async function POST(request) {
             const advertiserMap = new Map(advertisers.map(item => [item.advertiser_id, item]));
             products = (productPayload.data.products.resultList || []).map(item => {
               const clickUrl = String(item?.linkCode?.clickUrl || '');
-              let clickUrlVerified = false;
-              try { clickUrlVerified = new URL(clickUrl).protocol === 'https:'; } catch {}
+              let clickUrlHttps = false;
+              try { clickUrlHttps = new URL(clickUrl).protocol === 'https:'; } catch {}
               return {
                 advertiser_id: String(item.advertiserId || ''),
                 advertiser_name: advertiserMap.get(String(item.advertiserId || ''))?.name || '',
@@ -276,7 +277,7 @@ export async function POST(request) {
                 description: String(item.description || '').slice(0, 600),
                 price: String(item.price?.amount || ''),
                 currency: String(item.price?.currency || ''),
-                click_url_verified: clickUrlVerified
+                click_url_https: clickUrlHttps
               };
             }).filter(item => item.product_id && item.title && advertiserMap.has(item.advertiser_id));
           }
@@ -293,6 +294,7 @@ export async function POST(request) {
     return NextResponse.json({
       ok: true,
       relationship_filter: relationship,
+      relationship_status_verified: true,
       total_matched: totalMatched,
       page,
       page_size: 100,
