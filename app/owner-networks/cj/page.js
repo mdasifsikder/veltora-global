@@ -16,8 +16,26 @@ export default function CjCatalogDiscoveryPage() {
   const [prospects, setProspects] = useState([]);
   const [prospectMeta, setProspectMeta] = useState(null);
   const [prospectBusy, setProspectBusy] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState('checking');
+
+  const testCjConnection = async () => {
+    setConnectionStatus('testing');
+    setError('');
+    try {
+      const response = await fetch('/api/admin/networks/cj/test', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.connection_status !== 'connected') throw new Error(payload.error || 'CJ API connection test did not succeed.');
+      setConnectionStatus('connected');
+      return true;
+    } catch (err) {
+      setConnectionStatus('error');
+      setError(err.message || 'CJ API connection test failed.');
+      return false;
+    }
+  };
 
   const loadProspects = async (refresh = false) => {
+    if (refresh && !(await testCjConnection())) return null;
     setProspectBusy(true);
     try {
       const response = await fetch('/api/admin/networks/cj/prospects', {
@@ -42,24 +60,8 @@ export default function CjCatalogDiscoveryPage() {
     fetch('/api/auth').then(response => response.json()).then(async data => {
       setAuthenticated(Boolean(data.authenticated));
       if (data.authenticated) {
-        await loadProspects(false);
-        setBusy(true);
-        try {
-          const response = await fetch('/api/admin/networks/cj/discover', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ relationship: 'joined', page: 1 })
-          });
-          const payload = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(payload.error || 'CJ discovery failed.');
-          setRelationship('joined');
-          setPage(1);
-          setResult(payload);
-        } catch (err) {
-          setError(err.message || 'CJ discovery failed.');
-        } finally {
-          setBusy(false);
-        }
+        const connected = await testCjConnection();
+        if (connected) await loadProspects(false);
       }
     }).catch(() => setError('Could not verify the owner session.')).finally(() => setChecking(false));
   }, []);
@@ -85,6 +87,7 @@ export default function CjCatalogDiscoveryPage() {
   };
 
   const discover = async (nextPage = 1, nextRelationship = relationship) => {
+    if (!(await testCjConnection())) return;
     setBusy(true);
     setError('');
     try {
@@ -112,7 +115,7 @@ export default function CjCatalogDiscoveryPage() {
     <header className="border-b border-slate-800"><div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5"><div><p className="text-xs font-black tracking-[.2em] text-amber-400">VELTORA GLOBAL</p><h1 className="mt-1 text-xl font-black">CJ Advertiser & Product Discovery</h1></div><a href="/owner-networks" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-xs"><ArrowLeft size={15}/> Network Control</a></div></header>
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6">
       <section className="rounded-2xl border border-amber-700/40 bg-slate-900 p-5">
-        <div className="flex items-center gap-2"><ShieldCheck className="text-amber-400"/><h2 className="font-bold">CJ publisher catalogue</h2></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><ShieldCheck className="text-amber-400"/><h2 className="font-bold">CJ publisher catalogue</h2></div><div className="flex items-center gap-2"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${connectionStatus === 'connected' ? 'bg-emerald-950 text-emerald-300' : connectionStatus === 'error' ? 'bg-red-950 text-red-300' : 'bg-amber-950 text-amber-300'}`}>{connectionStatus === 'connected' ? 'API connected' : connectionStatus === 'testing' || connectionStatus === 'checking' ? 'Testing API…' : 'API not verified'}</span><button onClick={testCjConnection} disabled={connectionStatus === 'testing' || connectionStatus === 'checking'} className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold disabled:opacity-50">Test CJ API</button></div></div>
         <p className="mt-2 text-sm leading-6 text-slate-300">Browse both advertisers you have joined and advertisers you can apply to. Non-joined product previews are for research only; they are not commission-ready and are never published.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={() => discover(1, 'notjoined')} disabled={busy} className={`rounded-lg px-4 py-2 text-sm font-semibold ${relationship === 'notjoined' ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-white'}`}>Find advertisers to join</button>
