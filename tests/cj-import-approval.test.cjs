@@ -58,3 +58,15 @@ test('manual CJ import verifies the active publisher PID before advertiser looku
   assert.ok(manual.indexOf('verifyCjPromotionalProperty') < manual.indexOf('advertiser-lookup'));
   assert.ok(manual.indexOf('verifyCjPromotionalProperty') < manual.indexOf('linkCode(pid:'));
 });
+
+
+test('manual and scheduled CJ imports obey the Admin approval and enabled switch', () => {
+  const scheduled = read('app/api/agent-run/route.js');
+  const manual = read('app/api/admin/networks/cj/import/route.js');
+  assert.match(scheduled, /select\('id,status,enabled'\)/);
+  assert.match(scheduled, /account\.status!=='approved'\|\|account\.enabled!==true/);
+  assert.match(scheduled, /status:'network_disabled'/);
+  assert.match(manual, /select\('id,network_key,status,enabled'\)/);
+  assert.match(manual, /account\.status !== 'approved' \|\| account\.enabled !== true/);
+  assert.match(manual, /No products were imported/);
+});
