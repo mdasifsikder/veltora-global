@@ -5,7 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261210120000_fast_verified_storefront_search.sql'), 'utf8');
+const baseline = fs.readFileSync(path.join(root, 'supabase/migrations/20261204161746_initial_schema_baseline.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261210071933_require_verified_tracking_links.sql'), 'utf8');
 const storefront = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
 const catalogRoute = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
 const searchRoute = fs.readFileSync(path.join(root, 'app/api/smart-search/route.js'), 'utf8');
@@ -23,7 +24,7 @@ test('catalog responses have short shared-cache lifetime and stale-while-revalid
 });
 
 test('search uses a GIN-backed full-text index rather than downloading up to 1000 rows', () => {
-  assert.match(migration, /USING GIN \(search_vector\)/);
+  assert.match(baseline, /USING GIN \(search_vector\)/);
   assert.match(migration, /websearch_to_tsquery\('simple'/);
   assert.match(searchRoute, /get_verified_storefront_products/);
   assert.doesNotMatch(searchRoute, /\.limit\(1000\)/);
