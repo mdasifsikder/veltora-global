@@ -89,3 +89,14 @@ test('hosting operations documentation describes the active Netlify production s
   assert.match(runtimeDoc, /SUPABASE_CRON_SECRET/);
   assert.match(runtimeDoc, /manual-dispatch only/);
 });
+
+test('browser-agent completion remains successful when best-effort audit logging fails', () => {
+  const start = adminApi.indexOf("if (type === 'browser-agent-result')");
+  const end = adminApi.indexOf("if (type === 'product')", start);
+  assert.ok(start >= 0 && end > start, 'browser-agent result handler must exist');
+  const handler = adminApi.slice(start, end);
+  assert.match(handler, /let logWarning = false/);
+  assert.match(handler, /log_warning: logWarning/);
+  assert.match(handler, /console\.error\('\[browser-agent\] completion log insert failed'/);
+  assert.doesNotMatch(handler, /if \(logError\) return fail/);
+});
