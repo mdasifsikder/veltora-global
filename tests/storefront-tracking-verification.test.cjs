@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261210153000_require_verified_tracking_links.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261210071933_require_verified_tracking_links.sql'), 'utf8');
 const detailPage = fs.readFileSync(path.join(root, 'app/product/[id]/page.js'), 'utf8');
 
 test('public storefront RPC requires a verified, non-future network tracking URL distinct from merchant destination', () => {
