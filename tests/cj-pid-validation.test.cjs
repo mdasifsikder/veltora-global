@@ -24,3 +24,12 @@ test('CJ product sync retries without partner filtering only when all initial cl
   assert.match(source, /joinedFallback\.some\(p=>String\(p\?\.linkCode\?\.clickUrl/);
   assert.match(source, /product_query_mode/);
 });
+
+
+test('Admin CJ connection test verifies the active publisher PID before marking credentials connected', () => {
+  const testRoute = fs.readFileSync(path.join(__dirname, '..', 'app/api/admin/networks/cj/test/route.js'), 'utf8');
+  assert.match(testRoute, /verifyCjPromotionalProperty\(\{ publisherId: cid, propertyId: pid, token: pat \}\)/);
+  assert.ok(testRoute.indexOf('verifyCjPromotionalProperty') < testRoute.indexOf('const query ='));
+  assert.match(testRoute, /connection_status: 'error'/);
+  assert.match(testRoute, /promotional_property: propertyCheck\.property/);
+});

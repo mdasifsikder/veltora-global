@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
 import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
+import { verifyCjPromotionalProperty } from '../../../../../../lib/cj-promotional-property.cjs';
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -45,6 +46,16 @@ export async function POST() {
     const pid = String(credentials.promotional_property_id || '').trim();
     if (!pat || !/^\d+$/.test(cid) || !/^\d+$/.test(pid)) {
       return fail('CJ PAT, numeric Publisher Company ID (CID), and numeric Property ID (PID) are required.', 409);
+    }
+
+    const propertyCheck = await verifyCjPromotionalProperty({ publisherId: cid, propertyId: pid, token: pat });
+    if (!propertyCheck.ok) {
+      const testedAt = new Date().toISOString();
+      const { error: statusError } = await db.from('affiliate_network_credentials').update({
+        connection_status: 'error', last_tested_at: testedAt, last_error: propertyCheck.message, updated_at: testedAt
+      }).eq('network_account_id', accountId);
+      if (statusError) return fail('CJ promotional property verification failed, and Veltora could not save the test status.', 500);
+      return fail(propertyCheck.message, propertyCheck.status === 'verification_failed' ? 502 : 409);
     }
 
     // Publisher accounts must use productFeeds; shoppingProductFeeds is the advertiser-side query.
@@ -101,6 +112,7 @@ export async function POST() {
       connection_status: 'connected',
       publisher_company_id: cid,
       promotional_property_id: pid,
+      promotional_property: propertyCheck.property,
       feed_count: Number(feedData.totalCount ?? feeds.length),
       returned_feed_count: feeds.length,
       feeds: feeds.slice(0, 20).map(feed => ({

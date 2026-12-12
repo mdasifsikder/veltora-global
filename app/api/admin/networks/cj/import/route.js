@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
 import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
+import { verifyCjPromotionalProperty } from '../../../../../../lib/cj-promotional-property.cjs';
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -57,8 +58,9 @@ export async function POST() {
     if (automationError) throw automationError;
     if (automationRow?.value?.emergency_stop === true || automationRow?.value?.auto_business_enabled === false) return fail('Automation is paused by the owner control. Resume Auto Business before importing.', 423);
     const { data: account, error: accountError } = await db.from('affiliate_network_accounts')
-      .select('id,network_key').eq('network_key', 'cj').single();
+      .select('id,network_key,status,enabled').eq('network_key', 'cj').single();
     if (accountError || !account) return fail('CJ Affiliate account record was not found.', 404);
+    if (account.status !== 'approved' || account.enabled !== true) return fail('CJ network is not approved and enabled in Admin. No products were imported.', 423);
 
     const { data: saved, error: savedError } = await db.from('affiliate_network_credentials')
       .select('encrypted_payload,connection_status').eq('network_account_id', account.id).single();
@@ -70,6 +72,11 @@ export async function POST() {
     const cid = String(credentials.company_id || '').trim();
     const pid = String(credentials.promotional_property_id || '').trim();
     if (!pat || !/^\d+$/.test(cid) || !/^\d+$/.test(pid)) return fail('CJ PAT, numeric CID and PID are required.', 409);
+    // The manual path must enforce the same publisher/PID identity check as the scheduled worker.
+    // A numeric PID or a successful Product Feed API response alone is not proof that it belongs to this publisher.
+    const propertyCheck = await verifyCjPromotionalProperty({ publisherId: cid, propertyId: pid, token: pat });
+    if (!propertyCheck.ok) return fail(propertyCheck.message, propertyCheck.status === 'verification_failed' ? 502 : 409);
+
     const accountSync = await syncAffiliateNetworkConnection(db, { networkAccountId: account.id, publisherId: cid });
     if (accountSync.error) return fail('CJ credentials are verified, but Veltora could not synchronize the network account status.', 500);
 
