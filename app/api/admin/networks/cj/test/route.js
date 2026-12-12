@@ -74,7 +74,7 @@ export async function POST() {
     const result = await apiResponse.json().catch(() => ({}));
     const feedData = result?.data?.productFeeds;
     const apiErrors = Array.isArray(result?.errors) ? result.errors : [];
-    if (!apiResponse.ok || apiErrors.length || !feedData) {
+    if (!apiResponse.ok || apiErrors.length || !feedData || !Array.isArray(feedData.resultList)) {
       const detail = apiErrors[0]?.message || result?.message || 'CJ did not return the expected Product Feed API response.';
       const safeMessage = 'CJ connection test failed: ' + String(detail).replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 220);
       await db.from('affiliate_network_credentials').update({
