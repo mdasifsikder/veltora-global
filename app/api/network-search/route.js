@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createDecipheriv } from 'node:crypto';
 import { adminDb } from '../../../lib/server-admin';
+import { verifyCjPromotionalProperty } from '../../../lib/cj-promotional-property.cjs';
 import marketAvailability from '../../../lib/market-availability.cjs';
 import catalogCategories from '../../../lib/catalog-categories.cjs';
 const { categoryMatches } = catalogCategories;
@@ -88,6 +89,19 @@ export async function POST(req) {
     const cid = String(credentials.company_id || '').trim();
     const pid = String(credentials.promotional_property_id || '').trim();
     if (!token || !/^\d+$/.test(cid) || !/^\d+$/.test(pid)) throw new Error('CJ publisher credentials are incomplete.');
+
+    // Re-verify the active PID against this exact publisher before any public product search.
+    const propertyCheck = await verifyCjPromotionalProperty({ publisherId: cid, propertyId: pid, token });
+    if (!propertyCheck.ok) {
+      return NextResponse.json({
+        products: [],
+        networks: [{ network: 'CJ Affiliate', status: 'pid_not_verified' }],
+        message: 'CJ promotional property could not be verified for this publisher. No network products were searched.'
+      }, {
+        status: propertyCheck.status === 'verification_failed' ? 502 : 409,
+        headers: { 'Cache-Control': 'private, no-store, max-age=0' }
+      });
+    }
 
     const advertisers = await getJoinedActiveAdvertisers(cid, token);
 
