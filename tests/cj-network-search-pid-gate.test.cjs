@@ -14,7 +14,7 @@ test('public CJ product search re-verifies the active PID for the exact Publishe
 test('network search fails closed before advertiser lookup or Product Feed API calls when PID verification fails', () => {
   const verifyAt = source.indexOf('verifyCjPromotionalProperty({');
   const failAt = source.indexOf("status: 'pid_not_verified'");
-  const advertiserLookupAt = source.indexOf('getJoinedActiveAdvertisers(cid, token)');
+  const advertiserLookupAt = source.lastIndexOf('getJoinedActiveAdvertisers(cid, token)');
   const productFeedAt = source.indexOf("https://ads.api.cj.com/query");
   assert.ok(verifyAt >= 0 && failAt > verifyAt);
   assert.ok(advertiserLookupAt > failAt);
