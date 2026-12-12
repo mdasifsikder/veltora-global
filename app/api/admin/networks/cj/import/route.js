@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
 import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
+import { verifyCjPromotionalProperty } from '../../../../../../lib/cj-promotional-property.cjs';
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -70,6 +71,11 @@ export async function POST() {
     const cid = String(credentials.company_id || '').trim();
     const pid = String(credentials.promotional_property_id || '').trim();
     if (!pat || !/^\d+$/.test(cid) || !/^\d+$/.test(pid)) return fail('CJ PAT, numeric CID and PID are required.', 409);
+    // The manual path must enforce the same publisher/PID identity check as the scheduled worker.
+    // A numeric PID or a successful Product Feed API response alone is not proof that it belongs to this publisher.
+    const propertyCheck = await verifyCjPromotionalProperty({ publisherId: cid, propertyId: pid, token: pat });
+    if (!propertyCheck.ok) return fail(propertyCheck.message, propertyCheck.status === 'verification_failed' ? 502 : 409);
+
     const accountSync = await syncAffiliateNetworkConnection(db, { networkAccountId: account.id, publisherId: cid });
     if (accountSync.error) return fail('CJ credentials are verified, but Veltora could not synchronize the network account status.', 500);
 
