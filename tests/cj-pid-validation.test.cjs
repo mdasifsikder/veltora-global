@@ -33,3 +33,12 @@ test('Admin CJ connection test verifies the active publisher PID before marking 
   assert.match(testRoute, /connection_status: 'error'/);
   assert.match(testRoute, /promotional_property: propertyCheck\.property/);
 });
+
+
+test('CJ advertiser discovery UI runs the API connection test before any discovery request', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'app/owner-networks/cj/page.js'), 'utf8');
+  assert.match(page, /fetch\('\/api\/admin\/networks\/cj\/test'/);
+  assert.match(page, /const connected = await testCjConnection\(\);\s*if \(connected\) await loadProspects\(false\);/);
+  assert.match(page, /const discover = async[\s\S]*?if \(!\(await testCjConnection\(\)\)\) return;/);
+  assert.match(page, /if \(refresh && !\(await testCjConnection\(\)\)\) return null;/);
+});
