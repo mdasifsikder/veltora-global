@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/cj-test-before-discovery
       - audit/veltora-readonly-review
       - feature/marketing-autopilot-ad-banner
 jobs:
