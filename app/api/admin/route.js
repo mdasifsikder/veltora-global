@@ -114,11 +114,15 @@ export async function POST(req) {
       const { data, error } = await db.from('ai_tasks').update({ status, result, locked_at: null, next_retry_at: null, last_error: status === 'failed' ? result.slice(0, 500) : '', updated_at: now }).eq('id', id).eq('agent_name', 'browser-agent').eq('status', 'running').select('id,status,result,updated_at').maybeSingle();
       if (error) return fail(error.message, 500);
       if (!data) return fail('The browser task is not currently running or was already completed.', 409);
+      let logWarning = false;
       if (status === 'completed') {
         const { error: logError } = await db.from('agent_logs').insert({ agent_name: 'browser-agent', action_summary: result.slice(0, 4000) });
-        if (logError) return fail(logError.message, 500);
+        if (logError) {
+          logWarning = true;
+          console.error('[browser-agent] completion log insert failed', { taskId: id, code: logError.code || 'unknown' });
+        }
       }
-      return NextResponse.json({ task: data });
+      return NextResponse.json({ task: data, log_warning: logWarning });
     }
     if (type === 'product') {
       const p = body.product || {};
