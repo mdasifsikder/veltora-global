@@ -108,3 +108,31 @@ These counts describe database state, not proof that an agent or external accoun
 ## Completion definition
 
 Veltora is ready for the owner to add accounts when the shared affiliate, ad, and social integration structures are implemented and tested, and each account can be connected without changing core code. Veltora is operational only after real credentials are tested, the owner-selected programs are approved, genuine products and market evidence pass the publication gate, consent is configured, and production smoke tests pass.
+
+
+## Live production smoke inspection — 2026-12-12
+
+Read-only public-page inspection was performed against the currently published Netlify site. No login, form submission, click-through purchase, account mutation, or paid browser automation was used.
+
+| Surface | Observed result | Interpretation |
+|---|---|---|
+| `/` | HTTP page content rendered; canonical and Open Graph URL use Netlify; storefront copy loaded | Public homepage is reachable |
+| `/admin` | Secure owner sign-in shell rendered; robots metadata is noindex/nofollow | Admin route exists; authenticated controls remain untested |
+| `/api/ad-config` | Returns `{"enabled":false,"client_id":"","slot_id":""}` | Ads correctly remain disabled until real publisher/slot config |
+| `/guides` and three guide pages | Content rendered | Public guide pages reachable |
+| `/about`, `/contact`, `/policies`, `/privacy`, `/terms` | Content rendered | Public information/legal pages reachable |
+| `/robots.txt` | Disallows `/api/`; references Netlify sitemap | Crawl controls present |
+| `/sitemap.xml` | Returns 10 static URLs; no product URLs | Consistent with zero published/verified products |
+| `/api/health` | 404 | No public health endpoint at this path; not necessarily a defect unless monitoring expects it |
+| `/updates` | Fetch tool reported login_required | Not concluded to be a public-page defect; requires browser/session inspection |
+| Guessed `/api/affiliate/click` path | 404 | Not treated as a defect; actual redirect route is `/go/[id]` in the storefront source |
+
+### Live QA findings to carry into remediation
+
+1. **Catalog availability is the release-critical blocker:** homepage source fetch shows the catalog area loading, and the public extraction reports 0 matching products. Database audit independently found 0 published products and 0 verified affiliate links. Do not loosen publication checks; verify admin product onboarding, evidence capture, country availability and the real `/go/[id]` redirect with a safe test fixture in an isolated environment.
+2. **Admin is only partially verified:** the sign-in shell is reachable and appropriately noindexed. Login, session persistence, role checks and admin CRUD must be exercised in a controlled authenticated browser session before claiming the admin panel is operational.
+3. **Advertising is safely off:** public ad config returns disabled with empty IDs, matching the database audit. No change needed until the owner has a real AdSense publisher ID and slot ID and consent compliance is verified.
+4. **SEO basics are present:** canonical Netlify URL, robots and sitemap resolve. Sitemap currently has only 10 static URLs; product URLs should appear only after products satisfy the publication gate.
+5. **Browser-level interaction is not yet proven:** static extraction cannot verify responsive layout, click handlers, modal behavior, cookie choices, or form submission. Those require an interactive browser session; the available automation is metered and was not used because no spend was authorized.
+
+No source code, database, account setting, or production deployment was changed as part of this live smoke inspection.
