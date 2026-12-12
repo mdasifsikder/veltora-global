@@ -26,7 +26,7 @@ export async function POST(req) {
     return NextResponse.json({ error: `Message must be ${MAX_MESSAGE_LENGTH} characters or fewer.` }, { status: 413 });
   }
 
-  const key = process.env.GEMINI_API_KEY;
+  const key = process.env.ALLOW_PAID_AI === 'true' ? process.env.GEMINI_API_KEY : '';
 
   try {
     const prompt = [
