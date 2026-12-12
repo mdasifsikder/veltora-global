@@ -61,3 +61,10 @@ test('CJ advertiser discovery performs a fresh live PID and Product Feed API tes
   assert.ok(discoveryRoute.indexOf('connectionResponse.ok') < discoveryRoute.indexOf("new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup')"));
   assert.ok(!discoveryRoute.includes("saved.connection_status !== 'connected'"));
 });
+
+
+test('CJ API connection test requires a valid Product Feed resultList before marking connected', () => {
+  const testRoute = fs.readFileSync(path.join(__dirname, '..', 'app/api/admin/networks/cj/test/route.js'), 'utf8');
+  assert.match(testRoute, /!Array\.isArray\(feedData\.resultList\)/);
+  assert.ok(testRoute.indexOf('!Array.isArray(feedData.resultList)') < testRoute.indexOf("connection_status: 'connected'"));
+});
