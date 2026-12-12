@@ -141,3 +141,13 @@ No source code, database, account setting, or production deployment was changed 
 ### Country API smoke check
 
 The live `/api/storefront-products?country=BD` and `?country=US` endpoints both returned valid JSON with an empty `products` array and the requested market code. This confirms the public API responds, but confirms there are currently no verified products served in either tested market. A non-existent UUID passed to `/go/[id]` returned 404, as expected for an invalid/nonexistent product; this is not a successful affiliate redirect test. No valid product link was clicked.
+
+
+### Admin authentication and deployment configuration follow-up — 2026-12-12
+
+- Public `GET /api/auth` returns `{"authenticated":false}` when no owner session cookie is present. This is expected for a logged-out visitor.
+- Direct unauthenticated requests to `/api/admin` and `/api/admin/networks` return HTTP 401. This confirms the admin data APIs reject anonymous access.
+- The login route requires `ADMIN_SECRET_PASSWORD`, `ADMIN_SESSION_SECRET`, Supabase service-role access and the `admin_login_gate` RPC. The code returns a generic 503 if the login-gate RPC fails, and session creation also fails if the session secret is absent/too short.
+- Netlify environment-variable inventory confirms the required admin and Supabase variable names exist in the site's configuration. The inventory also revealed that several highly sensitive variables are configured with Netlify's `is_secret=false` flag (including the admin session signing secret and service-role credential). Their values are deliberately omitted from this report. This is a **security configuration issue**: rotate affected credentials through a controlled owner-approved process, store replacements as secret variables, and redeploy only after the deployment-credit restriction is cleared. Do not expose or copy these values into source, chat, logs, or reports.
+- The admin login POST was deliberately not submitted: a wrong-password attempt changes the persistent login-rate-limit state, and a real credential test would require handling the owner's password. Therefore the earlier report of "password entered but panel not opening" is not yet root-caused. The next safe verification requires the owner to try the current password once in the browser while the server response is observed without sharing the password. If it fails, capture only the visible error and timestamp; do not send credentials or OTP in chat.
+- No credentials were changed, no failed login attempt was generated, and no admin data was mutated during this inspection.
