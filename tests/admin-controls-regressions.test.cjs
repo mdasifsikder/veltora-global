@@ -61,3 +61,10 @@ test('CJ fallback never presents tracking-link evidence as confirmed advertiser 
   assert.match(cjPage, /redirect destination not independently checked/);
   assert.doesNotMatch(cjPage, /click_url_verified/);
 });
+
+test('the affiliate worker has no duplicate recurring GitHub schedule', () => {
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/daily_autonomous_bot.yml'), 'utf8');
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.doesNotMatch(workflow, /^\s+schedule:/m);
+  assert.match(workflow, /Supabase Cron is the sole recurring scheduler/);
+});
