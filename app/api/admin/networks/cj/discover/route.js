@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
 import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
+import { verifyCjPromotionalProperty } from '../../../../../../lib/cj-promotional-property.cjs';
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -48,13 +49,60 @@ export async function POST(request) {
     const { data: saved, error: savedError } = await db.from('affiliate_network_credentials')
       .select('encrypted_payload,connection_status').eq('network_account_id', account.id).single();
     if (savedError || !saved?.encrypted_payload) return fail('CJ API credentials are not saved in the secure vault.', 409);
-    if (saved.connection_status !== 'connected') return fail('CJ API connection test must succeed before discovery.', 409);
 
     const credentials = decrypt(saved.encrypted_payload);
     const pat = String(credentials.api_token || '').trim();
     const cid = String(credentials.company_id || '').trim();
     const pid = String(credentials.promotional_property_id || '').trim();
     if (!pat || !/^\d+$/.test(cid) || !/^\d+$/.test(pid)) return fail('CJ PAT, numeric Publisher Company ID and Property ID are required.', 409);
+
+    // Re-verify live before discovery so a stale saved error cannot block a valid account.
+    const propertyCheck = await verifyCjPromotionalProperty({ publisherId: cid, propertyId: pid, token: pat });
+    if (!propertyCheck.ok) {
+      const testedAt = new Date().toISOString();
+      await db.from('affiliate_network_credentials').update({
+        connection_status: 'error', last_tested_at: testedAt, last_error: propertyCheck.message, updated_at: testedAt
+      }).eq('network_account_id', account.id);
+      return fail(propertyCheck.message, propertyCheck.status === 'verification_failed' ? 502 : 409);
+    }
+
+    const connectionQuery = `{ productFeeds: productFeeds(companyId: "${cid}") { totalCount count resultList { adId advertiserId productCount } } }`;
+    let connectionResponse;
+    let connectionPayload;
+    try {
+      connectionResponse = await fetch('https://ads.api.cj.com/query', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + pat, 'Content-Type': 'application/graphql', Accept: 'application/json' },
+        body: connectionQuery,
+        signal: AbortSignal.timeout(15000),
+        cache: 'no-store'
+      });
+      connectionPayload = await connectionResponse.json().catch(() => ({}));
+    } catch (connectionError) {
+      const testedAt = new Date().toISOString();
+      await db.from('affiliate_network_credentials').update({
+        connection_status: 'error', last_tested_at: testedAt,
+        last_error: 'CJ Product Feed API network request failed: ' + String(connectionError?.name || 'network error').slice(0, 80),
+        updated_at: testedAt
+      }).eq('network_account_id', account.id);
+      return fail('CJ Product Feed API connection test failed. Discovery was not started.', 502);
+    }
+    const connectionData = connectionPayload?.data?.productFeeds;
+    if (!connectionResponse.ok || connectionPayload?.errors?.length || !connectionData || !Array.isArray(connectionData.resultList)) {
+      const testedAt = new Date().toISOString();
+      const detail = connectionPayload?.errors?.[0]?.message || connectionPayload?.message || 'Unexpected Product Feed API response.';
+      const safeMessage = 'CJ Product Feed API connection test failed: ' + String(detail).replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 180);
+      await db.from('affiliate_network_credentials').update({
+        connection_status: 'error', last_tested_at: testedAt, last_error: safeMessage, updated_at: testedAt
+      }).eq('network_account_id', account.id);
+      return fail('CJ Product Feed API connection test failed. Discovery was not started.', 502);
+    }
+
+    const verifiedAt = new Date().toISOString();
+    const { error: connectionSaveError } = await db.from('affiliate_network_credentials').update({
+      connection_status: 'connected', last_tested_at: verifiedAt, last_error: '', updated_at: verifiedAt
+    }).eq('network_account_id', account.id);
+    if (connectionSaveError) return fail('CJ API was verified, but Veltora could not save the connection status. Discovery was not started.', 500);
 
     const lookupUrl = new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
     lookupUrl.searchParams.set('requestor-cid', cid);
