@@ -29,6 +29,15 @@ export async function POST() {
   const { db, response } = await ownerDb();
   if (response) return response;
   try {
+    const { data: cjAccount, error: cjAccountError } = await db.from('affiliate_network_accounts')
+      .select('id').eq('network_key', 'cj').single();
+    if (cjAccountError || !cjAccount) return fail('CJ Affiliate account record was not found.', 404);
+    const { data: cjCredentials, error: cjCredentialsError } = await db.from('affiliate_network_credentials')
+      .select('connection_status').eq('network_account_id', cjAccount.id).single();
+    if (cjCredentialsError || cjCredentials?.connection_status !== 'connected') {
+      return fail('CJ API connection test must succeed before advertiser prospect discovery.', 409);
+    }
+
     const { data: automationRow, error: automationError } = await db.from('site_settings').select('value').eq('key','automation_control').maybeSingle();
     if (automationError) throw automationError;
     if (automationRow?.value?.emergency_stop === true || automationRow?.value?.auto_business_enabled === false) return fail('Automation is paused by the owner control. Resume Auto Business before discovery.', 423);
