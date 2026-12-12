@@ -14,8 +14,15 @@ Required server-side variables:
 - `SUPABASE_CRON_SECRET` (must match the value stored in Supabase Vault)
 
 Optional provider variables:
-- `GEMINI_API_KEY`
 - `GROQ_API_KEY`
+- `OPENROUTER_API_KEY`
+- `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+- `SAMBANOVA_API_KEY`
+- `GEMINI_API_KEY` (ignored unless `ALLOW_PAID_AI=true`)
+
+Cost control:
+- `ALLOW_PAID_AI` defaults to `false`; do not enable it for free-only operation.
+- Free provider quotas and terms can change. Use only a provider/model that explicitly shows a free tier and do not enable billing or purchase credits.
 
 Public configuration:
 - `NEXT_PUBLIC_SUPABASE_URL`

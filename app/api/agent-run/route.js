@@ -25,7 +25,7 @@ async function authorized(req){
 }
 
 async function buildMarketingDraft(products,clicks){
- const key=process.env.GEMINI_API_KEY;
+ const key=process.env.ALLOW_PAID_AI === 'true' ? process.env.GEMINI_API_KEY : '';
  const safeProducts=products.slice(0,12).map(p=>({
   title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),seller:p.partner_name||'Partner seller',market_eligibility:'UNVERIFIED — country-specific delivery/availability evidence is not present in the current product record'
  }));

@@ -1,8 +1,8 @@
 # Free AI provider fallback
 
-Veltora keeps Gemini as the preferred model when `GEMINI_API_KEY` is configured. If Gemini is missing or unavailable, text-only CEO chat and storefront chat can try the following providers in order. Each provider is enabled only when its own server-side credential is present.
+Gemini is disabled by default to prevent unexpected API charges. The app only calls Gemini when `ALLOW_PAID_AI=true` and `GEMINI_API_KEY` is configured. Keep `ALLOW_PAID_AI=false` for free-only operation. Text-only CEO chat and storefront chat can use the following configured free-tier providers in order; each provider is enabled only when its own server-side credential is present.
 
-| Provider | Required Vercel environment variables | Default model |
+| Provider | Required Netlify environment variables | Default model |
 |---|---|---|
 | Groq | `GROQ_API_KEY` | `openai/gpt-oss-120b` |
 | OpenRouter free router | `OPENROUTER_API_KEY` | `openrouter/free` |
@@ -14,7 +14,7 @@ Optional model overrides: `GROQ_FREE_MODEL`, `OPENROUTER_FREE_MODEL`, `CLOUDFLAR
 ## Setup
 
 1. Create a free account and API key directly with any provider you choose.
-2. Add only that provider's variables in Vercel Project Settings → Environment Variables (Production and Preview as needed). Keep all keys server-side; never put them in `NEXT_PUBLIC_*` variables or source control.
+2. Add only that provider's variables in Netlify → Site configuration → Environment variables (Production and Deploy Preview as needed). Keep all keys server-side; never put them in `NEXT_PUBLIC_*` variables or source control.
 3. Redeploy after adding variables. No provider is called until its required variables exist.
 4. To avoid unexpected charges, do not enable billing, add a payment method, buy credits, or select a paid model. OpenRouter is configured to request its free-model router only.
 

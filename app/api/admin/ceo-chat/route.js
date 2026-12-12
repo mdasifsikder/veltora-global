@@ -36,8 +36,8 @@ export async function POST(req) {
     return fail('প্রথমে তোমার প্রশ্ন লিখে পাঠাও অথবা মাইক্রোফোনে বলো।');
   }
 
-  const key = process.env.GEMINI_API_KEY;
-  if (!key && audio) return fail('ভয়েস ট্রান্সক্রিপশনের জন্য GEMINI_API_KEY প্রয়োজন। লিখিত CEO chat-এ কনফিগার করা free AI providers ব্যবহার করা যাবে।', 503);
+  const key = process.env.ALLOW_PAID_AI === 'true' ? process.env.GEMINI_API_KEY : '';
+  if (!key && audio) return fail('ফ্রি-only ব্যবহারে ভয়েস ট্রান্সক্রিপশন চালু নেই। লিখিত CEO chat ব্যবহার করুন; সেটি কনফিগার করা free AI provider বা local fallback ব্যবহার করবে।', 503);
 
   if (audio && body?.transcribeOnly === true) {
     try {
