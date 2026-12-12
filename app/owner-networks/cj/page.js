@@ -160,7 +160,7 @@ export default function CjCatalogDiscoveryPage() {
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-4"><p className="text-xs text-slate-400">Products reported by feeds</p><p className="mt-1 text-2xl font-bold tabular-nums">{Number(result.reported_product_count || 0).toLocaleString()}</p></div>
         </section>
         <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <h2 className="font-bold">{relationship === 'joined' ? 'Your joined advertiser programmes' : 'Advertiser programmes to apply to'}</h2>
+          <h2 className="font-bold">{result.relationship_status_verified === false ? 'Advertisers with tracking links (relationship unconfirmed)' : relationship === 'joined' ? 'Your joined advertiser programmes' : 'Advertiser programmes to apply to'}</h2>
           <div className="mt-3 divide-y divide-slate-800">
             {(result.advertisers || []).map(item => <div key={item.advertiser_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div><p className="text-sm font-semibold">{item.name || 'Advertiser'} <span className="text-xs font-normal text-slate-500">· CID {item.advertiser_id}</span></p><p className="mt-1 text-xs text-slate-400">{item.category?.join(' · ') || 'Category not supplied'}{item.three_month_epc ? ' · 3-month EPC ' + item.three_month_epc : ''} · {item.account_status || 'Account status not supplied'}</p></div>
@@ -173,14 +173,14 @@ export default function CjCatalogDiscoveryPage() {
         <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-bold">Product preview from CJ feeds</h2>
-            {relationship === 'joined' && <button onClick={importJoinedProducts} disabled={importBusy} className="rounded-lg bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{importBusy ? 'Importing drafts…' : 'Import joined products as unpublished drafts'}</button>}
+            {relationship === 'joined' && result.relationship_status_verified !== false && <button onClick={importJoinedProducts} disabled={importBusy} className="rounded-lg bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{importBusy ? 'Importing drafts…' : 'Import joined products as unpublished drafts'}</button>}
           </div>
           {importResult && <p className="mt-3 rounded-lg border border-emerald-900 bg-emerald-950/30 p-3 text-sm text-emerald-200">CJ import result: {Number(importResult.imported || 0)} new draft(s), {Number(importResult.skipped || 0)} skipped. Published: {Number(importResult.published || 0)}. {importResult.message || ''}</p>}
-          <p className="mt-1 text-xs text-slate-400">{relationship === 'joined' ? 'Joined-program product preview; use the import workflow to create unpublished drafts with CJ click links.' : 'Non-joined products are preview-only. Apply to the advertiser first; do not publish or use these products for affiliate promotion before approval.'}</p>
+          <p className="mt-1 text-xs text-slate-400">{result.relationship_status_verified === false ? 'CJ returned tracking URLs, but advertiser approval/relationship is not confirmed. Import is disabled until the relationship can be verified.' : relationship === 'joined' ? 'Joined-program product preview; use the import workflow to create unpublished drafts with CJ click links.' : 'Non-joined products are preview-only. Apply to the advertiser first; do not publish or use these products for affiliate promotion before approval.'}</p>
           {result.product_preview_error && <p className="mt-3 text-sm text-amber-300">{result.product_preview_error}</p>}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {(result.products || []).map(product => <article key={product.advertiser_id + ':' + product.product_id} className="rounded-lg border border-slate-800 p-3">
-              <p className="text-sm font-semibold">{product.title}</p><p className="mt-1 text-xs text-slate-400">{product.advertiser_name} · {product.currency} {product.price}</p><p className="mt-2 text-xs leading-5 text-slate-500">{product.description || 'No description supplied by CJ.'}</p><p className="mt-2 text-[11px] text-slate-600">CJ product ID: {product.product_id}</p>{(product.click_url_verified || product.click_url) && <p className="mt-1 text-[11px] font-semibold text-emerald-300">CJ tracking link verified for Veltora PID</p>}
+              <p className="text-sm font-semibold">{product.title}</p><p className="mt-1 text-xs text-slate-400">{product.advertiser_name} · {product.currency} {product.price}</p><p className="mt-2 text-xs leading-5 text-slate-500">{product.description || 'No description supplied by CJ.'}</p><p className="mt-2 text-[11px] text-slate-600">CJ product ID: {product.product_id}</p>{(product.click_url_https || product.click_url) && <p className="mt-1 text-[11px] font-semibold text-emerald-300">CJ returned an HTTPS tracking URL; redirect destination not independently checked</p>}
             </article>)}
           </div>
           {!result.products?.length && !result.product_preview_error && <p className="mt-3 text-sm text-slate-400">No product details were returned for this page. Feed summary counts are shown above.</p>}
