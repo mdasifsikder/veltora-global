@@ -1,11 +1,9 @@
 name: Veltora Affiliate Task Worker
 on:
-  schedule:
-    - cron: '*/5 * * * *'
+  # Supabase Cron is the sole recurring scheduler. Keep this workflow manual
+  # for an owner-controlled recovery run; do not duplicate the 5-minute trigger.
   workflow_dispatch:
 
-# One scheduled runner at a time. Database-side atomic task claims also protect
-# against the independent Vercel Cron trigger and manual admin runs.
 concurrency:
   group: veltora-agent-task-worker
   cancel-in-progress: false
