@@ -136,3 +136,8 @@ Read-only public-page inspection was performed against the currently published N
 5. **Browser-level interaction is not yet proven:** static extraction cannot verify responsive layout, click handlers, modal behavior, cookie choices, or form submission. Those require an interactive browser session; the available automation is metered and was not used because no spend was authorized.
 
 No source code, database, account setting, or production deployment was changed as part of this live smoke inspection.
+
+
+### Country API smoke check
+
+The live `/api/storefront-products?country=BD` and `?country=US` endpoints both returned valid JSON with an empty `products` array and the requested market code. This confirms the public API responds, but confirms there are currently no verified products served in either tested market. A non-existent UUID passed to `/go/[id]` returned 404, as expected for an invalid/nonexistent product; this is not a successful affiliate redirect test. No valid product link was clicked.
