@@ -49,3 +49,12 @@ test('CJ imports do not label URL-shape validation as a verified tracking link',
   assert.doesNotMatch(scheduled, /link_verified_at:\s*new Date\s*\(/);
   assert.doesNotMatch(manual, /link_verified_at:\s*new Date\s*\(/);
 });
+
+
+test('manual CJ import verifies the active publisher PID before advertiser lookup or product link generation', () => {
+  const manual = read('app/api/admin/networks/cj/import/route.js');
+  assert.match(manual, /verifyCjPromotionalProperty\(\{ publisherId: cid, propertyId: pid, token: pat \}\)/);
+  assert.match(manual, /if \(!propertyCheck\.ok\) return fail\(propertyCheck\.message/);
+  assert.ok(manual.indexOf('verifyCjPromotionalProperty') < manual.indexOf('advertiser-lookup'));
+  assert.ok(manual.indexOf('verifyCjPromotionalProperty') < manual.indexOf('linkCode(pid:'));
+});
