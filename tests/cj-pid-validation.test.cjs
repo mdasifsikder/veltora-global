@@ -42,3 +42,11 @@ test('CJ advertiser discovery UI runs the API connection test before any discove
   assert.match(page, /const discover = async[\s\S]*?if \(!\(await testCjConnection\(\)\)\) return;/);
   assert.match(page, /if \(refresh && !\(await testCjConnection\(\)\)\) return null;/);
 });
+
+
+test('CJ saved prospect discovery endpoint rejects requests until API connection is verified', () => {
+  const prospectsRoute = fs.readFileSync(path.join(__dirname, '..', 'app/api/admin/networks/cj/prospects/route.js'), 'utf8');
+  assert.match(prospectsRoute, /connection_status/);
+  assert.match(prospectsRoute, /CJ API connection test must succeed before advertiser prospect discovery/);
+  assert.ok(prospectsRoute.indexOf("cjCredentials?.connection_status !== 'connected'") < prospectsRoute.indexOf('discoverCjAdvertiserProspects(db)'));
+});
