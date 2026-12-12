@@ -4,57 +4,56 @@ Veltora is an affiliate product-discovery website. Visitors browse selected prod
 
 ## Local development
 
-1. Install Node.js 20 or newer.
+1. Install Node.js 22 (the CI and Netlify build runtime).
 2. Run `npm ci`.
-3. Copy `.env.example` to `.env.local` and fill the required values.
+3. Copy `.env.example` to `.env.local` and fill the required local values.
 4. Run `npm run dev`.
 
-## Required production configuration
+## Production configuration
 
-Set these values in Netlify > Site configuration > Environment variables:
+The canonical production host is Netlify: `https://veltora-global.netlify.app`. Set production variables in Netlify > Site configuration > Environment variables.
 
+Required variables:
 - `NEXT_PUBLIC_SUPABASE_URL`: Supabase project URL.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Supabase anon/public key.
 - `SUPABASE_SERVICE_ROLE_KEY`: server-only service-role key; never use a NEXT_PUBLIC prefix.
 - `ADMIN_SECRET_PASSWORD`: a long, unique owner password.
 - `ADMIN_SESSION_SECRET`: at least 32 random characters for signing HttpOnly sessions.
-- `CRON_SECRET`: a different long random secret for scheduled worker requests.
-- `NEXT_PUBLIC_SITE_URL`: `https://veltora-global.netlify.app` (the canonical production origin).
+- `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY`: the existing 32-byte base64 key used to encrypt affiliate credentials; preserve it exactly.
+- `SUPABASE_CRON_SECRET`: must match the secret stored in Supabase Vault for the scheduled worker.
+- `NEXT_PUBLIC_SITE_URL`: `https://veltora-global.netlify.app`.
 
-Never commit real secrets to this repository or share them in public issues.
+Never commit real secrets to this repository or share them in public issues or chat. Changing the affiliate encryption key can make existing saved credentials unreadable.
 
-## Database setup
+The GitHub Actions worker workflow is manual-only. `VELTORA_SITE_URL` and `CRON_SECRET` are optional GitHub repository secrets only if an owner intentionally uses that manual recovery workflow; they are not the Supabase Cron production configuration.
 
-The implementation targets the existing Veltora Supabase database whose `products.id` is UUID. Apply the migrations in timestamp order:
+## Database and migration safety
 
-1. `20261204100000_secure_affiliate_platform.sql`
-2. `20261204110000_limit_public_product_columns.sql`
-3. `20261204120000_affiliate_conversion_ledger.sql`
+The existing Supabase database is already provisioned. Do not blindly run `supabase db push`, replay migrations, or modify migration history against the production database.
 
-The first migration preserves historical order and lead rows but removes public access to orders, customer leads, agent logs and private management tables. It creates the affiliate partner registry, outbound-click log and CEO task queue. Existing product rows default to unpublished because no existing affiliate destination is assumed valid.
+The repository's migration filenames currently contain duplicate timestamp prefixes, and several local migration names/versions do not match the remote migration history. This must be reconciled against the live schema before any future database migration is applied. The current application work must not assume that a SQL file is safe to replay merely because it exists in Git.
 
-The second migration exposes only catalog display columns to anonymous visitors. Supplier cost, selling price and internal operational fields remain private. The third migration creates a service-role-only ledger for network-reported commissions.
+For a new environment, first prepare and review a clean, ordered baseline from the verified schema, then apply it to that separate environment and test it before considering production. Never reset or recreate the existing production database as a shortcut.
 
-Do not deploy the admin panel until the migrations have been applied to the same database used by Netlify and the server-only service role key and owner session secrets are configured.
-
-## Affiliate income
+## Affiliate income and publication rules
 
 - Join affiliate programs directly and wait for approval.
 - Use the exact product deep link and tracking format supplied by each network. A generic merchant homepage/search URL is not proof of tracking.
 - Add only real partner programs and real product listings in the admin panel.
-- Keep products unpublished until the exact destination and tracking link are verified.
+- Keep products unpublished until the exact destination and tracking link are verified and current country availability evidence exists.
 - Veltora records outbound clicks. Commission income must be reconciled against affiliate-network conversion reports; clicks are not income.
 - No sales, commissions, reviews, supplier verification, shipping claims or income targets are fabricated.
 
 ## Scheduled worker
 
-The GitHub Actions workflow `.github/workflows/daily_autonomous_bot.yml` calls `/api/agent-run` every 5 minutes. The worker is authenticated with `CRON_SECRET`, obeys the persistent owner Emergency Stop, discovers CJ advertiser prospects, syncs joined/active CJ product feeds and images, applies a strict product publication gate, and syncs CJ commission records. Marketing/content tasks remain drafts until a supported social publishing integration is connected. External advertiser approval, social-account verification and withdrawals remain provider/owner-controlled.
+Supabase Cron is the sole recurring scheduler. It calls the canonical Netlify `/api/agent-run` endpoint every five minutes and authenticates with the Vault-backed `SUPABASE_CRON_SECRET`. The GitHub Actions workflow `.github/workflows/daily_autonomous_bot.yml` is manual-dispatch only; it is not a second recurring scheduler.
+
+The worker obeys the persistent owner Emergency Stop, discovers CJ advertiser prospects, syncs only joined/active CJ product feeds, applies a strict product publication gate, and syncs CJ commission records. Marketing/content tasks remain drafts until a supported social publishing integration is connected. External advertiser approval, social-account verification and withdrawals remain provider/owner-controlled.
 
 ## Validation
 
-GitHub Actions runs `npm ci`, `npm test` (provider adapter conformance tests), and `npm run build` on pull requests. Database migrations, environment secrets, authenticated live-provider tests and Netlify production deployment are verified separately.
-
+GitHub Actions runs `npm ci`, `npm test` (the repository's Node.js regression and contract tests), and `npm run build` on pull requests and main-branch pushes. Database migration reconciliation, environment secrets, authenticated live-provider tests and Netlify production publication are verified separately.
 
 ## Embedded seller checkout
 
-The storefront opens checkout inside Veltora only when a product has a valid HTTPS `checkout_url` and `checkout_embed_enabled=true`. The owner must confirm that the merchant explicitly permits embedding. Many merchants block iframe embedding or require an official checkout API/SDK; those sellers remain unavailable for in-site checkout until an approved integration exists. Veltora never imitates a seller payment form, collects payment credentials, or bypasses merchant security. Apply migration `20261205100000_merchant_embedded_checkout.sql` before deploying this feature. The browser may refuse an iframe when the merchant sends frame-blocking headers; test each merchant integration before publishing the product.
+The storefront may open checkout inside Veltora only when a product has a valid HTTPS `checkout_url` and `checkout_embed_enabled=true`, and the owner has confirmed that the merchant explicitly permits embedding. Many merchants block iframe embedding or require an official checkout API/SDK; those sellers remain unavailable for in-site checkout until an approved integration exists. Veltora never imitates a seller payment form, collects payment credentials, or bypasses merchant security. Before enabling this feature, verify that the required schema is present in the target database and test each merchant integration; the browser may refuse an iframe when the merchant sends frame-blocking headers.
