@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '../../../lib/supabase';
+import { adminDb } from '../../../lib/server-admin';
 import marketAvailability from '../../../lib/market-availability.cjs';
 
 export const runtime = 'nodejs';
@@ -15,7 +15,9 @@ export async function POST(req) {
     const marketCode = normalizeCountryCode(body.market) || normalizeCountryCode(req.headers.get('x-vercel-ip-country'));
     if (!marketCode) return NextResponse.json({ products: [], market_required: true });
 
-    const { data, error } = await supabase.rpc('get_verified_storefront_products', {
+    // Keep the privileged RPC server-side; never expose SECURITY DEFINER execution to anonymous clients.
+    const db = adminDb();
+    const { data, error } = await db.rpc('get_verified_storefront_products', {
       p_country_code: marketCode,
       p_query: term,
       p_limit: 30
