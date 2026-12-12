@@ -80,3 +80,12 @@ test('deployment and database guidance matches the active Netlify and Supabase s
   assert.doesNotMatch(envExample, /Set these in Vercel Project Settings/);
   assert.doesNotMatch(readme, /calls `\/api\/agent-run` every 5 minutes/);
 });
+
+test('hosting operations documentation describes the active Netlify production setup', () => {
+  const hostingDoc = fs.readFileSync(path.join(root, 'docs/netlify-free-hosting-migration.md'), 'utf8');
+  const runtimeDoc = fs.readFileSync(path.join(root, 'docs/production-runtime-configuration.md'), 'utf8');
+  assert.match(hostingDoc, /canonical host is `https:\/\/veltora-global\.netlify\.app`/);
+  assert.doesNotMatch(hostingDoc, /prepared, not deployed|Until the owner connects Netlify/);
+  assert.match(runtimeDoc, /SUPABASE_CRON_SECRET/);
+  assert.match(runtimeDoc, /manual-dispatch only/);
+});
