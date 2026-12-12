@@ -68,3 +68,24 @@ test('the affiliate worker has no duplicate recurring GitHub schedule', () => {
   assert.doesNotMatch(workflow, /^\s+schedule:/m);
   assert.match(workflow, /Supabase Cron is the sole recurring scheduler/);
 });
+
+test('deployment and database guidance matches the active Netlify and Supabase setup', () => {
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  const envExample = fs.readFileSync(path.join(root, '.env.example'), 'utf8');
+  assert.match(readme, /https:\/\/veltora-global\.netlify\.app/);
+  assert.match(readme, /Supabase Cron is the sole recurring scheduler/);
+  assert.match(readme, /duplicate timestamp prefixes/);
+  assert.match(envExample, /Netlify > Site configuration/);
+  assert.match(envExample, /SUPABASE_CRON_SECRET/);
+  assert.doesNotMatch(envExample, /Set these in Vercel Project Settings/);
+  assert.doesNotMatch(readme, /calls `\/api\/agent-run` every 5 minutes/);
+});
+
+test('hosting operations documentation describes the active Netlify production setup', () => {
+  const hostingDoc = fs.readFileSync(path.join(root, 'docs/netlify-free-hosting-migration.md'), 'utf8');
+  const runtimeDoc = fs.readFileSync(path.join(root, 'docs/production-runtime-configuration.md'), 'utf8');
+  assert.match(hostingDoc, /canonical host is `https:\/\/veltora-global\.netlify\.app`/);
+  assert.doesNotMatch(hostingDoc, /prepared, not deployed|Until the owner connects Netlify/);
+  assert.match(runtimeDoc, /SUPABASE_CRON_SECRET/);
+  assert.match(runtimeDoc, /manual-dispatch only/);
+});
