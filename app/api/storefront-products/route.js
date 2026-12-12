@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '../../../lib/supabase';
+import { adminDb } from '../../../lib/server-admin';
 import { normalizeCountryCode } from '../../../lib/market-availability.cjs';
 
 export const runtime = 'nodejs';
@@ -16,7 +16,9 @@ export async function GET(req) {
   }
 
   try {
-    const { data, error } = await supabase.rpc('get_verified_storefront_products', {
+    // Use the server-only service role. The storefront RPC is not a public Data API.
+    const db = adminDb();
+    const { data, error } = await db.rpc('get_verified_storefront_products', {
       p_country_code: marketCode,
       p_query: null,
       p_limit: 1000
