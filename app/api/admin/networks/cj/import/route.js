@@ -58,8 +58,9 @@ export async function POST() {
     if (automationError) throw automationError;
     if (automationRow?.value?.emergency_stop === true || automationRow?.value?.auto_business_enabled === false) return fail('Automation is paused by the owner control. Resume Auto Business before importing.', 423);
     const { data: account, error: accountError } = await db.from('affiliate_network_accounts')
-      .select('id,network_key').eq('network_key', 'cj').single();
+      .select('id,network_key,status,enabled').eq('network_key', 'cj').single();
     if (accountError || !account) return fail('CJ Affiliate account record was not found.', 404);
+    if (account.status !== 'approved' || account.enabled !== true) return fail('CJ network is not approved and enabled in Admin. No products were imported.', 423);
 
     const { data: saved, error: savedError } = await db.from('affiliate_network_credentials')
       .select('encrypted_payload,connection_status').eq('network_account_id', account.id).single();
