@@ -25,12 +25,14 @@ test('Netlify config uses Next.js build and Node 22 with the storefront GeoIP ed
   assert.ok(config.includes('function = "storefront-market"'));
 });
 
-test('migration instructions protect secrets and do not claim deployment', () => {
-  assert.ok(docs.includes('prepared, not deployed'));
+test('hosting operations describe the active Netlify site and protect production secrets', () => {
+  assert.ok(docs.includes('canonical host is `https://veltora-global.netlify.app`'));
   assert.ok(docs.includes('never paste them into GitHub, this chat, or source files'));
   assert.ok(docs.includes('AFFILIATE_CREDENTIALS_ENCRYPTION_KEY'));
   assert.ok(docs.includes('SUPABASE_CRON_SECRET'));
-  assert.ok(docs.includes('No Netlify URL or production migration is claimed'));
+  assert.ok(docs.includes('A ready Deploy Preview does not bypass this limit'));
+  assert.ok(!docs.includes('prepared, not deployed'));
+  assert.ok(!docs.includes('No Netlify URL or production migration is claimed'));
 });
 
 
