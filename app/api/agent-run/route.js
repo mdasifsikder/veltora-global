@@ -5,6 +5,7 @@ import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
 import { discoverCjAdvertiserProspects, listCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
 import { buildCjProspectSummary } from '../../../lib/cj-prospect-report.cjs';
+import { runOptionalProviderTask } from '../../lib/optional-provider-task.cjs';
 import { syncCjCommissions } from '../../../lib/server-cj-commissions';
 import retryPolicy from '../../../lib/agent-retry-policy.cjs';
 import geminiRouting from '../../../lib/gemini-model.cjs';
@@ -501,7 +502,10 @@ export async function POST(req){
     ].join('\n');
    }else if(agentId==='product-research'){
     agent='product-research';
-    const cjSync=await syncJoinedCjDrafts(db);
+    const cjAttempt=await runOptionalProviderTask(()=>syncJoinedCjDrafts(db));
+    const cjSync=cjAttempt.ok
+     ?cjAttempt.result
+     :{status:'unavailable',joined_advertisers:0,imported:0,images_saved:0,skipped:0,message:'CJ sync was skipped because its saved connection is unavailable. Product research continues independently; reconnect CJ later from Admin.'};
     let cjProspects={status:'not_run',saved_count:0,message:'CJ prospect discovery was not run.'};
     try { cjProspects=await discoverCjAdvertiserProspects(db); }
     catch(error) { cjProspects={status:'error',saved_count:0,message:String(error?.message||'CJ prospect discovery failed.').slice(0,220)}; }
