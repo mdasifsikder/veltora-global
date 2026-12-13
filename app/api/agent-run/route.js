@@ -187,7 +187,7 @@ async function syncJoinedCjDrafts(db){
   const linkCode=product?.linkCode;
    const clickUrl=String(linkCode?.clickUrl||'').trim();
   const imageCandidate=String(product?.imageLink||'');
-  let imageUrl='';try{if(new URL(imageCandidate).protocol==='https:')imageUrl=imageCandidate;}catch{}
+  let imageUrl='';if(isAcceptableHttpsUrl(imageCandidate))imageUrl=imageCandidate;
   const description=String(product.description||'').trim().slice(0,5000);
   const price=Number(product?.price?.amount);
   let valid=isAcceptableHttpsUrl(clickUrl);
