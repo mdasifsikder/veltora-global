@@ -16,7 +16,7 @@ test('Admin dashboard loads core data and affiliate networks independently', () 
 });
 
 test('Admin dashboard performs its initial data load only after authentication', () => {
-  assert.match(source, /useEffect\(\(\)=>\{if\(!authenticated\)return;let active=true;Promise\.all\(\[load\(\),loadAds\(\)\]\)/);
+  assert.match(source, /useEffect\(\(\)=>\{if\(!authenticated\)return;let active=true;Promise\.allSettled\(\[load\(\),loadAds\(\)\]\)/);\n  assert.match(source, /if\(!active\)return/);
   assert.match(source, /await api\('\/api\/auth',\{method:'POST'/);
   assert.match(source, /setAuthenticated\(true\)/);
 });
