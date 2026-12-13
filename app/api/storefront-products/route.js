@@ -11,7 +11,19 @@ function logCatalogFailure(stage, error, marketCode) {
     stage,
     marketCode,
     errorCode: typeof error?.code === 'string' ? error.code : 'unknown',
-    errorName: typeof error?.name === 'string' ? error.name : 'Error'
+    errorName: typeof error?.name === 'string' ? error.name : 'Error',
+    hasSupabaseUrl: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL),
+    hasServiceRoleKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+    safeError: (() => {
+      const message = String(error?.message || '');
+      const known = [
+        'Missing SUPABASE_SERVICE_ROLE_KEY or Supabase URL.',
+        'Invalid supabaseUrl: Must be a valid HTTP or HTTPS URL.',
+        'supabaseUrl is required.',
+        'Invalid API key'
+      ];
+      return known.find(item => message.includes(item)) || 'Unclassified server initialization failure.';
+    })()
   });
 }
 
