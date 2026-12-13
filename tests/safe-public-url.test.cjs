@@ -55,6 +55,8 @@ test('manual and scheduled CJ imports validate tracking and merchant URLs', () =
   assert.match(manual, /isAcceptableHttpsUrl\(decoded\)/);
   assert.match(scheduled, /isAcceptableHttpsUrl\(clickUrl\)/);
   assert.match(scheduled, /isAcceptableHttpsUrl\(decoded\)/);
+  assert.match(manual, /isAcceptableHttpsUrl\(imageCandidate\)/);
+  assert.match(scheduled, /isAcceptableHttpsUrl\(imageCandidate\)/);
 });
 
 test('affiliate click redirects revalidate stored tracking and merchant URLs', () => {
