@@ -5,6 +5,16 @@ import { normalizeCountryCode } from '../../../lib/market-availability.cjs';
 export const runtime = 'nodejs';
 export const revalidate = 60;
 
+function logCatalogFailure(stage, error, marketCode) {
+  // Keep operational diagnostics useful without logging credentials, SQL, URLs or product data.
+  console.error('[storefront-products] catalog request failed', {
+    stage,
+    marketCode,
+    errorCode: typeof error?.code === 'string' ? error.code : 'unknown',
+    errorName: typeof error?.name === 'string' ? error.name : 'Error'
+  });
+}
+
 export async function GET(req) {
   const url = new URL(req.url);
   const marketCode = normalizeCountryCode(url.searchParams.get('country')) || normalizeCountryCode(req.headers.get('x-vercel-ip-country')) || normalizeCountryCode(req.headers.get('x-market-country'));
@@ -24,6 +34,7 @@ export async function GET(req) {
       p_limit: 1000
     });
     if (error) {
+      logCatalogFailure('rpc', error, marketCode);
       return NextResponse.json({ error: 'Country-specific product availability is temporarily unavailable.' }, {
         status: 503,
         headers: { 'Cache-Control': 'no-store' }
@@ -32,7 +43,8 @@ export async function GET(req) {
     return NextResponse.json({ products: Array.isArray(data) ? data : [], market_code: marketCode }, {
       headers: { 'Cache-Control': hasExplicitCountry ? 'public, max-age=30, s-maxage=60, stale-while-revalidate=300' : 'private, no-store, max-age=0' }
     });
-  } catch {
+  } catch (error) {
+    logCatalogFailure('initialization', error, marketCode);
     return NextResponse.json({ error: 'Product catalog is temporarily unavailable.' }, {
       status: 503,
       headers: { 'Cache-Control': 'no-store' }
