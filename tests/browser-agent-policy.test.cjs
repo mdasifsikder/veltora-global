@@ -2,11 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { classifyReadOnlyBrowserTask, isPrivateAddress } = require('../lib/browser-agent-policy.cjs');
 
-test('classifies a safe HTTPS page review as a local browser task', () => {
+test('blocks browser navigation until DNS and redirect protections are implemented', () => {
   const result = classifyReadOnlyBrowserTask('Open and review https://example.com/products');
   assert.equal(result.isBrowserTask, true);
-  assert.equal(result.allowed, true);
-  assert.equal(result.url, 'https://example.com/products');
+  assert.equal(result.allowed, false);
+  assert.match(result.reason, /DNS resolution, redirect validation/);
 });
 
 test('does not route ordinary tasks without an explicit page URL', () => {
