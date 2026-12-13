@@ -11,7 +11,7 @@ test('admin login does not fetch dashboard data twice', () => {
   assert.doesNotMatch(authEffect[0], /\bload\(|loadAds\(/);
   const authenticatedEffect = adminPage.match(/useEffect\(\(\)=>\{if\(!authenticated\)return;[\s\S]*?\},\[authenticated\]\);/);
   assert.ok(authenticatedEffect, 'dashboard data should load after authentication');
-  assert.match(authenticatedEffect[0], /Promise\.all\(\[load\(\),loadAds\(\)\]\)/);
+  assert.match(authenticatedEffect[0], /Promise\\.allSettled\\(\\[load\\(\\),loadAds\\(\\)\\]\\)/);
   const loginHandler = adminPage.match(/const login=async e=>\{[\s\S]*?\};/);
   assert.ok(loginHandler);
   assert.match(loginHandler[0], /setAuthenticated\(true\)/);
