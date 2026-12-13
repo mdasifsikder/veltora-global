@@ -89,3 +89,13 @@ test('hosting operations documentation describes the active Netlify production s
   assert.match(runtimeDoc, /SUPABASE_CRON_SECRET/);
   assert.match(runtimeDoc, /manual-dispatch only/);
 });
+
+
+test('browser-agent completion remains completed when secondary audit logging fails', () => {
+  const handler = adminApi.match(/if \(type === 'browser-agent-result'\)[\s\S]*?if \(type === 'product'\)/);
+  assert.ok(handler, 'browser-agent result handler must exist');
+  assert.match(handler[0], /let logWarning = false/);
+  assert.match(handler[0], /completion log insert failed/);
+  assert.match(handler[0], /return NextResponse\.json\(\{ task: data, log_warning: logWarning \}\)/);
+  assert.doesNotMatch(handler[0], /if \(logError\) return fail\(logError\.message, 500\)/);
+});

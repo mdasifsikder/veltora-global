@@ -4,7 +4,9 @@ import { adminCookieName, verifyAdminSession, adminDb } from '../../../lib/serve
 import browserPolicy from '../../../lib/browser-agent-policy.cjs';
 const { classifyReadOnlyBrowserTask } = browserPolicy;
 import publicationGate from '../../../lib/product-publication-gate.cjs';
+import safeUrl from '../../../lib/safe-public-url.cjs';
 const { resolveVerifiedLinkTimestamp, hasCurrentMarketEvidence } = publicationGate;
+const { isAcceptableHttpsUrl } = safeUrl;
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -58,7 +60,7 @@ export async function POST(req) {
       const { data, error } = await db.from('agent_settings').upsert({
         id: 'browser-agent', display_name: 'Veltora Local Browser Agent',
         enabled: connected, integration_status: connected ? 'ready' : 'not_connected',
-        description: 'Owner-run browser on the owner Windows PC. Read-only public HTTPS page review; no paid browser service.',
+        description: 'Temporarily disabled: browser navigation awaits DNS, redirect and private-network egress protections.',
         capabilities: ['read_public_https_pages','extract_visible_page_text','save_local_screenshot_evidence'],
         updated_at: new Date().toISOString()
       }, { onConflict: 'id' }).select().single();
@@ -89,21 +91,7 @@ export async function POST(req) {
       return NextResponse.json({ recovered });
     }
     if (type === 'browser-agent-claim') {
-      const id = Number(body.id);
-      if (!Number.isSafeInteger(id) || id <= 0) return fail('A valid browser task ID is required.');
-      const { data: agent, error: agentError } = await db.from('agent_settings').select('enabled,integration_status').eq('id', 'browser-agent').maybeSingle();
-      if (agentError) return fail(agentError.message, 500);
-      if (!agent?.enabled || agent.integration_status !== 'ready') return fail('The local browser agent is not connected or enabled.', 409);
-      const { data: queued, error: queuedError } = await db.from('ai_tasks').select('id,title,command,agent_name,attempt_count,max_attempts').eq('id', id).eq('agent_name', 'browser-agent').eq('status', 'queued').maybeSingle();
-      if (queuedError) return fail(queuedError.message, 500);
-      if (!queued) return fail('This browser task is no longer queued.', 409);
-      const now = new Date().toISOString();
-      const attempts = Number(queued.attempt_count || 0) + 1;
-      const maxAttempts = Math.max(1, Math.min(5, Number(queued.max_attempts || 3)));
-      const { data: task, error } = await db.from('ai_tasks').update({ status: 'running', attempt_count: attempts, max_attempts: maxAttempts, locked_at: now, next_retry_at: null, last_error: '', updated_at: now }).eq('id', id).eq('agent_name', 'browser-agent').eq('status', 'queued').select('id,title,command,agent_name,attempt_count,max_attempts').maybeSingle();
-      if (error) return fail(error.message, 500);
-      if (!task) return fail('Another worker already claimed this browser task.', 409);
-      return NextResponse.json({ task });
+      return fail('Browser-agent execution is temporarily disabled until DNS resolution, redirect validation and private-network egress protections are enforced.', 503);
     }
     if (type === 'browser-agent-result') {
       const id = Number(body.id);
@@ -114,17 +102,21 @@ export async function POST(req) {
       const { data, error } = await db.from('ai_tasks').update({ status, result, locked_at: null, next_retry_at: null, last_error: status === 'failed' ? result.slice(0, 500) : '', updated_at: now }).eq('id', id).eq('agent_name', 'browser-agent').eq('status', 'running').select('id,status,result,updated_at').maybeSingle();
       if (error) return fail(error.message, 500);
       if (!data) return fail('The browser task is not currently running or was already completed.', 409);
+      let logWarning = false;
       if (status === 'completed') {
         const { error: logError } = await db.from('agent_logs').insert({ agent_name: 'browser-agent', action_summary: result.slice(0, 4000) });
-        if (logError) return fail(logError.message, 500);
+        if (logError) {
+          logWarning = true;
+          console.error('[browser-agent] completion log insert failed', { taskId: id, code: logError.code || 'unknown' });
+        }
       }
-      return NextResponse.json({ task: data });
+      return NextResponse.json({ task: data, log_warning: logWarning });
     }
     if (type === 'product') {
       const p = body.product || {};
       if (!p.title?.trim()) return fail('A product title is required.');
       const affiliateUrl = String(p.affiliate_url || '').trim();
-      if (affiliateUrl && !/^https:\/\//i.test(affiliateUrl)) return fail('Affiliate destination must use HTTPS.');
+      if (affiliateUrl && !isAcceptableHttpsUrl(affiliateUrl)) return fail('Affiliate destination must be HTTPS without credentials, IP literals, local/internal hostnames or non-standard ports.');
       let existingProduct = null;
       if (p.id) {
         const { data, error } = await db.from('products').select('id,affiliate_url,link_verified_at').eq('id', p.id).maybeSingle();
@@ -144,8 +136,8 @@ export async function POST(req) {
         if (!hasCurrentMarketEvidence(marketRows)) return fail('Cannot publish: at least one current country-specific availability record with HTTPS merchant evidence is required.');
       }
       if (p.commission_rate !== '' && p.commission_rate != null && (!Number.isFinite(Number(p.commission_rate)) || Number(p.commission_rate) < 0 || Number(p.commission_rate) > 100)) return fail('Commission rate must be between 0 and 100.');
-      if (p.image_url && !/^https:\/\//i.test(p.image_url)) return fail('Product image URL must use HTTPS.');
-      if (p.checkout_url) { try { if (new URL(p.checkout_url).protocol !== 'https:') return fail('Embedded checkout URL must use HTTPS.'); } catch { return fail('Embedded checkout URL must be a valid HTTPS URL.'); } }
+      if (p.image_url && !isAcceptableHttpsUrl(p.image_url)) return fail('Product image URL must be an acceptable HTTPS URL.');
+      if (p.checkout_url && !isAcceptableHttpsUrl(p.checkout_url)) return fail('Embedded checkout URL must be an acceptable HTTPS URL.');
       if (p.checkout_embed_enabled === true && !p.checkout_url) return fail('A merchant-approved HTTPS checkout URL is required before enabling embedded checkout.');
       const payload = {
         title: p.title.trim(), description: String(p.description || '').trim(),
@@ -189,13 +181,13 @@ export async function POST(req) {
       if (availabilityStatus === 'available') {
         if (body.owner_confirmed !== true) return fail('Confirm that you checked the merchant shipping/availability evidence for this country.');
         if (!/^[A-Z]{3}$/.test(currency)) return fail('A three-letter local currency is required for an available market.');
-        if (!/^https:\/\//i.test(destination)) return fail('An HTTPS country-specific merchant/affiliate destination is required.');
-        if (!/^https:\/\//i.test(evidenceUrl)) return fail('An HTTPS merchant/network evidence URL is required.');
+        if (!isAcceptableHttpsUrl(destination)) return fail('A valid HTTPS country-specific merchant/affiliate destination without local or literal-IP hosts is required.');
+        if (!isAcceptableHttpsUrl(evidenceUrl)) return fail('A valid HTTPS merchant/network evidence URL without local or literal-IP hosts is required.');
         if (evidenceType === 'unknown') return fail('Choose the actual source of the availability evidence.');
       }
-      if (destination && !/^https:\/\//i.test(destination)) return fail('Merchant destination must use HTTPS.');
-      if (evidenceUrl && !/^https:\/\//i.test(evidenceUrl)) return fail('Evidence URL must use HTTPS.');
-      if (checkoutUrl && !/^https:\/\//i.test(checkoutUrl)) return fail('Checkout URL must use HTTPS.');
+      if (destination && !isAcceptableHttpsUrl(destination)) return fail('Merchant destination must be an acceptable HTTPS URL.');
+      if (evidenceUrl && !isAcceptableHttpsUrl(evidenceUrl)) return fail('Evidence URL must be an acceptable HTTPS URL.');
+      if (checkoutUrl && !isAcceptableHttpsUrl(checkoutUrl)) return fail('Checkout URL must be an acceptable HTTPS URL.');
       if (m.checkout_embed_enabled === true && !checkoutUrl) return fail('A merchant-approved country checkout URL is required for embedding.');
       let expiresAt = null;
       if (m.expires_at) {

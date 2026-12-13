@@ -4,6 +4,8 @@ import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
 import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
 import { verifyCjPromotionalProperty } from '../../../../../../lib/cj-promotional-property.cjs';
+import safeUrl from '../../../../../../lib/safe-public-url.cjs';
+const { isAcceptableHttpsUrl } = safeUrl;
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -161,7 +163,7 @@ export async function POST() {
       const advertiser = advertiserMap.get(String(product.advertiserId || ''));
       const clickUrl = String(product?.linkCode?.clickUrl || '');
       let validUrl = false;
-      try { validUrl = new URL(clickUrl).protocol === 'https:'; } catch {}
+      validUrl = isAcceptableHttpsUrl(clickUrl);
       const price = Number(product?.price?.amount);
       return advertiser && product.id && product.title?.trim() && validUrl && Number.isFinite(price) && price > 0;
     }).slice(0, 25);
@@ -175,12 +177,12 @@ export async function POST() {
       const clickUrl = String(product.linkCode.clickUrl);
       const imageCandidate = String(product.imageLink || '');
       let imageUrl = '';
-      try { if (new URL(imageCandidate).protocol === 'https:') imageUrl = imageCandidate; } catch {}
+      if (isAcceptableHttpsUrl(imageCandidate)) imageUrl = imageCandidate;
       const description = String(product.description || '').trim().slice(0, 5000);
       let merchantUrl = '';
       try {
         const decoded = new URL(clickUrl).searchParams.get('url') || '';
-        if (decoded && new URL(decoded).protocol === 'https:') merchantUrl = decoded;
+        if (isAcceptableHttpsUrl(decoded)) merchantUrl = decoded;
       } catch {}
       const payload = {
         title: String(product.title).trim().slice(0, 500),

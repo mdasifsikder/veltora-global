@@ -19,8 +19,10 @@ test('storefront reads country availability and products through one bounded dat
   assert.match(catalogRoute, /p_limit:\s*1000/);
 });
 
-test('catalog responses have short shared-cache lifetime and stale-while-revalidate', () => {
-  assert.match(catalogRoute, /s-maxage=60, stale-while-revalidate=300/);
+test('country-specific catalog responses disable shared caching to prevent cross-market leakage', () => {
+  assert.match(catalogRoute, /Cache-Control': 'private, no-store, max-age=0/);
+  assert.match(catalogRoute, /Vary': 'x-vercel-ip-country, x-market-country/);
+  assert.doesNotMatch(catalogRoute, /s-maxage=/);
 });
 
 test('search uses a GIN-backed full-text index rather than downloading up to 1000 rows', () => {

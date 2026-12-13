@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '../../../lib/server-admin';
 import marketAvailability from '../../../lib/market-availability.cjs';
+import safeUrl from '../../../lib/safe-public-url.cjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const { normalizeCountryCode, isCurrentAvailableMarket } = marketAvailability;
+const { isAcceptableHttpsUrl } = safeUrl;
 
 export async function GET(req, { params }) {
   const { id: routeId } = await params;
@@ -28,7 +30,15 @@ export async function GET(req, { params }) {
       .eq('country_code', marketCode)
       .eq('availability_status', 'available')
       .maybeSingle();
-    if (marketError || !isCurrentAvailableMarket(market)) {
+    if (marketError) {
+      console.error('[affiliate-click] market availability lookup failed', {
+        productId: id,
+        marketCode,
+        code: marketError.code || 'unknown'
+      });
+      return NextResponse.json({ error: 'Product availability could not be verified. Please try again.' }, { status: 503 });
+    }
+    if (!isCurrentAvailableMarket(market)) {
       return NextResponse.json({ error: 'This product does not have current seller-verified availability for your selected country.' }, { status: 404 });
     }
 
@@ -38,11 +48,18 @@ export async function GET(req, { params }) {
       .eq('id', id)
       .eq('is_published', true)
       .maybeSingle();
+    if (error) {
+      console.error('[affiliate-click] product lookup failed', {
+        productId: id,
+        code: error.code || 'unknown'
+      });
+      return NextResponse.json({ error: 'Product details could not be verified. Please try again.' }, { status: 503 });
+    }
     const trackingUrl = String(product?.affiliate_url || '').trim();
     const verifiedAt = Date.parse(product?.link_verified_at || '');
-    if (error || !product || !/^https:\/\//i.test(trackingUrl) ||
+    if (!product || !isAcceptableHttpsUrl(trackingUrl) ||
         !Number.isFinite(verifiedAt) || verifiedAt > Date.now() ||
-        !/^https:\/\//i.test(market.merchant_destination_url || '')) {
+        !isAcceptableHttpsUrl(market.merchant_destination_url || '')) {
       return NextResponse.json({ error: 'A current seller-verified product and network-issued tracking link are required.' }, { status: 404 });
     }
 
@@ -53,13 +70,24 @@ export async function GET(req, { params }) {
     }
 
     try {
-      await db.from('affiliate_clicks').insert({
+      const { error: clickError } = await db.from('affiliate_clicks').insert({
         product_id: product.id,
         product_title: product.title,
         partner_name: product.partner_name || '',
         destination_host: merchantDestination.hostname
       });
-    } catch {}
+      if (clickError) {
+        console.error('[affiliate-click] analytics insert failed', {
+          productId: product.id,
+          code: clickError.code || 'unknown'
+        });
+      }
+    } catch (clickError) {
+      console.error('[affiliate-click] analytics insert threw', {
+        productId: product.id,
+        name: clickError?.name || 'Error'
+      });
+    }
 
     // Keep the affiliate network's tracking redirect intact so qualifying sales
     // can be attributed. The merchant URL above is evidence/logging only.

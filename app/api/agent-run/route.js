@@ -5,12 +5,16 @@ import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
 import { discoverCjAdvertiserProspects, listCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
 import { buildCjProspectSummary } from '../../../lib/cj-prospect-report.cjs';
+import optionalProviderTask from '../../../lib/optional-provider-task.cjs';
+const { runOptionalProviderTask } = optionalProviderTask;
 import { syncCjCommissions } from '../../../lib/server-cj-commissions';
 import retryPolicy from '../../../lib/agent-retry-policy.cjs';
 import geminiRouting from '../../../lib/gemini-model.cjs';
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
+import safeUrl from '../../../lib/safe-public-url.cjs';
+const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
 
 export const runtime='nodejs';
@@ -185,10 +189,10 @@ async function syncJoinedCjDrafts(db){
   const linkCode=product?.linkCode;
    const clickUrl=String(linkCode?.clickUrl||'').trim();
   const imageCandidate=String(product?.imageLink||'');
-  let imageUrl='';try{if(new URL(imageCandidate).protocol==='https:')imageUrl=imageCandidate;}catch{}
+  let imageUrl='';if(isAcceptableHttpsUrl(imageCandidate))imageUrl=imageCandidate;
   const description=String(product.description||'').trim().slice(0,5000);
   const price=Number(product?.price?.amount);
-  let valid=false;try{valid=new URL(clickUrl).protocol==='https:';}catch{}
+  let valid=isAcceptableHttpsUrl(clickUrl);
    if(linkCode==null)linkDiagnostics.link_code_null++;else if(!clickUrl)linkDiagnostics.click_url_missing++;else if(valid)linkDiagnostics.https_click_url++;else linkDiagnostics.non_https_click_url++;
   if(!advertiser){skipReasons.advertiser_not_in_selected_joined_active++;skipped++;continue;}
   if(!product.id){skipReasons.missing_product_id++;skipped++;continue;}
@@ -196,7 +200,7 @@ async function syncJoinedCjDrafts(db){
   if(!valid){skipReasons.invalid_tracking_url++;skipped++;continue;}
   if(!Number.isFinite(price)||price<=0){skipReasons.invalid_price++;skipped++;continue;}
   let merchantUrl='';
-  try{const decoded=new URL(clickUrl).searchParams.get('url')||'';if(decoded&&new URL(decoded).protocol==='https:')merchantUrl=decoded;}catch{}
+  try{const decoded=new URL(clickUrl).searchParams.get('url')||'';if(isAcceptableHttpsUrl(decoded))merchantUrl=decoded;}catch{}
   const item={
    title:String(product.title).trim().slice(0,500),
    description,
@@ -221,7 +225,7 @@ async function syncJoinedCjDrafts(db){
    tracking_link_diagnostics:linkDiagnostics,
    sample_tracking_link_states:productResult.resultList.slice(0,5).map(p=>({advertiser_id:String(p.advertiserId||''),title:String(p.title||'').slice(0,100),link_code_returned:p?.linkCode!=null,click_url_present:Boolean(String(p?.linkCode?.clickUrl||'').trim())})),
   products_returned:productResult.resultList.length,imported,skipped,skip_reasons:skipReasons,
-  image_ready:productResult.resultList.filter(p=>/^https:\/\//i.test(String(p?.imageLink||''))).length,
+  image_ready:productResult.resultList.filter(p=>isAcceptableHttpsUrl(String(p?.imageLink||''))).length,
   published:0,drafts:imported,images_saved:imagesSaved,
   message:imported>0
    ? 'Imported '+imported+' real product draft(s) from joined and active CJ programmes. Skipped '+skipped+' candidate(s); exact skip reasons are included. Drafts remain unpublished pending owner review.'
@@ -499,7 +503,10 @@ export async function POST(req){
     ].join('\n');
    }else if(agentId==='product-research'){
     agent='product-research';
-    const cjSync=await syncJoinedCjDrafts(db);
+    const cjAttempt=await runOptionalProviderTask(()=>syncJoinedCjDrafts(db));
+    const cjSync=cjAttempt.ok
+     ?cjAttempt.result
+     :{status:'unavailable',joined_advertisers:0,imported:0,images_saved:0,skipped:0,message:'CJ sync was skipped because its saved connection is unavailable. Product research continues independently; reconnect CJ later from Admin.'};
     let cjProspects={status:'not_run',saved_count:0,message:'CJ prospect discovery was not run.'};
     try { cjProspects=await discoverCjAdvertiserProspects(db); }
     catch(error) { cjProspects={status:'error',saved_count:0,message:String(error?.message||'CJ prospect discovery failed.').slice(0,220)}; }
