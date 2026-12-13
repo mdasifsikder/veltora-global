@@ -32,6 +32,7 @@ export default function OwnerNetworksPage() {
   const [credentialStatuses, setCredentialStatuses] = useState([]);
   const [credentialTarget, setCredentialTarget] = useState(null);
   const [credentialDraft, setCredentialDraft] = useState({});
+  const [replaceExistingCredentials, setReplaceExistingCredentials] = useState(false);
   const [credentialBusy, setCredentialBusy] = useState(false);
   const [ebayQuery, setEbayQuery] = useState('');
   const [ebayMarketplace, setEbayMarketplace] = useState('EBAY_US');
@@ -52,6 +53,7 @@ export default function OwnerNetworksPage() {
   };
   const openCredentials = network => {
     setCredentialTarget(network);
+    setReplaceExistingCredentials(false);
     setCredentialDraft(network.network_key==='cj' ? { company_id:'8147498', promotional_property_id:'101951791' } : {});
     setError('');
     setNotice('');
@@ -63,9 +65,9 @@ export default function OwnerNetworksPage() {
     try {
       await request('/api/admin/networks/credentials', {
         method:'PUT',
-        body:JSON.stringify({ network_account_id:credentialTarget.id, credentials:credentialDraft })
+        body:JSON.stringify({ network_account_id:credentialTarget.id, credentials:credentialDraft, replace_existing:replaceExistingCredentials })
       });
-      setCredentialTarget(null); setCredentialDraft({});
+      setCredentialTarget(null); setCredentialDraft({}); setReplaceExistingCredentials(false);
       setNotice('Encrypted credentials saved. Provider authentication is not yet verified.');
       await load();
     } catch (err) { setError(err.message); }
@@ -211,6 +213,7 @@ export default function OwnerNetworksPage() {
       {credentialTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"><form onSubmit={saveCredentials} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5"><div><h2 className="text-lg font-bold">Secure API / Feed setup · {credentialTarget.display_name}</h2><p className="mt-1 text-xs leading-5 text-slate-400">Credentials are encrypted on the server before storage. They are never returned to this screen after saving. Enter only official provider-issued values. Never enter your account password, email OTP or bank details.</p></div>
         {(credentialFields[credentialTarget.network_key] || [['api_token','Provider API token','secret'],['product_feed_url','Official product feed URL','url']]).map(([key,label,type])=><label key={key} className="block text-xs font-semibold text-slate-300">{label}<input required={key==='api_token'||key==='client_id'||key==='campaign_id'||key==='company_id'||key==='promotional_property_id'} type={type==='secret'?'password':type==='url'?'url':'text'} autoComplete="off" value={credentialDraft[key]||''} onChange={e=>setCredentialDraft({...credentialDraft,[key]:e.target.value})} className="mt-1 w-full rounded-lg bg-slate-800 p-3 text-sm" placeholder={type==='secret'?'Paste provider-issued secret here':'Enter provider-issued value'}/></label>)}
         <p className="rounded-lg border border-amber-800/50 bg-amber-950/30 p-3 text-[11px] leading-5 text-amber-200">Saving encrypts the values. For CJ, after saving, close this window and use “Test CJ API connection” on the CJ account card. Never paste these values into chat or GitHub.</p>
+        <label className="flex items-start gap-2 rounded-lg border border-red-900/70 bg-red-950/30 p-3 text-[11px] leading-5 text-red-200"><input type="checkbox" checked={replaceExistingCredentials} onChange={e=>setReplaceExistingCredentials(e.target.checked)} className="mt-1"/><span><strong>Replace old encrypted credentials</strong> — use only when the previous encryption key is unavailable or corrupted. Existing saved credential fields will not be preserved; enter every required field again.</span></label>
         <div className="flex gap-2"><button disabled={credentialBusy} className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950">{credentialBusy?'Encrypting…':'Encrypt and save'}</button><button type="button" onClick={()=>{setCredentialTarget(null);setCredentialDraft({});}} className="rounded-lg bg-slate-700 px-4 py-2 text-sm">Cancel</button></div>
       </form></div>}
       <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs leading-6 text-slate-400"><p className="flex items-center gap-2 font-bold text-slate-200"><ShieldCheck size={15}/> Honest connection status</p><p className="mt-2">“Approved” is an owner-entered account status, not a live verification from the affiliate provider. “Enabled” currently controls Veltora's internal network registry only. Product feed imports, click tracking templates, conversion postbacks and OAuth/API sync are separate integrations and must be implemented and tested provider by provider.</p></div>
