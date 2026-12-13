@@ -75,7 +75,9 @@ export async function PUT(req) {
       .select('encrypted_payload').eq('network_account_id', accountId).maybeSingle();
     if (existingError) return fail('Could not read the existing encrypted credential record.', 500);
     let merged = {};
-    if (existing?.encrypted_payload) merged = decrypt(existing.encrypted_payload);
+    // Explicit owner-requested replacement is the recovery path when an old encryption key is unavailable.
+    // Do not attempt to decrypt ciphertext that the owner has explicitly chosen to replace.
+    if (existing?.encrypted_payload && body.replace_existing !== true) merged = decrypt(existing.encrypted_payload);
     const encrypted_payload = encrypt({ ...merged, ...updates });
     const { error } = await db.from('affiliate_network_credentials').upsert({
       network_account_id: accountId,
@@ -87,7 +89,7 @@ export async function PUT(req) {
       updated_at: new Date().toISOString()
     }, { onConflict: 'network_account_id' });
     if (error) return fail(error.message, 500);
-    return NextResponse.json({ ok: true, configured: true, connection_status: 'not_tested', message: 'Credentials encrypted and stored. Existing saved fields were preserved; provider authentication has not been tested.' });
+    return NextResponse.json({ ok: true, configured: true, connection_status: 'not_tested', message: body.replace_existing === true ? 'Credentials encrypted and stored. Previous saved fields were replaced; provider authentication has not been tested.' : 'Credentials encrypted and stored. Existing saved fields were preserved; provider authentication has not been tested.' });
   } catch (error) {
     return fail(error.message || 'Credential save failed.', 500);
   }
