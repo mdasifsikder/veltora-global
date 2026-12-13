@@ -17,7 +17,7 @@ export default function AdminPage(){
  const loadAds=async()=>{const d=await api('/api/admin?type=ads');setAds({...blankAds,...(d.ads||{})});};
  const saveAds=async e=>{e.preventDefault();setBusy(true);try{await api('/api/admin',{method:'POST',body:JSON.stringify({type:'ads-settings',ads})});setNotice('Ad settings saved. Ads display only after the publisher account and ad unit are approved and active.');await loadAds();}catch(e){setError(e.message);}finally{setBusy(false);}};
  useEffect(()=>{api('/api/auth').then(d=>{if(d.authenticated)setAuthenticated(true);}).catch(()=>{});},[]);
- useEffect(()=>{if(!authenticated)return;let active=true;Promise.all([load(),loadAds()]).catch(e=>{if(active)setError(e.message||'Dashboard data could not be loaded.');});return()=>{active=false;};},[authenticated]);
+ useEffect(()=>{if(!authenticated)return;let active=true;Promise.allSettled([load(),loadAds()]).then(results=>{if(!active)return;const failures=results.filter(r=>r.status==='rejected').map(r=>r.reason?.message||'request failed');if(failures.length)setError(failures.join(' · '));});return()=>{active=false;};},[authenticated]);
  useEffect(()=>{if(!authenticated||tab!=='ceo')return;const refresh=setInterval(()=>{load().catch(()=>{});},12000);return()=>clearInterval(refresh);},[authenticated,tab]);
  const login=async e=>{e.preventDefault();setBusy(true);setError('');try{await api('/api/auth',{method:'POST',body:JSON.stringify({password})});setPassword('');setAuthenticated(true);}catch(e){setError(e.message);}finally{setBusy(false);}};
  const logout=async()=>{await fetch('/api/auth',{method:'DELETE'});setAuthenticated(false);setData({products:[],markets:[],partners:[],tasks:[],logs:[],clicks:[],conversions:[],agents:[],approvals:[]});};
