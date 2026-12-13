@@ -58,7 +58,7 @@ export async function POST(req) {
       const { data, error } = await db.from('agent_settings').upsert({
         id: 'browser-agent', display_name: 'Veltora Local Browser Agent',
         enabled: connected, integration_status: connected ? 'ready' : 'not_connected',
-        description: 'Owner-run browser on the owner Windows PC. Read-only public HTTPS page review; no paid browser service.',
+        description: 'Temporarily disabled: browser navigation awaits DNS, redirect and private-network egress protections.',
         capabilities: ['read_public_https_pages','extract_visible_page_text','save_local_screenshot_evidence'],
         updated_at: new Date().toISOString()
       }, { onConflict: 'id' }).select().single();
@@ -89,6 +89,7 @@ export async function POST(req) {
       return NextResponse.json({ recovered });
     }
     if (type === 'browser-agent-claim') {
+      return fail('Browser-agent execution is temporarily disabled until DNS resolution, redirect validation and private-network egress protections are enforced.', 503);
       const id = Number(body.id);
       if (!Number.isSafeInteger(id) || id <= 0) return fail('A valid browser task ID is required.');
       const { data: agent, error: agentError } = await db.from('agent_settings').select('enabled,integration_status').eq('id', 'browser-agent').maybeSingle();
