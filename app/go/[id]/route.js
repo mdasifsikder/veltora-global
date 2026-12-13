@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '../../../lib/server-admin';
 import marketAvailability from '../../../lib/market-availability.cjs';
+import safeUrl from '../../../lib/safe-public-url.cjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const { normalizeCountryCode, isCurrentAvailableMarket } = marketAvailability;
+const { isAcceptableHttpsUrl } = safeUrl;
 
 export async function GET(req, { params }) {
   const { id: routeId } = await params;
@@ -55,9 +57,9 @@ export async function GET(req, { params }) {
     }
     const trackingUrl = String(product?.affiliate_url || '').trim();
     const verifiedAt = Date.parse(product?.link_verified_at || '');
-    if (!product || !/^https:\/\//i.test(trackingUrl) ||
+    if (!product || !isAcceptableHttpsUrl(trackingUrl) ||
         !Number.isFinite(verifiedAt) || verifiedAt > Date.now() ||
-        !/^https:\/\//i.test(market.merchant_destination_url || '')) {
+        !isAcceptableHttpsUrl(market.merchant_destination_url || '')) {
       return NextResponse.json({ error: 'A current seller-verified product and network-issued tracking link are required.' }, { status: 404 });
     }
 
