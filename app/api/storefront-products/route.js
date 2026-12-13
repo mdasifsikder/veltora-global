@@ -3,7 +3,7 @@ import { adminDb } from '../../../lib/server-admin';
 import { normalizeCountryCode } from '../../../lib/market-availability.cjs';
 
 export const runtime = 'nodejs';
-export const revalidate = 60;
+export const revalidate = 0;
 
 function logCatalogFailure(stage, error, marketCode) {
   // Keep operational diagnostics useful without logging credentials, SQL, URLs or product data.
@@ -30,7 +30,6 @@ function logCatalogFailure(stage, error, marketCode) {
 export async function GET(req) {
   const url = new URL(req.url);
   const marketCode = normalizeCountryCode(url.searchParams.get('country')) || normalizeCountryCode(req.headers.get('x-vercel-ip-country')) || normalizeCountryCode(req.headers.get('x-market-country'));
-  const hasExplicitCountry = Boolean(normalizeCountryCode(url.searchParams.get('country')));
   if (!marketCode) {
     return NextResponse.json({ products: [], market_required: true }, {
       headers: { 'Cache-Control': 'private, no-store, max-age=0' }
@@ -49,17 +48,19 @@ export async function GET(req) {
       logCatalogFailure('rpc', error, marketCode);
       return NextResponse.json({ error: 'Country-specific product availability is temporarily unavailable.' }, {
         status: 503,
-        headers: { 'Cache-Control': 'no-store' }
+        headers: { 'Cache-Control': 'private, no-store, max-age=0' }
       });
     }
+    // Product availability is market-specific. Disable shared caching so one country's
+    // catalog can never be served to another market by an intermediary cache.
     return NextResponse.json({ products: Array.isArray(data) ? data : [], market_code: marketCode }, {
-      headers: { 'Cache-Control': hasExplicitCountry ? 'public, max-age=30, s-maxage=60, stale-while-revalidate=300' : 'private, no-store, max-age=0' }
+      headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
     });
   } catch (error) {
     logCatalogFailure('initialization', error, marketCode);
     return NextResponse.json({ error: 'Product catalog is temporarily unavailable.' }, {
       status: 503,
-      headers: { 'Cache-Control': 'no-store' }
+      headers: { 'Cache-Control': 'private, no-store, max-age=0' }
     });
   }
 }
