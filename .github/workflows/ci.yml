@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/admin-login-single-load
       - audit/veltora-readonly-review
       - feature/marketing-autopilot-ad-banner
 jobs:
