@@ -43,11 +43,13 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
+  let stage = 'origin_check';
   if (!sameOrigin(req)) {
     return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403, headers: noStore });
   }
 
   try {
+    stage = 'parse_request';
     const body = await req.json();
     const password = body?.password;
     const configured = process.env.ADMIN_SECRET_PASSWORD;
@@ -58,21 +60,27 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Admin password is not configured.' }, { status: 503, headers: noStore });
     }
 
+    stage = 'rate_limit_key';
     const keyHash = adminLoginKeyHash(clientAddress(req));
+    stage = 'database_initialization';
     const db = adminDb();
+    stage = 'rate_limit_check';
     const gate = await db.rpc('admin_login_gate', { p_key_hash: keyHash, p_action: 'check' });
     if (gate.error) throw new Error('Admin sign-in protection is temporarily unavailable.');
     if (gate.data?.allowed !== true) return rateLimited(gate.data?.retry_after_seconds || 900);
 
     if (!safeEqual(password, configured)) {
+      stage = 'record_failed_attempt';
       const failed = await db.rpc('admin_login_gate', { p_key_hash: keyHash, p_action: 'failure' });
       if (failed.error) throw new Error('Admin sign-in protection is temporarily unavailable.');
       return NextResponse.json({ error: 'Invalid credentials.' }, { status: 401, headers: noStore });
     }
 
+    stage = 'reset_rate_limit';
     const reset = await db.rpc('admin_login_gate', { p_key_hash: keyHash, p_action: 'reset' });
     if (reset.error) throw new Error('Admin sign-in protection is temporarily unavailable.');
 
+    stage = 'create_session';
     const session = createAdminSession();
     const response = NextResponse.json({ ok: true }, { headers: noStore });
     response.cookies.set(adminCookieName(), session.value, {
@@ -84,6 +92,10 @@ export async function POST(req) {
     });
     return response;
   } catch (error) {
+    console.error('[admin-auth] sign-in failed', {
+      stage,
+      errorName: typeof error?.name === 'string' ? error.name : 'Error'
+    });
     return NextResponse.json(
       { error: error.message || 'Authentication unavailable.' },
       { status: 503, headers: noStore }
