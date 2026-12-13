@@ -4,7 +4,9 @@ import { adminCookieName, verifyAdminSession, adminDb } from '../../../lib/serve
 import browserPolicy from '../../../lib/browser-agent-policy.cjs';
 const { classifyReadOnlyBrowserTask } = browserPolicy;
 import publicationGate from '../../../lib/product-publication-gate.cjs';
+import safeUrl from '../../../lib/safe-public-url.cjs';
 const { resolveVerifiedLinkTimestamp, hasCurrentMarketEvidence } = publicationGate;
+const { isAcceptableHttpsUrl } = safeUrl;
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -114,7 +116,7 @@ export async function POST(req) {
       const p = body.product || {};
       if (!p.title?.trim()) return fail('A product title is required.');
       const affiliateUrl = String(p.affiliate_url || '').trim();
-      if (affiliateUrl && !/^https:\/\//i.test(affiliateUrl)) return fail('Affiliate destination must use HTTPS.');
+      if (affiliateUrl && !isAcceptableHttpsUrl(affiliateUrl)) return fail('Affiliate destination must be a valid public HTTPS URL without credentials, private hosts or non-standard ports.');
       let existingProduct = null;
       if (p.id) {
         const { data, error } = await db.from('products').select('id,affiliate_url,link_verified_at').eq('id', p.id).maybeSingle();
@@ -134,8 +136,8 @@ export async function POST(req) {
         if (!hasCurrentMarketEvidence(marketRows)) return fail('Cannot publish: at least one current country-specific availability record with HTTPS merchant evidence is required.');
       }
       if (p.commission_rate !== '' && p.commission_rate != null && (!Number.isFinite(Number(p.commission_rate)) || Number(p.commission_rate) < 0 || Number(p.commission_rate) > 100)) return fail('Commission rate must be between 0 and 100.');
-      if (p.image_url && !/^https:\/\//i.test(p.image_url)) return fail('Product image URL must use HTTPS.');
-      if (p.checkout_url) { try { if (new URL(p.checkout_url).protocol !== 'https:') return fail('Embedded checkout URL must use HTTPS.'); } catch { return fail('Embedded checkout URL must be a valid HTTPS URL.'); } }
+      if (p.image_url && !isAcceptableHttpsUrl(p.image_url)) return fail('Product image URL must be a valid public HTTPS URL.');
+      if (p.checkout_url && !isAcceptableHttpsUrl(p.checkout_url)) return fail('Embedded checkout URL must be a valid public HTTPS URL.');
       if (p.checkout_embed_enabled === true && !p.checkout_url) return fail('A merchant-approved HTTPS checkout URL is required before enabling embedded checkout.');
       const payload = {
         title: p.title.trim(), description: String(p.description || '').trim(),
@@ -179,13 +181,13 @@ export async function POST(req) {
       if (availabilityStatus === 'available') {
         if (body.owner_confirmed !== true) return fail('Confirm that you checked the merchant shipping/availability evidence for this country.');
         if (!/^[A-Z]{3}$/.test(currency)) return fail('A three-letter local currency is required for an available market.');
-        if (!/^https:\/\//i.test(destination)) return fail('An HTTPS country-specific merchant/affiliate destination is required.');
-        if (!/^https:\/\//i.test(evidenceUrl)) return fail('An HTTPS merchant/network evidence URL is required.');
+        if (!isAcceptableHttpsUrl(destination)) return fail('A valid public HTTPS country-specific merchant/affiliate destination is required.');
+        if (!isAcceptableHttpsUrl(evidenceUrl)) return fail('A valid public HTTPS merchant/network evidence URL is required.');
         if (evidenceType === 'unknown') return fail('Choose the actual source of the availability evidence.');
       }
-      if (destination && !/^https:\/\//i.test(destination)) return fail('Merchant destination must use HTTPS.');
-      if (evidenceUrl && !/^https:\/\//i.test(evidenceUrl)) return fail('Evidence URL must use HTTPS.');
-      if (checkoutUrl && !/^https:\/\//i.test(checkoutUrl)) return fail('Checkout URL must use HTTPS.');
+      if (destination && !isAcceptableHttpsUrl(destination)) return fail('Merchant destination must be a valid public HTTPS URL.');
+      if (evidenceUrl && !isAcceptableHttpsUrl(evidenceUrl)) return fail('Evidence URL must be a valid public HTTPS URL.');
+      if (checkoutUrl && !isAcceptableHttpsUrl(checkoutUrl)) return fail('Checkout URL must be a valid public HTTPS URL.');
       if (m.checkout_embed_enabled === true && !checkoutUrl) return fail('A merchant-approved country checkout URL is required for embedding.');
       let expiresAt = null;
       if (m.expires_at) {
