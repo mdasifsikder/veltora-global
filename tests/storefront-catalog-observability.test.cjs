@@ -19,7 +19,7 @@ test('storefront catalog failures emit safe operational diagnostics', () => {
 
 test('storefront catalog failures remain generic, uncached 503 responses', () => {
   assert.ok(route.includes('status: 503'));
-  assert.ok(route.includes("headers: { 'Cache-Control': 'no-store' }"));
+  assert.ok(route.includes("headers: { 'Cache-Control': 'private, no-store, max-age=0' }"));
   assert.ok(route.includes('Country-specific product availability is temporarily unavailable.'));
   assert.ok(route.includes('Product catalog is temporarily unavailable.'));
 });
