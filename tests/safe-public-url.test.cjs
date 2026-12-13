@@ -35,3 +35,30 @@ test('rejects empty and excessively long values', () => {
   assert.equal(isAcceptableHttpsUrl(' '.repeat(5)), false);
   assert.equal(isAcceptableHttpsUrl('https://merchant.com/' + 'a'.repeat(4100)), false);
 });
+
+const fs = require('node:fs');
+const path = require('node:path');
+const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+
+test('admin product and market records use the shared URL validator', () => {
+  const source = read('app/api/admin/route.js');
+  assert.match(source, /isAcceptableHttpsUrl\(affiliateUrl\)/);
+  assert.match(source, /isAcceptableHttpsUrl\(destination\)/);
+  assert.match(source, /isAcceptableHttpsUrl\(evidenceUrl\)/);
+  assert.match(source, /isAcceptableHttpsUrl\(checkoutUrl\)/);
+});
+
+test('manual and scheduled CJ imports validate tracking and merchant URLs', () => {
+  const manual = read('app/api/admin/networks/cj/import/route.js');
+  const scheduled = read('app/api/agent-run/route.js');
+  assert.match(manual, /isAcceptableHttpsUrl\(clickUrl\)/);
+  assert.match(manual, /isAcceptableHttpsUrl\(decoded\)/);
+  assert.match(scheduled, /isAcceptableHttpsUrl\(clickUrl\)/);
+  assert.match(scheduled, /isAcceptableHttpsUrl\(decoded\)/);
+});
+
+test('affiliate click redirects revalidate stored tracking and merchant URLs', () => {
+  const source = read('app/go/[id]/route.js');
+  assert.match(source, /isAcceptableHttpsUrl\(trackingUrl\)/);
+  assert.match(source, /isAcceptableHttpsUrl\(market\.merchant_destination_url/);
+});
