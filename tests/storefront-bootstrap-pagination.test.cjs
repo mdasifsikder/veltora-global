@@ -11,7 +11,9 @@ test('initial storefront load obtains market and products in one request', () =>
   assert.ok(page.includes("fetch('/api/storefront-products',{cache:'no-store'})"));
   assert.ok(!page.includes("fetch('/api/market-context'"));
   assert.ok(page.includes('initialMarketRef.current===marketCountry'));
-  assert.ok(route.includes("hasExplicitCountry ? 'public, max-age=30, s-maxage=60, stale-while-revalidate=300' : 'private, no-store, max-age=0'"));
+  assert.ok(route.includes("'Cache-Control': 'private, no-store, max-age=0'"));
+  assert.ok(route.includes("'Vary': 'x-vercel-ip-country, x-market-country'"));
+  assert.ok(!route.includes('s-maxage='));
 });
 
 test('manual country selection overrides the detected market without a race', () => {
