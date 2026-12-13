@@ -90,21 +90,6 @@ export async function POST(req) {
     }
     if (type === 'browser-agent-claim') {
       return fail('Browser-agent execution is temporarily disabled until DNS resolution, redirect validation and private-network egress protections are enforced.', 503);
-      const id = Number(body.id);
-      if (!Number.isSafeInteger(id) || id <= 0) return fail('A valid browser task ID is required.');
-      const { data: agent, error: agentError } = await db.from('agent_settings').select('enabled,integration_status').eq('id', 'browser-agent').maybeSingle();
-      if (agentError) return fail(agentError.message, 500);
-      if (!agent?.enabled || agent.integration_status !== 'ready') return fail('The local browser agent is not connected or enabled.', 409);
-      const { data: queued, error: queuedError } = await db.from('ai_tasks').select('id,title,command,agent_name,attempt_count,max_attempts').eq('id', id).eq('agent_name', 'browser-agent').eq('status', 'queued').maybeSingle();
-      if (queuedError) return fail(queuedError.message, 500);
-      if (!queued) return fail('This browser task is no longer queued.', 409);
-      const now = new Date().toISOString();
-      const attempts = Number(queued.attempt_count || 0) + 1;
-      const maxAttempts = Math.max(1, Math.min(5, Number(queued.max_attempts || 3)));
-      const { data: task, error } = await db.from('ai_tasks').update({ status: 'running', attempt_count: attempts, max_attempts: maxAttempts, locked_at: now, next_retry_at: null, last_error: '', updated_at: now }).eq('id', id).eq('agent_name', 'browser-agent').eq('status', 'queued').select('id,title,command,agent_name,attempt_count,max_attempts').maybeSingle();
-      if (error) return fail(error.message, 500);
-      if (!task) return fail('Another worker already claimed this browser task.', 409);
-      return NextResponse.json({ task });
     }
     if (type === 'browser-agent-result') {
       const id = Number(body.id);
