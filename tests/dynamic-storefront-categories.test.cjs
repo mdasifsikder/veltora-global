@@ -8,13 +8,13 @@ const source = fs.readFileSync(path.join(__dirname, '../app/page.js'), 'utf8');
 test('storefront categories are discovered from real catalog and network product data', () => {
   assert.match(source, /const dynamicCategories=useMemo\(\(\)=>\{/);
   assert.match(source, /\[\.\.\.products,\.\.\.networkProducts\]/);
-  assert.match(source, /String\(product\.category\|\|''\)\.split\(\/[>\/]/);
+  assert.ok(source.includes("String(product.category||'').split(/[>/]"));
   assert.match(source, /categories\.add\(category\)/);
   assert.match(source, /\[products,networkProducts\]/);
 });
 
 test('hierarchical category paths expose their parent and child segments', () => {
-  assert.match(source, /\.flatMap\(product=>String\(product\.category\|\|''\)\.split\(\/[>\/]/);
+  assert.ok(source.includes(".flatMap(product=>String(product.category||'').split(/[>/]"));
   assert.match(source, /categoryMatches\(p\.category,category\)/);
 });
 
