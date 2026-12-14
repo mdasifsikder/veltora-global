@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
+import { decryptAffiliateCredentials } from '../../../lib/server-affiliate-credential-crypto';
 import { discoverCjAdvertiserProspects, listCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
 import { buildCjProspectSummary } from '../../../lib/cj-prospect-report.cjs';
 import { syncCjCommissions } from '../../../lib/server-cj-commissions';
@@ -100,15 +100,6 @@ async function buildConsumerPsychologyDraft(products,clicks){
 }
 
 
-function decryptAffiliatePayload(value) {
- const [version,iv,tag,data]=String(value||'').split('.');
- if(version!=='v1'||!iv||!tag||!data)throw new Error('Stored CJ credentials have an unsupported format.');
- const raw=Buffer.from(process.env.AFFILIATE_CREDENTIALS_ENCRYPTION_KEY||'','base64');
- if(raw.length!==32)throw new Error('Affiliate credential encryption is not configured.');
- const decipher=createDecipheriv('aes-256-gcm',raw,Buffer.from(iv,'base64'));
- decipher.setAuthTag(Buffer.from(tag,'base64'));
- return JSON.parse(Buffer.concat([decipher.update(Buffer.from(data,'base64')),decipher.final()]).toString('utf8'));
-}
 function cjXmlValue(block,tag){
  const match=block.match(new RegExp('<'+tag+'>([\\s\\S]*?)</'+tag+'>','i'));
  if(!match)return '';
@@ -218,7 +209,7 @@ async function syncJoinedCjDrafts(db){
  if(savedError)throw savedError;
  if(!saved?.encrypted_payload||saved.connection_status!=='connected')
   return {status:'not_connected',message:'CJ credentials are not connected in the secure vault.'};
- const credentials=decryptAffiliatePayload(saved.encrypted_payload);
+ const credentials=await decryptAffiliateCredentials(saved.encrypted_payload);
  const pat=String(credentials.api_token||'').trim();
  const cid=String(credentials.company_id||'').trim();
  const pid=String(credentials.promotional_property_id||'').trim();
