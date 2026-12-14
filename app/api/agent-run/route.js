@@ -239,53 +239,89 @@ async function syncJoinedCjDrafts(db){
    active_properties:propertyList.slice(0,20).map(item=>({id:String(item.id),publisher_id:String(item.publisherId||''),name:String(item.name||''),status:String(item.status||''),website_url:String(item.propertyTypeDetails?.websiteUrl||'')})),
    message:'The supplied PID was not found among this publisher account’s active CJ promotional properties. No product tracking links were generated or imported. Select the active Veltora website property PID in Secure API / Feed Setup.'};
  const promotionalPropertySummary={id:String(promotionalProperty.id),name:String(promotionalProperty.name||''),website_url:String(promotionalProperty.propertyTypeDetails?.websiteUrl||'')};
- let advertisers=[];
+ const {data:syncState,error:syncStateError}=await db.from('affiliate_network_sync_state')
+  .select('cursor_state,pages_completed,records_seen,records_imported,records_skipped')
+  .eq('network_account_id',account.id).eq('job_key','products').maybeSingle();
+ if(syncStateError)throw syncStateError;
+ let advertisers=Array.isArray(syncState?.cursor_state?.joined_advertisers)?syncState.cursor_state.joined_advertisers:[];
+ let lookupPage=Math.max(1,Math.floor(Number(syncState?.cursor_state?.advertiser_lookup_page||1)));
+ let lookupComplete=syncState?.cursor_state?.advertiser_lookup_complete===true;
+ let lookupPagesProcessed=0;
  let productResult=null;
- try{
-  const lookupUrl=new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
-  lookupUrl.searchParams.set('requestor-cid',cid);
-  lookupUrl.searchParams.set('advertiser-ids','joined');
-  lookupUrl.searchParams.set('page-number','1');
-  lookupUrl.searchParams.set('records-per-page','100');
-  const lookup=await fetch(lookupUrl,{headers:{Authorization:'Bearer '+pat,Accept:'application/xml'},signal:AbortSignal.timeout(20000),cache:'no-store'});
-  const xml=await lookup.text();
-  if(!lookup.ok)throw new Error('CJ Advertiser Lookup returned HTTP '+lookup.status+'.');
-  advertisers=[...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match=>{
-   const block=match[1],cat=block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1]||'';
-   return {id:cjXmlValue(block,'advertiser-id'),name:cjXmlValue(block,'advertiser-name'),
-    relationship:cjXmlValue(block,'relationship-status').toLowerCase(),
-    accountStatus:cjXmlValue(block,'account-status').toLowerCase(),
-    category:cjXmlValue(cat,'child')||cjXmlValue(cat,'parent')||'Other',
-    epc:Number((cjXmlValue(block,'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/)||[0])[0])||0};
-  }).filter(a=>/^\d+$/.test(a.id)&&a.relationship==='joined'&&a.accountStatus==='active');
- }catch(error){
-  // Feed presence and generated PID click URLs do not prove an accepted,
-  // active advertiser relationship. Keep these feed candidates research-only.
-  const feedResponse=await fetch('https://ads.api.cj.com/query',{
-   method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},
-   body:'{ productFeeds: productFeeds(companyId: "'+cid+'") { totalCount count resultList { adId productCount } } }',
-   signal:AbortSignal.timeout(20000),cache:'no-store'
-  });
-  const feedPayload=await feedResponse.json().catch(()=>({}));
-  if(!feedResponse.ok||feedPayload.errors?.length||!feedPayload.data?.productFeeds)
-   throw new Error('CJ Advertiser Lookup failed and Product Feed fallback could not load feed summaries.');
-  const feeds=feedPayload.data.productFeeds.resultList||[];
-  const eligibleFeeds=feeds.filter(feed=>/^\d+$/.test(String(feed.adId||''))&&Number(feed.productCount||0)>0);
-  return {
-   status:'relationship_unverified',joined_advertisers:0,imported:0,skipped:0,
-   eligible_feeds:eligibleFeeds.length,scanned_feeds:Math.min(eligibleFeeds.length,100),
-   message:'CJ Product Feed API shows catalog feeds, but feed presence and generated PID click URLs do not prove an accepted, active advertiser relationship. CJ Advertiser Lookup failed, so no products were imported. Retry when relationship status can be verified.'
-  };
+ if(!lookupComplete){
+  try{
+   // CJ Advertiser Lookup is paginated at up to 100 records/page. Keep each
+   // worker invocation to two pages, then persist the next page for the next cron.
+   while(!lookupComplete&&lookupPagesProcessed<2){
+    const lookupUrl=new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
+    lookupUrl.searchParams.set('requestor-cid',cid);
+    lookupUrl.searchParams.set('advertiser-ids','joined');
+    lookupUrl.searchParams.set('page-number',String(lookupPage));
+    lookupUrl.searchParams.set('records-per-page','100');
+    const lookup=await fetch(lookupUrl,{headers:{Authorization:'Bearer '+pat,Accept:'application/xml'},signal:AbortSignal.timeout(8000),cache:'no-store'});
+    const xml=await lookup.text();
+    if(!lookup.ok)throw new Error('CJ Advertiser Lookup returned HTTP '+lookup.status+'.');
+    const pageRows=[...xml.matchAll(/<advertiser>([\\s\\S]*?)<\\/advertiser>/gi)].map(match=>{
+     const row=match[1],cat=row.match(/<primary-category>([\\s\\S]*?)<\\/primary-category>/i)?.[1]||'';
+     return {id:cjXmlValue(row,'advertiser-id'),name:cjXmlValue(row,'advertiser-name'),
+      relationship:cjXmlValue(row,'relationship-status').toLowerCase(),
+      accountStatus:cjXmlValue(row,'account-status').toLowerCase(),
+      category:cjXmlValue(cat,'child')||cjXmlValue(cat,'parent')||'Other',
+      epc:Number((cjXmlValue(row,'three-month-epc').match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)/)||[0])[0])||0};
+    }).filter(row=>/^\\d+$/.test(row.id)&&row.relationship==='joined'&&row.accountStatus==='active');
+    const rootAttributes=xml.match(/<advertisers\\b([^>]*)>/i)?.[1]||'';
+    const totalMatched=Number(rootAttributes.match(/total-matched=["'](\\d+)["']/i)?.[1]);
+    const recordsReturned=Number(rootAttributes.match(/records-returned=["'](\\d+)["']/i)?.[1]??pageRows.length);
+    const byAdvertiserId=new Map(advertisers.map(row=>[row.id,row]));
+    for(const row of pageRows)byAdvertiserId.set(row.id,row);
+    advertisers=[...byAdvertiserId.values()];
+    lookupComplete=Number.isFinite(totalMatched)&&totalMatched>=0
+     ?lookupPage*100>=totalMatched
+     :recordsReturned<100;
+    lookupPage++;
+    lookupPagesProcessed++;
+   }
+  }catch(error){
+   // Feed presence and generated PID click URLs do not prove an accepted,
+   // active advertiser relationship. Keep these feed candidates research-only.
+   const feedResponse=await fetch('https://ads.api.cj.com/query',{
+    method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},
+    body:'{ productFeeds: productFeeds(companyId: "'+cid+'") { totalCount count resultList { adId productCount } } }',
+    signal:AbortSignal.timeout(20000),cache:'no-store'
+   });
+   const feedPayload=await feedResponse.json().catch(()=>({}));
+   if(!feedResponse.ok||feedPayload.errors?.length||!feedPayload.data?.productFeeds)
+    throw new Error('CJ Advertiser Lookup failed and Product Feed fallback could not load feed summaries.');
+   const feeds=feedPayload.data.productFeeds.resultList||[];
+   const eligibleFeeds=feeds.filter(feed=>/^\\d+$/.test(String(feed.adId||''))&&Number(feed.productCount||0)>0);
+   return {
+    status:'relationship_unverified',joined_advertisers:0,imported:0,skipped:0,
+    eligible_feeds:eligibleFeeds.length,scanned_feeds:Math.min(eligibleFeeds.length,100),
+    message:'CJ Product Feed API shows catalog feeds, but feed presence and generated PID click URLs do not prove an accepted, active advertiser relationship. CJ Advertiser Lookup failed, so no products were imported. Retry when relationship status can be verified.'
+   };
+  }
+ }
+ if(!lookupComplete){
+  const {error:lookupCheckpointError}=await db.from('affiliate_network_sync_state').upsert({
+   network_account_id:account.id,job_key:'products',
+   cursor_state:{stage:'advertiser_lookup',offset:1,page_token:'',advertiser_index:0,
+    advertiser_lookup_page:lookupPage,advertiser_lookup_complete:false,joined_advertisers:advertisers},
+   status:'running',pages_completed:Number(syncState?.pages_completed||0),
+   records_seen:Number(syncState?.records_seen||0),records_imported:Number(syncState?.records_imported||0),
+   records_skipped:Number(syncState?.records_skipped||0),
+   next_run_at:new Date(Date.now()+4*60*1000).toISOString(),updated_at:new Date().toISOString()
+  },{onConflict:'network_account_id,job_key'});
+  if(lookupCheckpointError)throw lookupCheckpointError;
+  return {status:'advertiser_lookup_in_progress',joined_advertisers:advertisers.length,
+   advertiser_lookup_next_page:lookupPage,advertiser_lookup_pages_this_run:lookupPagesProcessed,
+   imported:0,skipped:0,has_more:true,
+   message:'CJ joined-advertiser discovery is continuing from its saved page checkpoint. No product feed was marked complete.'};
  }
  if(!advertisers.length)return {
   status:'no_joined_advertisers',joined_advertisers:0,imported:0,skipped:0,
   message:'CJ Advertiser Lookup completed successfully and reported no joined, active advertiser programmes. No products were imported.'
  };
  const selected=advertisers.sort((a,b)=>b.epc-a.epc);
- const {data:syncState,error:syncStateError}=await db.from('affiliate_network_sync_state')
-  .select('cursor_state,pages_completed,records_seen,records_imported,records_skipped')
-  .eq('network_account_id',account.id).eq('job_key','products').maybeSingle();
- if(syncStateError)throw syncStateError;
  const currentAdvertiserIndex=Math.min(Math.max(0,Math.floor(Number(syncState?.cursor_state?.advertiser_index||0))),Math.max(0,selected.length-1));
  const currentAdvertiser=selected[currentAdvertiserIndex];
  const pageOffset=Math.max(1,Math.floor(Number(syncState?.cursor_state?.offset||1)));
@@ -397,7 +433,7 @@ async function syncJoinedCjDrafts(db){
  const savedPageToken=feedLimitReached?'':(pageHasMore&&(pageToken||needsTokenMode)?nextPageToken:'');
  const {error:checkpointError}=await db.from('affiliate_network_sync_state').upsert({
   network_account_id:account.id,job_key:'products',
-  cursor_state:{offset:nextOffset,page_token:savedPageToken,advertiser_index:nextIndex,advertiser_id:nextAdvertiser?.id||null,
+  cursor_state:{stage:'products',offset:nextOffset,page_token:savedPageToken,advertiser_index:nextIndex,advertiser_id:nextAdvertiser?.id||null,advertiser_lookup_page:lookupPage-1,advertiser_lookup_complete:true,joined_advertisers:selected,
    previous_offset:pageOffset,previous_page_token:pageToken||null,previous_advertiser_id:currentAdvertiser.id,total_count:totalRecords,
    blocked_reason:feedLimitReached?'provider_next_page_token_missing':''},
   status:feedLimitReached?'blocked':(hasMore?'running':'completed'),
