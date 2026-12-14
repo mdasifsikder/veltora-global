@@ -75,6 +75,9 @@ test('global catalog pagination and inventory migration is additive and keeps st
   assert.match(migration, /REVOKE ALL[\s\S]*FROM PUBLIC, anon, authenticated/i);
   assert.match(migration, /GRANT EXECUTE[\s\S]*TO service_role/i);
   assert.match(migration, /inventory_status <> 'out_of_stock'/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.product_categories/);
+  assert.match(migration, /products_sync_category_reference/);
+  assert.match(migration, /category_id uuid/);
 });
 
 test('affiliate-only database migration is pending, explicit, and does not publish products', () => {
