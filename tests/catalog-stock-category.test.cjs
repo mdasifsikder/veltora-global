@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261214161734_catalog_stock_tracking_and_dynamic_categories.sql'), 'utf8');
+const sortIndexMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261214162500_catalog_keyset_ordering_index.sql'), 'utf8');
 const categoryRoute = fs.readFileSync(path.join(root, 'app/api/storefront-categories/route.js'), 'utf8');
 const page = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
 const cjSearch = fs.readFileSync(path.join(root, 'app/api/network-search/route.js'), 'utf8');
@@ -33,6 +34,7 @@ test('verified category facets are generated per country, not limited to the fir
   assert.match(categoryRoute, /adminDb\(\)/);
   assert.match(page, /\/api\/storefront-categories\?country=/);
   assert.match(page, /marketCategories/);
+  assert.match(page, /catalogParams.set\\('category',category\\)/);
 });
 
 test('CJ network discovery reads provider stock state but keeps unverified matches non-purchasable', () => {
@@ -40,4 +42,5 @@ test('CJ network discovery reads provider stock state but keeps unverified match
   assert.match(cjSearch, /OUT_OF_STOCK: 'out_of_stock'/);
   assert.match(cjSearch, /network_stock_checked_at/);
   assert.match(cjSearch, /purchase_enabled: false/);
+  assert.match(cjSearch, /network_stock_source: 'cj'/);
 });
