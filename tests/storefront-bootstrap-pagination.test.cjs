@@ -23,6 +23,6 @@ test('manual country selection overrides the detected market without a race', ()
 
 test('large catalogs render in bounded batches and defer offscreen images', () => {
   assert.ok(page.includes('filtered.slice(0,visibleCount)'));
-  assert.ok(page.includes('setVisibleCount(count=>count+24)'));
+  assert.ok(page.includes('setVisibleCount(count=>count+rows.length)') && page.includes('hasMore&&'));
   assert.ok(page.includes('loading="lazy" decoding="async"'));
 });
