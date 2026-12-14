@@ -42,7 +42,6 @@ The connected Production project reports **26 applied migrations**. Their exact 
 - Two migrations are pending and intentionally not applied to Production:
   - `20261214100000_add_consumer_psychology_agent.sql` — seeds the draft-only specialist from PR #145.
   - `20261214120000_enforce_affiliate_only_product_mode.sql` — sets the database default to affiliate, makes mode non-null, and rejects non-affiliate mode values.
-  - `20261214140000_expose_admin_login_rpc_safely.sql` — adds a public PostgREST wrapper for the admin login gate. The underlying table and function remain private; only `service_role` can execute the wrapper.
 
 ## Affiliate-only catalog audit
 
