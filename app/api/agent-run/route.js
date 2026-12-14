@@ -677,6 +677,7 @@ export async function POST(req){
      'Network accounts inspected: '+plans.length+'. Ready adapters: '+counts.ready+'.',
      'Provider adapters are isolated; API connectivity never changes publisher approval.',
      'CJ batch: '+cjResult.status+'. Imported drafts: '+counts.imported+'. Skipped: '+counts.skipped+'.',
+     'Feed page: '+Number(cjResult.page_offset||0)+'. Next page offset: '+Number(cjResult.next_offset||0)+'. More pages pending: '+(cjResult.has_more===true?'yes':'no')+'. Total feed records reported: '+Number(cjResult.total_feed_records||0)+'.',
      String(cjResult.message||''),
      '',
      'NETWORK STATUS',
