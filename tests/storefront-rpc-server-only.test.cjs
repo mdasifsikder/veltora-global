@@ -8,6 +8,7 @@ const root = path.join(__dirname, '..');
 const storefront = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
 const search = fs.readFileSync(path.join(root, 'app/api/smart-search/route.js'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261213100851_resecure_storefront_rpc_server_only_20261213.sql'), 'utf8');
+const catalogMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261214160000_global_catalog_keyset_pagination.sql'), 'utf8');
 
 test('public storefront routes invoke the catalog RPC only with the server-side service role client', () => {
   for (const source of [storefront, search]) {
