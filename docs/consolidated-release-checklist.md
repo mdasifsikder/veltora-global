@@ -9,6 +9,7 @@ This checklist is a release gate, not evidence that a task has already passed. M
 - [x] Affiliate-only product mode and publication safeguards retained.
 - [x] Admin affiliate-program pagination added.
 - [x] Veltora-branded support chat added using the existing official SVG logo.
+- [x] Support chat request guard added: bounded request body, validated message payload, per-instance burst limiting, and explicit retry response.
 - [x] CI on current PR #146 head commit: install, tests, and production build passed.
 - [x] Netlify Deploy Preview #146 reached ready.
 - [ ] Re-run CI if any source or documentation change is committed after the verified head.
@@ -20,6 +21,7 @@ This checklist is a release gate, not evidence that a task has already passed. M
 - [ ] Owner-approved Admin sign-in succeeds on the exact final Preview.
 - [ ] Authenticated Admin APIs work and unauthenticated requests remain blocked.
 - [ ] Test support-chat UI on desktop and mobile.
+- [ ] Before high-traffic launch, add and verify a shared/distributed rate limiter; current in-memory burst protection is best-effort per warm serverless instance.
 - [ ] Verify the configured AI provider responds successfully; without a valid approved provider key, keep chat marked unavailable.
 - [ ] Test storefront API for BD and US and confirm errors are not hidden as empty results.
 
