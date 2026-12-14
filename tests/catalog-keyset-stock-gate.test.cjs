@@ -29,5 +29,7 @@ test('provider-confirmed out-of-stock products are excluded from every public ca
   assert.match(migration, /stock_status and the country evidence remains current/);
   assert.match(migration, /FROM PUBLIC, anon, authenticated/);
   assert.match(migration, /TO service_role/);
+  assert.equal((migration.match(/SECURITY INVOKER/g) || []).length, 2);
+  assert.doesNotMatch(migration, /SECURITY DEFINER/i);
   assert.doesNotMatch(migration, /TO anon, authenticated, service_role/);
 });
