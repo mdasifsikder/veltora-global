@@ -110,7 +110,7 @@ export async function POST(req) {
     }
 
     const partnerIds = advertisers.slice(0, 20).map(item => '"' + item.id + '"').join(', ');
-    const query = '{ products: products(companyId: "' + cid + '", partnerIds: [' + partnerIds + '], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "' + pid + '") { clickUrl } ... on Shopping { imageLink } } } }';
+    const query = '{ products: products(companyId: "' + cid + '", partnerIds: [' + partnerIds + '], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "' + pid + '") { clickUrl } ... on Shopping { imageLink availability } } } }';
     const response = await fetch('https://ads.api.cj.com/query', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/graphql', Accept: 'application/json' },
@@ -121,6 +121,7 @@ export async function POST(req) {
       return NextResponse.json({ error: 'CJ product search is temporarily unavailable.' }, { status: 503 });
     }
 
+    const stockObservedAt = new Date().toISOString();
     const terms = term.toLocaleLowerCase().split(/\s+/).filter(Boolean);
     const byId = new Map(advertisers.map(item => [item.id, item]));
     const products = payload.data.products.resultList.flatMap(item => {
@@ -139,6 +140,9 @@ export async function POST(req) {
         title: title.slice(0, 300),
         description: description.slice(0, 500),
         image_url: httpsUrl(item.imageLink) || null,
+        network_stock_status: ({ IN_STOCK: 'in_stock', OUT_OF_STOCK: 'out_of_stock', PREORDER: 'preorder', BACKORDER: 'backorder' })[String(item.availability || '').toUpperCase()] || 'unknown',
+        network_stock_source: 'cj',
+        network_stock_checked_at: stockObservedAt,
         partner_name: advertiser.name,
         category: advertiser.category,
         market_code: market,
