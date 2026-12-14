@@ -20,11 +20,11 @@ API connectivity never changes publisher approval. Imported records remain draft
 | Network | Registry state | Notes |
 | --- | --- | --- |
 | CJ Affiliate | Adapter implemented; account blocked | The CJ worker adapter is implemented, but the production credential record currently reports `error`; a valid reconnected credential and encryption key are required before calls can run. |
-| Daraz Bangladesh | Adapter pending | Requires an approved publisher account and an official supported feed/API contract. |\n| impact.com | Adapter pending | Marketplace access or a direct brand relationship does not itself prove API access or program approval. |
-| Awin | Adapter pending | Requires its official publisher API/feed contract and a successful credential test. |
-| Amazon Associates | Adapter pending | Requires the appropriate account approval and official API eligibility. |
-| eBay Partner Network | Adapter pending | Requires provider-issued credentials and an approved partner account. |
-| Rakuten Advertising | Adapter pending | Requires the provider-specific feed/API contract and account access. |
+| Daraz Bangladesh | Adapter pending | The public Open Platform documentation describes seller-side APIs, not a verified publisher-side affiliate catalog feed; do not treat seller credentials as affiliate access. |\n| impact.com | Adapter pending | The official Partner Catalog API uses Account SID + Auth Token and lists catalogs/items for accessible brand programs; marketplace rejection does not establish product API access. |
+| Awin | Adapter pending | Official Enhanced Feed uses Publisher ID + Bearer token and advertiser/locale feed access; the separate Data Feed key is not the Publisher API token. Feed downloads are rate-limited. |
+| Amazon Associates | Adapter pending | Use the current Creators API only after account registration/eligibility; legacy PA-API assumptions are not used. |
+| eBay Partner Network | Adapter pending | Browse API requires OAuth credentials; affiliate forwarding must use the official itemAffiliateWebUrl returned with EPN affiliate headers. |
+| Rakuten Advertising | Adapter pending | Product Search API uses a Bearer token, XML responses, advertiser MID/search terms and paginated results; it is search-based rather than an unrestricted full catalog dump. |
 
 Additional networks can be added through the same registry and normalized adapter contract. Unknown providers remain visible but are not called.
 
@@ -43,6 +43,16 @@ Additional networks can be added through the same registry and normalized adapte
 - [CJ Advertiser Lookup](https://developers.cj.com/docs/rest-apis/advertiser-lookup) — 100 records per page, `page-number`, and `total-matched` response metadata.
 - [CJ Product Feed API Reference](https://developers.cj.com/graphql/reference/Product%20Feed) — `Products.nextPage`, offset pagination, and next-page token pagination for feeds above 10,000 records.
 
+## Provider API contracts and owner prerequisites
+
+- [impact.com Partner Catalog API](https://integrations.impact.com/partner-api-reference/reference/catalogs/catalogs): Account SID + Auth Token, plus access to specific joined brand catalogs.
+- [Awin Enhanced Product Feed](https://help.awin.com/apidocs/retail-publisher-productapidocumentation-1): Publisher ID + Bearer token and approved advertiser/locale feed access. The separate [feed-list key](https://help.awin.com/developers/docs/downloading-a-list-of-your-product-feeds.md) is not interchangeable with the Publisher API token.
+- [Amazon Creators API](https://affiliate-program.amazon.com/creatorsapi/docs/en-us/api-reference): register for the current Creators API and use the account's approved partner tag/credentials.
+- [eBay Browse API](https://developer.ebay.com/api-docs/buy/browse/resources/item_summary/methods/search): OAuth access plus EPN affiliate headers; only the returned itemAffiliateWebUrl is accepted as a tracking destination.
+- [Rakuten Product Search API](https://developers.rakutenadvertising.com/guides/product_search): Bearer token, advertiser MID/search terms, XML page results and provider rate limits.
+- [Daraz Open Platform](https://open.daraz.com/doc/api.htm): the public documentation describes seller Open Platform operations; this is not evidence of an affiliate publisher product-feed API.
+
+These integrations remain disabled until the matching account is approved, the exact credential fields are securely connected, and the adapter passes a real API smoke test. A network being listed in Admin is not equivalent to being connected.
 ## Operational dependencies
 
 The new migration `20261215100000_catalog_ingestion_agent` has been applied to the production database and verified: the checkpoint table exists with RLS enabled and access restricted to `service_role`; the agent setting is enabled and ready. The five-minute Supabase Cron job is active and its latest production requests returned HTTP 200. The new agent code is not yet deployed to the canonical Netlify site, so the production worker has not started creating tasks for this agent. The required Vault-backed cron secret is present. The affiliate encryption key is also absent from both Netlify and Vault, while the existing CJ credential row is in `error` state. Do not rotate or overwrite the encryption key blindly: the original encrypted credential cannot be recovered without the original key. The code is prepared on the release candidate branch only. Do not enable a provider in production until its adapter passes the shared tests and a real end-to-end smoke test.
