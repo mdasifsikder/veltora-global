@@ -52,7 +52,7 @@ Do not rename, replay, delete, or mark any of these migrations as applied based 
 
 ## Security audit note
 
-The Supabase security advisor currently reports informational `rls_enabled_no_policy` findings for tables with RLS enabled and no row policies. A separate privilege check found no SELECT or INSERT grants for `anon` or `authenticated` on the audited public/private tables; service-role access is present. Keep these tables server-only unless a reviewed access model explicitly requires otherwise. Do not add blanket public grants or policies just to silence the informational advisor.
+The Supabase security advisor currently reports informational `rls_enabled_no_policy` findings for tables with RLS enabled and no row policies. A direct privilege audit covered all 18 public/private tables and views: RLS is enabled on all 18, and none grants SELECT, INSERT, UPDATE or DELETE to `anon` or `authenticated`. Keep these objects server-only unless a reviewed access model explicitly requires otherwise. Do not add blanket public grants or policies just to silence the informational advisor.
 
 ## Legacy migration archive
 
