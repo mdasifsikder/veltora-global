@@ -22,3 +22,10 @@ test('Admin UI loads product pages on demand rather than rendering every product
   assert.ok(page.includes("onClick={loadMoreProducts}"));
   assert.ok(page.includes("productsTotal"));
 });
+
+test('Admin product search uses the indexed full-text catalog and keeps pagination', () => {
+  assert.ok(api.includes("textSearch('search_vector', query"));
+  assert.ok(page.includes("Search all products by name, category or details"));
+  assert.ok(page.includes("loadProductsPage(1,false,productSearch)"));
+  assert.ok(page.includes("loadProductsPage(productsPage+1,true,productSearch)"));
+});
