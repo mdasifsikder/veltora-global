@@ -27,22 +27,49 @@ function logCatalogFailure(stage, error, marketCode) {
   });
 }
 
+function decodeCursor(value) {
+  if (!value) return null;
+  try {
+    const decoded = JSON.parse(Buffer.from(String(value), 'base64url').toString('utf8'));
+    const createdAt = new Date(decoded?.created_at);
+    const id = String(decoded?.id || '');
+    if (!Number.isFinite(createdAt.getTime()) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return undefined;
+    return { created_at: createdAt.toISOString(), id };
+  } catch {
+    return undefined;
+  }
+}
+
 export async function GET(req) {
   const url = new URL(req.url);
   const marketCode = normalizeCountryCode(url.searchParams.get('country')) || normalizeCountryCode(req.headers.get('x-vercel-ip-country')) || normalizeCountryCode(req.headers.get('x-market-country'));
   if (!marketCode) {
-    return NextResponse.json({ products: [], market_required: true }, {
+    return NextResponse.json({ products: [], next_cursor: null, market_required: true }, {
+      headers: { 'Cache-Control': 'private, no-store, max-age=0' }
+    });
+  }
+
+  const requestedLimit = Number(url.searchParams.get('limit') || 24);
+  const pageSize = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 48) : 24;
+  const cursorValue = url.searchParams.get('cursor');
+  const cursor = decodeCursor(cursorValue);
+  if (cursor === undefined) {
+    return NextResponse.json({ error: 'Invalid catalog page cursor.' }, {
+      status: 400,
       headers: { 'Cache-Control': 'private, no-store, max-age=0' }
     });
   }
 
   try {
-    // Use the server-only service role. The storefront RPC is not a public Data API.
+    // Use the server-only service role. The paged RPC is keyset-based so large
+    // catalogs do not need to be downloaded into the browser or scanned by offset.
     const db = adminDb();
-    const { data, error } = await db.rpc('get_verified_storefront_products', {
+    const { data, error } = await db.rpc('get_verified_storefront_products_page', {
       p_country_code: marketCode,
       p_query: null,
-      p_limit: 1000
+      p_limit: pageSize + 1,
+      p_after_created_at: cursor?.created_at || null,
+      p_after_id: cursor?.id || null
     });
     if (error) {
       logCatalogFailure('rpc', error, marketCode);
@@ -51,9 +78,16 @@ export async function GET(req) {
         headers: { 'Cache-Control': 'private, no-store, max-age=0' }
       });
     }
-    // Product availability is market-specific. Disable shared caching so one country's
-    // catalog can never be served to another market by an intermediary cache.
-    return NextResponse.json({ products: Array.isArray(data) ? data : [], market_code: marketCode }, {
+    const rows = Array.isArray(data) ? data : [];
+    const hasMore = rows.length > pageSize;
+    const products = hasMore ? rows.slice(0, pageSize) : rows;
+    const last = products[products.length - 1];
+    const nextCursor = hasMore && last?.created_at && last?.id
+      ? Buffer.from(JSON.stringify({ created_at: last.created_at, id: last.id })).toString('base64url')
+      : null;
+
+    // Market-specific responses are never shared between countries or visitors.
+    return NextResponse.json({ products, market_code: marketCode, next_cursor: nextCursor }, {
       headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
     });
   } catch (error) {
