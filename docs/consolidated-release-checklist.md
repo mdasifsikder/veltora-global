@@ -2,7 +2,7 @@
 
 Release timing: **No fixed calendar date.** Release at the earliest safe opportunity after hosting credits are available, all gates below pass, and the owner explicitly approves.
 
-This checklist is a release gate, not evidence that a task has already passed. Mark an item complete only after testing the exact release candidate.
+This checklist is the single release gate. Mark an item complete only after testing the exact release candidate. Do not add new features after this checklist is green unless a release-blocking defect is found.
 
 ## 1. Source and build
 - [x] Active migration filenames reconciled with the recorded Production migration history.
@@ -10,28 +10,35 @@ This checklist is a release gate, not evidence that a task has already passed. M
 - [x] Admin affiliate-program pagination added.
 - [x] Veltora-branded support chat added using the existing official SVG logo.
 - [x] Support chat request guard added: bounded request body, validated message payload, per-instance burst limiting, and explicit retry response.
-- [x] CI on current PR #146 head commit: install, tests, and production build passed.
-- [x] Netlify Deploy Preview #146 reached ready.
+- [x] GitHub Actions Veltora CI run #644 on PR head `718c4867dd0933ee5338c322cfe5177de6993029` completed successfully.
+- [x] Netlify Deploy Preview #146 reached Ready.
 - [ ] Re-run CI if any source or documentation change is committed after the verified head.
 
-## 2. Preview smoke tests
-- [x] Public homepage returns HTTP 200.
-- [x] Admin route returns the secure owner sign-in gate.
-- [x] Bangladesh storefront API returns HTTP 200; empty results are expected until products pass publication evidence checks.
+## 2. Exact Preview smoke tests — 2026-12-14
+Target: `https://deploy-preview-146--veltora-global.netlify.app/`
+- [x] Public homepage loads and displays the affiliate-discovery / seller-managed-checkout positioning.
+- [x] `/admin` displays the secure owner sign-in gate.
+- [x] `GET /api/auth` reports `authenticated:false` without a session.
+- [x] Protected `GET /api/admin?type=overview` returns 401 without a session.
+- [x] `GET /api/storefront-products?country=BD` returns HTTP 200 with an empty product list; this is expected while no product has passed publication evidence checks.
+- [x] `GET /api/agent-run` returns 405; GET cannot execute queued work.
+- [x] `GET /api/support-chat` returns 405; support chat is POST-only.
 - [ ] Owner-approved Admin sign-in succeeds on the exact final Preview.
 - [ ] Authenticated Admin APIs work and unauthenticated requests remain blocked.
 - [ ] Test support-chat UI on desktop and mobile.
-- [ ] Before high-traffic launch, add and verify a shared/distributed rate limiter; current in-memory burst protection is best-effort per warm serverless instance.
 - [ ] Verify the configured AI provider responds successfully; without a valid approved provider key, keep chat marked unavailable.
 - [ ] Test storefront API for BD and US and confirm errors are not hidden as empty results.
+- [ ] Before high-traffic launch, add and verify a shared/distributed rate limiter; current in-memory burst protection is best-effort per warm serverless instance.
 
-## 4. Runtime configuration and integrations
+## 3. Runtime configuration and integrations
 - [ ] Verify required server-side environment variables are present in the hosting environment without exposing values in logs or chat.
 - [ ] Verify affiliate credential encryption key is the exact key needed to decrypt existing credentials; never generate a replacement blindly.
 - [ ] Test each enabled affiliate network independently, including credential validation, publisher/property identity, advertiser relationship, and tracking URL behavior.
 - [ ] Do not mark a network connected unless its live provider test succeeds.
 - [ ] Generic multi-network adapters are not complete merely because the Admin can store multiple network records; implement and test each adapter before enabling it.
 - [ ] Keep paid AI disabled unless the owner explicitly approves the provider and any billing implications.
+- [ ] Secure and rotate the existing Gemini key before any future paid-AI enablement; keep `ALLOW_PAID_AI=false` meanwhile.
+- [ ] Verify an approved support-chat provider key before enabling live AI replies.
 
 ## 4. Catalog and monetization safeguards
 - [ ] Keep every product unpublished until the seller relationship is approved, the affiliate tracking URL is verified, and current country-specific availability evidence passes the publication gate.
@@ -58,4 +65,4 @@ This checklist is a release gate, not evidence that a task has already passed. M
 - [ ] Build the complete operating model before launch: roles, approval gates, analytics, support, content workflow, incident handling, and owner visibility.
 
 ## Release status
-The code candidate is prepared for review. It is **not** yet a completed Production release. CI success and Preview readiness do not prove that Production secrets, Admin authentication, AI provider connectivity, affiliate accounts, merchant attribution, advertising, or marketing platform integrations are working.
+The PR #146 candidate has passed CI and the listed unauthenticated Preview smoke tests. It is **not** yet a completed Production release or fully authenticated release candidate. The remaining owner-authentication, runtime-secret, provider, affiliate-network, distributed-rate-limit, hosting-credit, and final approval gates are real blockers. Once the release checklist is green, stop feature development and move directly to the single coordinated Production release after hosting credits are available and the owner approves.
