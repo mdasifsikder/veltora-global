@@ -240,12 +240,18 @@ async function syncJoinedCjDrafts(db){
    message:'The supplied PID was not found among this publisher account’s active CJ promotional properties. No product tracking links were generated or imported. Select the active Veltora website property PID in Secure API / Feed Setup.'};
  const promotionalPropertySummary={id:String(promotionalProperty.id),name:String(promotionalProperty.name||''),website_url:String(promotionalProperty.propertyTypeDetails?.websiteUrl||'')};
  const {data:syncState,error:syncStateError}=await db.from('affiliate_network_sync_state')
-  .select('cursor_state,pages_completed,records_seen,records_imported,records_skipped')
+  .select('cursor_state,status,last_completed_at,pages_completed,records_seen,records_imported,records_skipped')
   .eq('network_account_id',account.id).eq('job_key','products').maybeSingle();
  if(syncStateError)throw syncStateError;
- let advertisers=Array.isArray(syncState?.cursor_state?.joined_advertisers)?syncState.cursor_state.joined_advertisers:[];
- let lookupPage=Math.max(1,Math.floor(Number(syncState?.cursor_state?.advertiser_lookup_page||1)));
- let lookupComplete=syncState?.cursor_state?.advertiser_lookup_complete===true;
+ const lookupIsStale=syncState?.status==='completed'&&syncState?.last_completed_at
+  &&Date.now()-new Date(syncState.last_completed_at).getTime()>=23*60*60*1000;
+ if(syncState?.status==='blocked'&&syncState?.cursor_state?.blocked_reason==='provider_next_page_token_missing')
+  return {status:'blocked_missing_next_page_token',joined_advertisers:Array.isArray(syncState?.cursor_state?.joined_advertisers)?syncState.cursor_state.joined_advertisers.length:0,
+   imported:0,skipped:0,blocked:true,has_more:false,
+   message:'The previous CJ feed scan reached the provider pagination boundary without a nextPage token. It is paused for owner review and will not repeatedly rescan the first 10,000 products.'};
+ let advertisers=!lookupIsStale&&Array.isArray(syncState?.cursor_state?.joined_advertisers)?syncState.cursor_state.joined_advertisers:[];
+ let lookupPage=lookupIsStale?1:Math.max(1,Math.floor(Number(syncState?.cursor_state?.advertiser_lookup_page||1)));
+ let lookupComplete=!lookupIsStale&&syncState?.cursor_state?.advertiser_lookup_complete===true;
  let lookupPagesProcessed=0;
  let productResult=null;
  if(!lookupComplete){
