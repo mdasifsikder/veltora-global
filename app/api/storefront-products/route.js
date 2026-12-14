@@ -57,7 +57,7 @@ export async function GET(req) {
   const requestedLimit = Number(url.searchParams.get('limit') || 24);
   const pageSize = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 48) : 24;
   const categoryParam = String(url.searchParams.get('category') || '').trim();
-  if (categoryParam.length > 200) {
+  if (categoryParam.length > 500) {
     return NextResponse.json({ error: 'Category filter is too long.' }, {
       status: 400,
       headers: { 'Cache-Control': 'private, no-store, max-age=0' }
