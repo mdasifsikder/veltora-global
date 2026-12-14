@@ -14,5 +14,5 @@ test('agent worker accepts separate GitHub and Supabase cron bearer secrets', ()
 
 test('agent worker processes one queued task per invocation to avoid Netlify runtime timeouts', () => {
   assert.match(source, /const WORKER_TASK_BATCH_SIZE = 1;/);
-  assert.match(source, /\.order\('created_at',\{ascending:true\}\)\.limit\(WORKER_TASK_BATCH_SIZE\)/);
+  assert.ok(source.includes(".order('created_at',{ascending:true}).limit(WORKER_TASK_BATCH_SIZE)"));
 });
