@@ -59,8 +59,8 @@ CJ credentials must be stored encrypted in the Supabase affiliate credential vau
 
 ## Consolidated audit branch readiness — 2026-12-14
 
-- Prepared branch: `audit/migration-history-reconciliation`; latest validated code before this documentation-only update: `9277fe87343eadeef8d9873d232a449d7c8015e2`.
-- GitHub Actions completed `npm ci`, `npm test` (**173 passed, 0 failed**) and `npm run build` successfully.
+- Prepared branch: `audit/migration-history-reconciliation`; latest validated code commit: `e19e6dc3d15edd060f693ae181d310862deef68a`.
+- GitHub Actions completed `npm ci`, `npm test` (**174 passed, 0 failed**) and `npm run build` successfully.
 - Active migration files were compared directly with the connected Production migration history: **26/26 applied versions have exact filename matches**, with no duplicate active versions. The repository-only baseline is separate; two reviewed migrations remain pending and unapplied.
 - Admin affiliate-program list now uses stable, bounded pagination (200 records per page) instead of stopping at the first 200.
 - No current-branch Netlify Deploy Preview or Production deployment was started. The Production deploy remains on the older commit until Netlify build credits are available.
