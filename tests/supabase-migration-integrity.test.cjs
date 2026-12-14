@@ -23,7 +23,7 @@ test('active migration filenames exactly represent the verified Production histo
     '20261204161746', // repository-only baseline; not applied remotely
     ...productionAppliedVersions,
     '20261214100000', // pending Consumer Psychology Agent seed
-    '20261215120000'  // pending affiliate-only product mode constraint
+    '20261214120000'  // pending affiliate-only product mode constraint
   ].sort();
   assert.deepEqual(versions, expected);
   assert.equal(new Set(versions).size, versions.length, 'migration timestamp versions must be unique');
@@ -67,7 +67,7 @@ test('legacy SQL archive is outside the active migration directory', () => {
 });
 
 test('affiliate-only database migration is pending, explicit, and does not publish products', () => {
-  const migration = fs.readFileSync(path.join(migrationsDir, '20261215120000_enforce_affiliate_only_product_mode.sql'), 'utf8');
+  const migration = fs.readFileSync(path.join(migrationsDir, '20261214120000_enforce_affiliate_only_product_mode.sql'), 'utf8');
   assert.match(migration, /ALTER COLUMN mode SET DEFAULT 'affiliate'/i);
   assert.match(migration, /ALTER COLUMN mode SET NOT NULL/i);
   assert.match(migration, /CHECK \(mode = 'affiliate'\)/i);
@@ -79,7 +79,7 @@ test('migration documentation records verified Production history and pending re
   assert.match(readme, /26 applied migrations/);
   assert.match(readme, /20261212135616/);
   assert.match(readme, /20261214100000_add_consumer_psychology_agent\.sql/);
-  assert.match(readme, /20261215120000_enforce_affiliate_only_product_mode\.sql/);
+  assert.match(readme, /20261214120000_enforce_affiliate_only_product_mode\.sql/);
   assert.match(readme, /53 total rows, 53 affiliate mode/);
   assert.match(readme, /Do not run migrations or deploy Production/i);
 });
