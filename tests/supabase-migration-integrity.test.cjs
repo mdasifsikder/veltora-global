@@ -52,6 +52,6 @@ test('migration documentation records the verified remote history drift and pend
   assert.match(readme, /26 applied migrations/);
   assert.match(readme, /20261212135616/);
   assert.match(readme, /20261214100000_add_consumer_psychology_agent\.sql/);
-  assert.match(readme, /Do not apply migrations yet/);
+  assert.match(readme, /do not apply migrations yet/i);
   assert.match(readme, /53 existing unpublished product rows/);
 });
