@@ -7,7 +7,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const page = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
 const api = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
-const migration = fs.readFileSync(path.join(root, '../supabase/migrations/20261214143000_global_catalog_pagination_inventory.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261214143000_global_catalog_pagination_inventory.sql'), 'utf8');
 
 test('storefront catalog uses keyset cursors instead of downloading a thousand products per request', () => {
   assert.ok(api.includes("get_verified_storefront_products_page"));
