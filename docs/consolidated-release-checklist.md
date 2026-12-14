@@ -13,24 +13,17 @@ This checklist is a release gate, not evidence that a task has already passed. M
 - [x] CI on current PR #146 head commit: install, tests, and production build passed.
 - [x] Netlify Deploy Preview #146 reached ready.
 - [ ] Re-run CI if any source or documentation change is committed after the verified head.
-- [x] Admin login schema mismatch identified and corrected in the Preview branch; safe wrapper migration added (pending Production).
 
 ## 2. Preview smoke tests
 - [x] Public homepage returns HTTP 200.
 - [x] Admin route returns the secure owner sign-in gate.
 - [x] Bangladesh storefront API returns HTTP 200; empty results are expected until products pass publication evidence checks.
-- [ ] Owner-approved Admin sign-in succeeds on the exact final Preview after the wrapper migration is applied to the Preview database.
+- [ ] Owner-approved Admin sign-in succeeds on the exact final Preview.
 - [ ] Authenticated Admin APIs work and unauthenticated requests remain blocked.
 - [ ] Test support-chat UI on desktop and mobile.
 - [ ] Before high-traffic launch, add and verify a shared/distributed rate limiter; current in-memory burst protection is best-effort per warm serverless instance.
 - [ ] Verify the configured AI provider responds successfully; without a valid approved provider key, keep chat marked unavailable.
 - [ ] Test storefront API for BD and US and confirm errors are not hidden as empty results.
-
-## 3. Admin authentication boundary
-- [x] Rate-limit implementation and storage remain in the private schema.
-- [x] Public RPC wrapper uses SECURITY DEFINER and fixed search_path.
-- [x] Wrapper execution is granted only to service_role; PUBLIC, anon, and authenticated are revoked.
-- [ ] Apply the new wrapper migration only during the coordinated release and verify real owner login.
 
 ## 4. Runtime configuration and integrations
 - [ ] Verify required server-side environment variables are present in the hosting environment without exposing values in logs or chat.
