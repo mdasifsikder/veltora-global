@@ -1,0 +1,24 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const api = fs.readFileSync(path.join(root, 'app/api/admin/route.js'), 'utf8');
+const page = fs.readFileSync(path.join(root, 'app/admin/page.js'), 'utf8');
+
+test('Admin product catalog supports bounded page reads with an exact total', () => {
+  assert.ok(api.includes("if (type === 'products')"));
+  assert.ok(api.includes(".range(from, from + pageSize - 1)"));
+  assert.ok(api.includes("Math.min(100,"));
+  assert.ok(api.includes("count: 'exact'"));
+});
+
+test('Admin UI loads product pages on demand rather than rendering every product at once', () => {
+  assert.ok(page.includes("loadProductsPage=async(page=1,append=false)"));
+  assert.ok(page.includes("type=products&page="));
+  assert.ok(page.includes("setData(current=>({...current,products:append?"));
+  assert.ok(page.includes("onClick={loadMoreProducts}"));
+  assert.ok(page.includes("productsTotal"));
+});
