@@ -19,7 +19,7 @@ function displayMarketPrice(product){
 }
 const FALLBACK='https://placehold.co/600x450/e2e8f0/64748b?text=Product+image+not+available';
 export default function Storefront(){
- const [products,setProducts]=useState([]),[loading,setLoading]=useState(true),[query,setQuery]=useState(''),[category,setCategory]=useState('All'),[partnerFilter,setPartnerFilter]=useState('All'),[sortBy,setSortBy]=useState('newest'),[error,setError]=useState(''),[checkoutProduct,setCheckoutProduct]=useState(null),[menuOpen,setMenuOpen]=useState(false),[marketCountry,setMarketCountry]=useState(''),[marketResolved,setMarketResolved]=useState(false),[networkProducts,setNetworkProducts]=useState([]),[networkLoading,setNetworkLoading]=useState(false),[networkMessage,setNetworkMessage]=useState(''),[networkError,setNetworkError]=useState(''),[serverSearchResults,setServerSearchResults]=useState(null),[serverSearchTerm,setServerSearchTerm]=useState(''),[serverSearchLoading,setServerSearchLoading]=useState(false),[visibleCount,setVisibleCount]=useState(24);
+ const [products,setProducts]=useState([]),[loading,setLoading]=useState(true),[query,setQuery]=useState(''),[category,setCategory]=useState('All'),[partnerFilter,setPartnerFilter]=useState('All'),[sortBy,setSortBy]=useState('newest'),[error,setError]=useState(''),[checkoutProduct,setCheckoutProduct]=useState(null),[menuOpen,setMenuOpen]=useState(false),[marketCountry,setMarketCountry]=useState(''),[marketResolved,setMarketResolved]=useState(false),[networkProducts,setNetworkProducts]=useState([]),[networkLoading,setNetworkLoading]=useState(false),[networkMessage,setNetworkMessage]=useState(''),[networkError,setNetworkError]=useState(''),[serverSearchResults,setServerSearchResults]=useState(null),[serverSearchTerm,setServerSearchTerm]=useState(''),[serverSearchLoading,setServerSearchLoading]=useState(false),[visibleCount,setVisibleCount]=useState(24),[nextCursor,setNextCursor]=useState(null),[hasMore,setHasMore]=useState(false),[loadingMore,setLoadingMore]=useState(false),[catalogCategories,setCatalogCategories]=useState([]),[catalogPartners,setCatalogPartners]=useState([]);
  const initialMarketRef=useRef(''),manualMarketRef=useRef(false);
  useEffect(()=>{let live=true;(async()=>{
   setLoading(true);
@@ -33,6 +33,9 @@ export default function Storefront(){
    if(!manualMarketRef.current){
     if(/^[A-Z]{2}$/.test(detected)){initialMarketRef.current=detected;setMarketCountry(detected);}
     setProducts(rows);
+    setCatalogCategories(Array.isArray(payload.categories)?payload.categories:[]);
+    setCatalogPartners(Array.isArray(payload.partners)?payload.partners:[]);
+    setNextCursor(payload.next_cursor||null);setHasMore(payload.has_more===true);
     if(/^[A-Z]{2}$/.test(detected)){
      window.dataLayer=window.dataLayer||[];
      window.dataLayer.push({event:'view_item_list',ecommerce:{item_list_id:'veltora_catalog_'+detected.toLowerCase(),item_list_name:'Veltora Global Catalog - '+detected,items:rows.slice(0,100).map((p,index)=>({item_id:String(p.id),item_name:p.title,item_category:p.category||'Featured',item_brand:p.partner_name||'Partner seller',index}))}});
@@ -41,63 +44,37 @@ export default function Storefront(){
   }catch(err){if(live&&!manualMarketRef.current){setError(err.message||'Product catalog is temporarily unavailable.');setProducts([]);}}
   finally{if(live){setMarketResolved(true);setLoading(false);}}
  })();return()=>{live=false;};},[]);
- useEffect(()=>{let live=true;(async()=>{
-  if(!marketResolved)return;
-  if(!/^[A-Z]{2}$/.test(marketCountry)){setProducts([]);setLoading(false);return;}
-  if(initialMarketRef.current===marketCountry){initialMarketRef.current='';return;}
-  setLoading(true);setError('');
-  try{
-   const response=await fetch('/api/storefront-products?country='+encodeURIComponent(marketCountry));
-   const payload=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error(payload.error||'Product catalog is temporarily unavailable.');
-   if(!live)return;
-   const rows=Array.isArray(payload.products)?payload.products:[];
-   setProducts(rows);
-   window.dataLayer=window.dataLayer||[];
-   window.dataLayer.push({event:'view_item_list',ecommerce:{item_list_id:'veltora_catalog_'+marketCountry.toLowerCase(),item_list_name:'Veltora Global Catalog - '+marketCountry,items:rows.slice(0,100).map((p,index)=>({item_id:String(p.id),item_name:p.title,item_category:p.category||'Featured',item_brand:p.partner_name||'Partner seller',index}))}});
-  }catch(err){if(live){setError(err.message||'Product catalog is temporarily unavailable.');setProducts([]);}}
-  finally{if(live)setLoading(false);}
- })();return()=>{live=false;};},[marketCountry,marketResolved]);
- const dynamicCategories=useMemo(()=>{
-  const discovered=[...products,...networkProducts]
-   .map(product=>String(product.category||'').trim())
-   .filter(category=>category&&category.toLocaleLowerCase()!=='other');
-  const categories=new Set(CATEGORIES.filter(category=>category!=='All'));
-  for(const category of discovered)categories.add(category);
-  return ['All',...Array.from(categories).sort((a,b)=>{
-   const ai=CATEGORIES.indexOf(a),bi=CATEGORIES.indexOf(b);
-   if(ai>0&&bi>0)return ai-bi;
-   if(ai>0)return -1;
-   if(bi>0)return 1;
-   return a.localeCompare(b);
-  })];
- },[products,networkProducts]);
- const partnerOptions=useMemo(()=>['All',...Array.from(new Set(products.map(p=>p.partner_name).filter(Boolean))).sort((a,b)=>a.localeCompare(b))],[products]);
- const filtered=useMemo(()=>{const q=normalizeSearch(query);const source=q.length>=2&&serverSearchTerm===query.trim()&&Array.isArray(serverSearchResults)?serverSearchResults:products;const rows=source.filter(p=>categoryMatches(p.category,category)&&(partnerFilter==='All'||p.partner_name===partnerFilter)&&(!q||[p.title,p.description,p.category,p.partner_name].some(v=>normalizeSearch(v).includes(q))));return rows.sort((a,b)=>sortBy==='az'?String(a.title||'').localeCompare(String(b.title||'')):new Date(b.created_at||0)-new Date(a.created_at||0));},[products,serverSearchResults,serverSearchTerm,category,partnerFilter,query,sortBy]);
- const visibleProducts=useMemo(()=>filtered.slice(0,visibleCount),[filtered,visibleCount]);
- useEffect(()=>{setVisibleCount(24);},[query,category,partnerFilter,sortBy,marketCountry]);
  useEffect(()=>{
-  const term=query.trim();
-  if(!marketResolved||loading||!marketCountry||term.length<2||filtered.length>0){
-   if(term.length<2||(filtered.length>0&&serverSearchTerm!==term)){setServerSearchResults(null);setServerSearchTerm('');}
-   setServerSearchLoading(false);
+  let live=true;
+  if(!marketResolved||!marketCountry)return;
+  if(initialMarketRef.current===marketCountry&&category==='All'&&partnerFilter==='All'&&sortBy==='newest'&&!query.trim()){
+   initialMarketRef.current='';
    return;
   }
-  if(serverSearchTerm===term&&Array.isArray(serverSearchResults)){setServerSearchLoading(false);return;}
   const controller=new AbortController();
-  setServerSearchLoading(true);
-  const debounce=setTimeout(async()=>{
-   try{
-    const response=await fetch('/api/smart-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:term,market:marketCountry}),signal:controller.signal});
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error||'Indexed catalog search is temporarily unavailable.');
-    if(!controller.signal.aborted){setServerSearchResults(Array.isArray(data.products)?data.products:[]);setServerSearchTerm(term);}
-   }catch{
-    if(!controller.signal.aborted){setServerSearchResults([]);setServerSearchTerm(term);}
-   }finally{if(!controller.signal.aborted)setServerSearchLoading(false);}
-  },180);
-  return()=>{clearTimeout(debounce);controller.abort();};
- },[query,marketCountry,marketResolved,loading,filtered.length,serverSearchTerm,serverSearchResults]);
+  const params=new URLSearchParams({country:marketCountry,limit:'24',sort:sortBy});
+  if(category!=='All')params.set('category',category);
+  if(partnerFilter!=='All')params.set('partner',partnerFilter);
+  if(query.trim().length>=2)params.set('q',query.trim());
+  setLoading(true);setError('');setVisibleCount(24);setNextCursor(null);setHasMore(false);
+  fetch('/api/storefront-products?'+params.toString(),{signal:controller.signal,cache:'no-store'})
+   .then(async response=>{
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(payload.error||'Product catalog is temporarily unavailable.');
+    if(!live)return;
+    const rows=Array.isArray(payload.products)?payload.products:[];
+    setProducts(rows);
+    setCatalogCategories(Array.isArray(payload.categories)&&payload.categories.length?payload.categories:catalogCategories);
+    setCatalogPartners(Array.isArray(payload.partners)&&payload.partners.length?payload.partners:catalogPartners);
+    setNextCursor(payload.next_cursor||null);setHasMore(payload.has_more===true);
+    setServerSearchResults(null);setServerSearchTerm('');setServerSearchLoading(false);
+    window.dataLayer=window.dataLayer||[];
+    window.dataLayer.push({event:'view_item_list',ecommerce:{item_list_id:'veltora_catalog_'+marketCountry.toLowerCase(),item_list_name:'Veltora Global Catalog - '+marketCountry,items:rows.slice(0,100).map((p,index)=>({item_id:String(p.id),item_name:p.title,item_category:p.category||'Featured',item_brand:p.partner_name||'Partner seller',index}))}});
+   })
+   .catch(error=>{if(live&&!controller.signal.aborted){setProducts([]);setError(error.message||'Product catalog is temporarily unavailable.');}})
+   .finally(()=>{if(live)setLoading(false);});
+  return()=>{live=false;controller.abort();};
+ },[marketCountry,marketResolved,category,partnerFilter,sortBy,query]);
  useEffect(()=>{
   const term=query.trim();
   if(!marketResolved||loading||!marketCountry||filtered.length>0||serverSearchLoading||(term.length>=2&&serverSearchTerm!==term)||(term.length<2&&category==='All')){
@@ -126,6 +103,24 @@ export default function Storefront(){
   },450);
   return()=>{clearTimeout(debounce);controller.abort();};
  },[query,category,marketCountry,marketResolved,filtered.length,loading,serverSearchLoading,serverSearchTerm]);
+ async function loadMoreProducts(){
+  if(!hasMore||!nextCursor||loadingMore)return;
+  setLoadingMore(true);
+  const params=new URLSearchParams({country:marketCountry,limit:'24',sort:sortBy,cursor:nextCursor});
+  if(category!=='All')params.set('category',category);
+  if(partnerFilter!=='All')params.set('partner',partnerFilter);
+  if(query.trim().length>=2)params.set('q',query.trim());
+  try{
+   const response=await fetch('/api/storefront-products?'+params.toString(),{cache:'no-store'});
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(payload.error||'Could not load more products.');
+   const rows=Array.isArray(payload.products)?payload.products:[];
+   setProducts(current=>[...current,...rows]);
+   setNextCursor(payload.next_cursor||null);setHasMore(payload.has_more===true);
+   setVisibleCount(count=>count+rows.length);
+  }catch(error){setError(error.message||'Could not load more products.');}
+  finally{setLoadingMore(false);}
+ }
  function submitSearch(event){
   event.preventDefault();
   document.getElementById('catalog-results')?.scrollIntoView({behavior:'smooth',block:'nearest'});
@@ -178,10 +173,10 @@ export default function Storefront(){
     <select aria-label="Filter by seller" value={partnerFilter} onChange={e=>setPartnerFilter(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">{partnerOptions.map(p=><option key={p} value={p}>{p==='All'?'All sellers':p}</option>)}</select>
     <select aria-label="Sort products" value={sortBy} onChange={e=>setSortBy(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"><option value="newest">Newest first</option><option value="az">Name A–Z</option></select>
     <button onClick={()=>{setQuery('');setCategory('All');setPartnerFilter('All');setSortBy('newest');}} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600">Clear filters</button>
-    <span aria-live="polite" className="ml-auto text-xs text-slate-500">{filtered.length} {filtered.length===1?"matching product":"matching products"}</span>
+    <span aria-live="polite" className="ml-auto text-xs text-slate-500">Showing {filtered.length} {filtered.length===1?"product":"products"}</span>
    </div>
    {loading?<div className="py-20 text-center text-sm text-slate-500">Loading catalog…</div>:error?<div className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">{error}</div>:filtered.length===0?<div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center sm:p-12"><p className="text-xl font-semibold tracking-tight text-slate-900">{products.length===0?(marketCountry?'No verified products are available for this market yet':'Choose a shopping market to begin'): 'No products match these filters'}</p><p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-500">{products.length===0?'Veltora lists products only when genuine seller details, destination links and country-specific availability can be checked. We are building the verified catalog; meanwhile, explore our independent shopping guides.':'Try another search or clear the filters. Search results update instantly as you type; connected partner-network checks run only when no verified catalog match is available.'}</p><div className="mt-5 flex flex-wrap justify-center gap-3"><button type="button" onClick={()=>{setQuery('');setCategory('All');setPartnerFilter('All');setSortBy('newest');}} className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700">Clear filters</button><a href="/guides" className="rounded-xl bg-[#2457e6] px-4 py-2.5 text-xs font-bold text-white">Read shopping guides</a></div></div>:<div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visibleProducts.map(p=><article key={p.id} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_12px_rgba(15,23,42,.035)] transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_12px_28px_rgba(15,23,42,.08)]"><div className="aspect-[4/3] overflow-hidden bg-slate-100"><img src={p.image_url||FALLBACK} alt={p.title} loading="lazy" decoding="async" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src=FALLBACK;}} className="h-full w-full object-cover transition duration-500 group-hover:scale-105"/></div><div className="p-5"><div className="flex items-center justify-between gap-2"><span className="rounded-full bg-indigo-50 px-3 py-1 text-[10px] font-bold text-indigo-700">{p.category||'Featured'}</span><span className="text-[10px] font-semibold text-slate-400">{p.partner_name||'Partner seller'}</span></div><h3 className="mt-3 text-lg font-extrabold"><a href={`/product/${p.id}?market=${marketCountry}`} className="transition hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">{p.title}</a></h3><p className="mt-2 min-h-10 text-sm leading-6 text-slate-500">{p.description||'View product details and current availability at the seller website.'}</p><div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4"><div><p className="text-xs font-bold text-slate-900">{displayMarketPrice(p)}</p><p className="mt-1 max-w-44 text-[10px] text-slate-400">{p.market_delivery_note||('Seller-verified availability · '+displayCountryName(marketCountry))}</p></div><button type="button" onClick={()=>{window.dataLayer=window.dataLayer||[];window.dataLayer.push({event:'select_item',ecommerce:{item_list_id:'veltora_catalog',item_list_name:'Veltora Global Catalog',items:[{item_id:String(p.id),item_name:p.title,item_category:p.category||'Featured',item_brand:p.partner_name||'Partner seller'}]}});setCheckoutProduct(p);}} className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-3 text-xs font-black text-white hover:bg-indigo-700">Order Now</button></div></div></article>)}</div>}
-   {!loading&&!error&&filtered.length>visibleCount&&<div className="mt-6 flex justify-center"><button type="button" onClick={()=>setVisibleCount(count=>count+24)} className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:border-slate-500">Load more products ({filtered.length-visibleCount} remaining)</button></div>}
+   {!loading&&!error&&hasMore&&<div className="mt-6 flex justify-center"><button type="button" onClick={loadMoreProducts} disabled={loadingMore} className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:border-slate-500 disabled:opacity-50">{loadingMore?'Loading…':'Load more products'}</button></div>}
   </section>
 {networkLoading&&<div className="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900" role="status">Checking approved partner networks (time-limited)…</div>}
    {networkError&&<div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="alert">{networkError}</div>}
