@@ -692,6 +692,7 @@ export async function POST(req){
      'Provider adapters are isolated; API connectivity never changes publisher approval.',
      'CJ batch: '+cjResult.status+'. Imported drafts: '+counts.imported+'. Skipped: '+counts.skipped+'.',
      'Feed page: '+Number(cjResult.page_offset||0)+'. Next page offset: '+Number(cjResult.next_offset||0)+'. More pages pending: '+(cjResult.has_more===true?'yes':'no')+'. Total feed records reported: '+Number(cjResult.total_feed_records||0)+'.',
+     'Current advertiser: '+String(cjResult.advertiser_name||cjResult.advertiser_id||'not selected')+'. Advertisers checked this run: '+Number(cjResult.advertisers_checked||0)+'. Provider offset limit reached: '+(cjResult.blocked===true?'yes — manual/search-API continuation required':'no')+'.',
      String(cjResult.message||''),
      '',
      'NETWORK STATUS',
