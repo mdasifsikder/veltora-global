@@ -22,7 +22,7 @@ Deploy Previews and GitHub CI are used to validate changes while Production publ
 1. Confirm the latest `main` commit has a successful GitHub CI run (`npm ci`, `npm test`, and `npm run build`).
 2. Confirm the matching Netlify Deploy Preview is ready and test the changed routes.
 3. Confirm the canonical Netlify production URL and environment variables are correct.
-4. Preserve the exact `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY` used by the existing encrypted Supabase credentials.
+4. Use the Supabase Vault-backed `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY` RPC; do not rotate or replace it casually. If an old ciphertext cannot be authenticated, re-enter all required provider fields before replacing that credential record.
 5. Preserve the exact `SUPABASE_CRON_SECRET` value that matches Supabase Vault. The existing Supabase Cron job must continue to call the canonical Netlify `/api/agent-run` endpoint.
 6. Verify Admin sign-in, protected Admin APIs, CJ API connectivity, country-specific storefront behavior, and affiliate click redirects.
 7. Publish one consolidated Production deploy after the owner-approved changes are ready and the free credit balance permits it.
