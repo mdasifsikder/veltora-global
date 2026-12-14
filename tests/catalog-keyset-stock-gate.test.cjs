@@ -25,4 +25,7 @@ test('provider-confirmed out-of-stock products are excluded from every public ca
   const count = (migration.match(/coalesce\(m\.stock_status, 'unknown'\) <> 'out_of_stock'/g) || []).length;
   assert.equal(count, 2, 'both the legacy and paged public RPC must exclude out-of-stock products');
   assert.match(migration, /stock_status and the country evidence remains current/);
+  assert.match(migration, /FROM PUBLIC, anon, authenticated/);
+  assert.match(migration, /TO service_role/);
+  assert.doesNotMatch(migration, /TO anon, authenticated, service_role/);
 });
