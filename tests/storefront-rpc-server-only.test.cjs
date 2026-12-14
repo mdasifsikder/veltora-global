@@ -17,7 +17,7 @@ test('public storefront routes invoke catalog RPCs only with the server-side ser
     assert.ok(!source.includes("from '../../../lib/supabase'"));
   }
   assert.ok(storefront.includes("db.rpc('get_verified_storefront_products_page'"));
-  assert.ok(search.includes("db.rpc('get_verified_storefront_products'"));
+  assert.ok(search.includes("db.rpc('get_verified_storefront_products_page'"));
 });
 
 test('existing and paginated storefront RPCs remain invoker-only and service-role only', () => {
