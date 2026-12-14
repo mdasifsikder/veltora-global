@@ -135,7 +135,6 @@ export default function Storefront(){
   (async()=>{
    try{
     const params=new URLSearchParams({country:marketCountry,cursor:nextCursor});
-    if(category!=='All')params.set('category',category);
     const response=await fetch('/api/storefront-products?'+params.toString(),{cache:'no-store'});
     const payload=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(payload.error||'More products could not be loaded.');
