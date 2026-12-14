@@ -1,4 +1,9 @@
 import { NextResponse } from 'next/server';
+import supportChatGuard from '../../../lib/support-chat-guard.cjs';
+
+const { createSupportChatRateLimiter, isSupportChatBodyWithinLimit } = supportChatGuard;
+const supportChatLimiter = createSupportChatRateLimiter();
+const MAX_BODY_BYTES = 12000;
 
 export const runtime = 'nodejs';
 
@@ -19,9 +24,29 @@ function cleanMessages(value) {
 
 export async function POST(request) {
   try {
-    const body = await request.json();
+    const rawBody = await request.text();
+    if (!isSupportChatBodyWithinLimit(rawBody, MAX_BODY_BYTES)) {
+      return NextResponse.json({ error: 'Your message is too large. Please shorten it and try again.' }, { status: 413 });
+    }
+    let body;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: 'Please send a valid JSON message.' }, { status: 400 });
+    }
     const messages = cleanMessages(body?.messages);
     if (!messages) return NextResponse.json({ error: 'Please send a valid message (up to 1,200 characters).' }, { status: 400 });
+
+    // Netlify supplies this server-derived client IP header. Unknown clients
+    // share a conservative fallback bucket rather than bypassing the limit.
+    const clientKey = request.headers.get('x-nf-client-connection-ip') || 'unknown';
+    const rate = supportChatLimiter.check(clientKey);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'Too many support messages were sent. Please wait a little and try again.' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+      );
+    }
 
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) {
