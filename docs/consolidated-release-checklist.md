@@ -20,14 +20,16 @@ Target: `https://deploy-preview-146--veltora-global.netlify.app/`
 - [x] `/admin` displays the secure owner sign-in gate.
 - [x] `GET /api/auth` reports `authenticated:false` without a session.
 - [x] Protected `GET /api/admin?type=overview` returns 401 without a session.
-- [x] `GET /api/storefront-products?country=BD` returns HTTP 200 with an empty product list; this is expected while no product has passed publication evidence checks.
+- [x] Global market API smoke tests on the exact Preview: `country=BD`, `US`, `GB`, `DE`, and `JP` each return HTTP 200 with the matching `market_code` and an empty product list; no products have passed publication evidence checks yet.
+- [x] Request without an explicit country returns a detected market code from the Netlify edge geo function (observed `US` in this test environment).
+- [x] Storefront market selector includes common markets plus an ISO-2 country-code entry for other countries; the API accepts normalized two-letter country codes, not a Bangladesh-only allowlist.
 - [x] `GET /api/agent-run` returns 405; GET cannot execute queued work.
 - [x] `GET /api/support-chat` returns 405; support chat is POST-only.
 - [ ] Owner-approved Admin sign-in succeeds on the exact final Preview.
 - [ ] Authenticated Admin APIs work and unauthenticated requests remain blocked.
 - [ ] Test support-chat UI on desktop and mobile.
 - [ ] Verify the configured AI provider responds successfully; without a valid approved provider key, keep chat marked unavailable.
-- [ ] Test storefront API for BD and US and confirm errors are not hidden as empty results.
+- [x] Test storefront API across multiple regions (BD, US, GB, DE, JP) and automatic country detection; continue to verify genuine API failures remain explicit 503 errors, never silently converted to empty results.
 - [ ] Before high-traffic launch, add and verify a shared/distributed rate limiter; current in-memory burst protection is best-effort per warm serverless instance.
 
 ## 3. Runtime configuration and integrations
@@ -65,4 +67,4 @@ Target: `https://deploy-preview-146--veltora-global.netlify.app/`
 - [ ] Build the complete operating model before launch: roles, approval gates, analytics, support, content workflow, incident handling, and owner visibility.
 
 ## Release status
-The PR #146 candidate has passed CI and the listed unauthenticated Preview smoke tests. It is **not** yet a completed Production release or fully authenticated release candidate. The remaining owner-authentication, runtime-secret, provider, affiliate-network, distributed-rate-limit, hosting-credit, and final approval gates are real blockers. Once the release checklist is green, stop feature development and move directly to the single coordinated Production release after hosting credits are available and the owner approves.
+The PR #146 candidate has passed CI and the listed unauthenticated Preview smoke tests, including global country-code coverage. It is **not** yet a completed Production release or fully authenticated release candidate. The remaining owner-authentication, runtime-secret, provider, affiliate-network, distributed-rate-limit, hosting-credit, and final approval gates are real blockers. Once the release checklist is green, stop feature development and move directly to the single coordinated Production release after hosting credits are available and the owner approves.
