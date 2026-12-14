@@ -30,11 +30,13 @@ export async function GET(req) {
     const page = Math.max(1, Math.min(100000, Number.parseInt(new URL(req.url).searchParams.get('page') || '1', 10) || 1));
     const pageSize = Math.max(1, Math.min(100, Number.parseInt(new URL(req.url).searchParams.get('page_size') || '100', 10) || 100));
     const from = (page - 1) * pageSize;
-    const { data, error, count } = await db.from('products')
+    const query = String(new URL(req.url).searchParams.get('q') || '').trim().slice(0, 100);
+    let productQuery = db.from('products')
       .select('*', { count: 'exact' })
       .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .range(from, from + pageSize - 1);
+      .order('id', { ascending: false });
+    if (query.length >= 2) productQuery = productQuery.textSearch('search_vector', query, { type: 'websearch', config: 'simple' });
+    const { data, error, count } = await productQuery.range(from, from + pageSize - 1);
     if (error) return fail(error.message, 500);
     return NextResponse.json({
       products: data || [],
