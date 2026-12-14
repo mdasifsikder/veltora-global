@@ -41,13 +41,13 @@ The connected Production project reports **26 applied migrations**. Their exact 
 - `20261204161746_initial_schema_baseline.sql` is a repository-only baseline for pre-history schema objects; its version is not present in Production history. It must not be replayed against Production.
 - Two migrations are pending and intentionally not applied to Production:
   - `20261214100000_add_consumer_psychology_agent.sql` — seeds the draft-only specialist from PR #145.
-  - `20261215120000_enforce_affiliate_only_product_mode.sql` — sets the database default to affiliate, makes mode non-null, and rejects non-affiliate mode values.
+  - `20261214120000_enforce_affiliate_only_product_mode.sql` — sets the database default to affiliate, makes mode non-null, and rejects non-affiliate mode values.
 
 ## Affiliate-only catalog audit
 
 A data-only update changed all 53 existing product rows from legacy dropshipping mode to `affiliate`. A subsequent verification query confirmed: 53 total rows, 53 affiliate mode, 0 dropshipping mode, 0 NULL mode, 0 published products, and 0 verified tracking links. This was a data correction, not a schema migration.
 
-The pending `20261215120000` migration codifies the affiliate-only rule at the database level. The owner-save and both CJ import code paths on this branch also explicitly write `mode = 'affiliate'`; all CJ imports remain unpublished drafts. Do not publish products until the trusted tracking-link and country-specific availability evidence gates pass.
+The pending `20261214120000` migration codifies the affiliate-only rule at the database level. The owner-save and both CJ import code paths on this branch also explicitly write `mode = 'affiliate'`; all CJ imports remain unpublished drafts. Do not publish products until the trusted tracking-link and country-specific availability evidence gates pass.
 
 ## Storefront RPC security and release order
 
