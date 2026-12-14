@@ -5,8 +5,6 @@ import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
 import { discoverCjAdvertiserProspects, listCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
 import { buildCjProspectSummary } from '../../../lib/cj-prospect-report.cjs';
-import optionalProviderTask from '../../../lib/optional-provider-task.cjs';
-const { runOptionalProviderTask } = optionalProviderTask;
 import { syncCjCommissions } from '../../../lib/server-cj-commissions';
 import cjStock from '../../../lib/cj-stock-normalizer.cjs';
 const { normalizeCjStockStatus, normalizeCjMarketCodes, isCjProductDeleted } = cjStock;
@@ -17,7 +15,7 @@ import agentRouting from '../../../lib/agent-routing.cjs';
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import catalogRegistry from '../../../lib/catalog-network-registry.cjs';
-const { planProviderRuns, safeProviderError } = catalogRegistry;
+const { planProviderRuns } = catalogRegistry;
 const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
 
@@ -666,12 +664,13 @@ export async function POST(req){
     const cjPlan=ready.find(item=>item.networkKey==='cj');
     let cjResult={status:'not_run',imported:0,skipped:0,message:'CJ adapter was not eligible for this run.'};
     if(cjPlan){
-     const attempt=await runOptionalProviderTask(()=>syncJoinedCjDrafts(db));
-     cjResult=attempt.ok?attempt.result:{status:'error',...safeProviderError({name:attempt.errorName,code:attempt.errorCode}),imported:0,skipped:0,message:'CJ adapter failed safely; the next scheduled run can retry.'};
+     // Let provider failures reach the durable task retry policy. Do not convert
+     // transient API errors into a successful task that silently stops retrying.
+     cjResult=await syncJoinedCjDrafts(db);
     }
     const counts={ready:ready.length,imported:Number(cjResult.imported||0),skipped:Number(cjResult.skipped||0)};
     const report=plans.map(item=>'['+item.networkKey+' · '+item.status+'] '+item.displayName+' — '+item.reason).join('\n');
-    status=cjResult.status==='error'?'failed':'completed';
+    status='completed';
     result=[
      'VELTORA AI CATALOG & AFFILIATE NETWORK INGESTION REPORT',
      'Network accounts inspected: '+plans.length+'. Ready adapters: '+counts.ready+'.',
