@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const worker = fs.readFileSync(require.resolve('../app/api/agent-run/route.js'), 'utf8');
-const migration = fs.readFileSync(require.resolve('../supabase/migrations/20261215100000_catalog_ingestion_agent.sql'), 'utf8');
+const migration = fs.readFileSync(require.resolve('../supabase/migrations/20261214173913_catalog_ingestion_agent.sql'), 'utf8');
 
 test('catalog ingestion agent is scheduled and registered as a supported worker', () => {
   assert.match(worker, /id:'catalog-ingestion-agent',title:'Daily Multi-Network Product Ingestion/);
