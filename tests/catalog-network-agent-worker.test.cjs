@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const worker = fs.readFileSync(require.resolve('../app/api/agent-run/route.js'), 'utf8');
+const registry = fs.readFileSync(require.resolve('../lib/catalog-network-registry.cjs'), 'utf8');
 const migration = fs.readFileSync(require.resolve('../supabase/migrations/20261214173913_catalog_ingestion_agent.sql'), 'utf8');
 
 test('catalog ingestion agent is scheduled and registered as a supported worker', () => {
@@ -10,6 +11,15 @@ test('catalog ingestion agent is scheduled and registered as a supported worker'
   assert.match(worker, /'catalog-ingestion-agent','analytics-agent'/);
   assert.match(worker, /agentId==='catalog-ingestion-agent'/);
   assert.match(migration, /'catalog-ingestion-agent', 'AI Catalog & Network Ingestion Agent', true, 'ready'/);
+});
+
+test('all registered affiliate networks are represented without pretending pending adapters are ready', () => {
+  assert.match(registry, /daraz_bd: \{ displayName: 'Daraz Bangladesh',[^}]+ready: false/);
+  assert.match(registry, /impact: \{ displayName: 'impact.com',[^}]+ready: false/);
+  assert.match(registry, /awin: \{ displayName: 'Awin',[^}]+ready: false/);
+  assert.match(registry, /amazon_associates:[^}]+ready: false/);
+  assert.match(registry, /ebay_partner_network:[^}]+ready: false/);
+  assert.match(registry, /rakuten_advertising:[^}]+ready: false/);
 });
 
 test('central agent checks approval, credentials and adapter readiness before network calls', () => {
