@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '../app/page.js'), 'utf8');
+const catalogRoute = fs.readFileSync(path.join(__dirname, '../app/api/storefront-products/route.js'), 'utf8');
 
 test('storefront categories are discovered from real catalog and network product data', () => {
   assert.match(source, /const dynamicCategories=useMemo\(\(\)=>\{/);
@@ -30,5 +31,5 @@ test('empty and generic Other values do not create misleading category chips', (
 
 test('complete market category facets come from the server, not only the loaded product page', () => {
   assert.match(source, /setServerCategories\(Array\.isArray\(payload\.categories\)/);
-  assert.match(source, /get_verified_storefront_categories/);
+  assert.match(catalogRoute, /get_verified_storefront_categories/);
 });
