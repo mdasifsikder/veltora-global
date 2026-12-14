@@ -44,3 +44,15 @@ test('CJ network discovery reads provider stock state but keeps unverified match
   assert.match(cjSearch, /purchase_enabled: false/);
   assert.match(cjSearch, /network_stock_source: 'cj'/);
 });
+
+test('storefront exposes all 249 unique ISO country and territory choices', () => {
+  const match = page.match(/const COUNTRY_CODES='([^']+)'/);
+  assert.ok(match, 'country list must be present');
+  const codes = match[1].split(' ');
+  assert.equal(codes.length, 249);
+  assert.equal(new Set(codes).size, 249);
+  assert.ok(codes.every(code => /^[A-Z]{2}$/.test(code)));
+  for (const code of ['BD', 'US', 'GB', 'JP', 'DE', 'NG', 'BR', 'IN', 'AE', 'ZA', 'SG', 'CA']) {
+    assert.ok(codes.includes(code), 'missing country code: ' + code);
+  }
+});
