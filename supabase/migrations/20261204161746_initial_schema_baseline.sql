@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS public.products (
   selling_price numeric NOT NULL,
   image_url text,
   supplier_url text,
-  mode text DEFAULT 'dropshipping',
+  mode text NOT NULL DEFAULT 'affiliate',
   affiliate_link text,
   created_at timestamptz DEFAULT now(),
   affiliate_url text,
