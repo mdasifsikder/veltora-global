@@ -19,8 +19,8 @@ API connectivity never changes publisher approval. Imported records remain draft
 
 | Network | Registry state | Notes |
 | --- | --- | --- |
-| CJ Affiliate | Connected-adapter path | Uses the existing verified publisher/program workflow. Product feed pages are partitioned by joined advertiser and checkpointed. |
-| impact.com | Adapter pending | Marketplace access or a direct brand relationship does not itself prove API access or program approval. |
+| CJ Affiliate | Adapter implemented; account blocked | The CJ worker adapter is implemented, but the production credential record currently reports `error`; a valid reconnected credential and encryption key are required before calls can run. |
+| Daraz Bangladesh | Adapter pending | Requires an approved publisher account and an official supported feed/API contract. |\n| impact.com | Adapter pending | Marketplace access or a direct brand relationship does not itself prove API access or program approval. |
 | Awin | Adapter pending | Requires its official publisher API/feed contract and a successful credential test. |
 | Amazon Associates | Adapter pending | Requires the appropriate account approval and official API eligibility. |
 | eBay Partner Network | Adapter pending | Requires provider-issued credentials and an approved partner account. |
@@ -45,4 +45,4 @@ Additional networks can be added through the same registry and normalized adapte
 
 ## Operational dependencies
 
-The new migration must be reconciled and applied before the worker can use the checkpoint table. The code is prepared on the release candidate branch only. Do not enable a provider in production until its adapter passes the shared tests and a real end-to-end smoke test.
+The new migration must be reconciled against the remote migration history before it is applied. Current production checks show the checkpoint table and agent setting are absent. The five-minute Supabase Cron job exists, but the `SUPABASE_CRON_SECRET` is missing from Vault; the matching Netlify secret exists, so the two sides cannot currently authenticate each other. The affiliate encryption key is also absent from both Netlify and Vault, while the existing CJ credential row is in `error` state. Do not rotate or overwrite the encryption key blindly: the original encrypted credential cannot be recovered without the original key. The code is prepared on the release candidate branch only. Do not enable a provider in production until its adapter passes the shared tests and a real end-to-end smoke test.
