@@ -36,6 +36,11 @@ test('global country support is based on valid ISO alpha-2 codes, not a four-cou
 
 test('out-of-stock products are hidden and inventory freshness is time bounded', () => {
   assert.ok(migration.includes("inventory_status <> 'out_of_stock'"));
+  assert.ok(migration.includes('CREATE TABLE IF NOT EXISTS public.product_categories'));
+  assert.ok(migration.includes('category_id uuid'));
+  assert.ok(migration.includes('products_sync_category_reference'));
+  assert.ok(migration.includes('catalog_category_slug'));
+  assert.ok(migration.includes('product_categories_parent_active_sort_idx'));
   assert.ok(migration.includes("inventory_expires_at > now()"));
   assert.ok(migration.includes("inventory_status IN ('unknown', 'in_stock', 'out_of_stock')"));
 });
