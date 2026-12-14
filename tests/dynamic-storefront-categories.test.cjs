@@ -9,13 +9,13 @@ const catalogRoute = fs.readFileSync(path.join(__dirname, '../app/api/storefront
 test('storefront categories are discovered from real catalog and network product data', () => {
   assert.match(source, /const dynamicCategories=useMemo\(\(\)=>\{/);
   assert.match(source, /\[\.\.\.serverCategories,\.\.\.products\.map\(product=>product\.category\),\.\.\.networkProducts\.map\(product=>product\.category\)\]/);
-  assert.ok(source.includes("String(product.category||'').split(/[>/]"));
+  assert.ok(source.includes(".flatMap(value=>String(value||'').split(/[>/]"));
   assert.match(source, /categories\.add\(category\)/);
   assert.match(source, /\[products,networkProducts,serverCategories\]/);
 });
 
 test('hierarchical category paths expose their parent and child segments', () => {
-  assert.ok(source.includes(".flatMap(product=>String(product.category||'').split(/[>/]"));
+  assert.ok(source.includes(".flatMap(value=>String(value||'').split(/[>/]"));
   assert.match(source, /categoryMatches\(p\.category,category\)/);
 });
 
