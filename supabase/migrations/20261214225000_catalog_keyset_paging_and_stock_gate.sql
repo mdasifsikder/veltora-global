@@ -1,5 +1,6 @@
--- Add the provider stock fields explicitly. The live schema currently has these
--- fields from an earlier manual change; IF NOT EXISTS keeps fresh environments safe.
+-- Large-catalog keyset paging, country-specific category facets, and provider stock gates.
+-- Prepared on the release branch only. Reconcile Supabase migration history before applying.
+
 ALTER TABLE public.product_market_availability
   ADD COLUMN IF NOT EXISTS stock_status text NOT NULL DEFAULT 'unknown',
   ADD COLUMN IF NOT EXISTS stock_quantity integer,
@@ -29,8 +30,6 @@ COMMENT ON COLUMN public.product_market_availability.stock_status IS
 COMMENT ON COLUMN public.product_market_availability.stock_expires_at IS
   'Expiry of the latest provider stock observation; stale positive stock is not displayed.';
 
--- Cursor-based public catalog paging for large multi-market inventories.
--- Prepared on the release branch only; reconcile migration history before applying to any database.
 CREATE INDEX IF NOT EXISTS products_published_created_id_idx
   ON public.products (created_at DESC, id DESC)
   WHERE is_published = true;
@@ -38,6 +37,9 @@ CREATE INDEX IF NOT EXISTS products_published_created_id_idx
 CREATE INDEX IF NOT EXISTS product_market_available_stock_idx
   ON public.product_market_availability (country_code, stock_status, stock_checked_at DESC, product_id)
   WHERE availability_status = 'available';
+
+CREATE INDEX IF NOT EXISTS products_category_path_idx
+  ON public.products (category);
 
 CREATE OR REPLACE FUNCTION public.get_verified_storefront_products(
   p_country_code text,
@@ -149,9 +151,6 @@ AS $function$
   LIMIT least(greatest(coalesce(p_limit, 25), 1), 100);
 $function$;
 
-CREATE INDEX IF NOT EXISTS products_category_path_idx
-  ON public.products (category);
-
 CREATE OR REPLACE FUNCTION public.get_verified_storefront_categories(
   p_country_code text
 )
@@ -166,16 +165,7 @@ AS $function$
     SELECT p.id, p.category
     FROM public.products AS p
     INNER JOIN public.product_market_availability AS m ON m.product_id = p.id
-    WHERE upper(btrim(coalesce(p_country_code, ''))) ~ '^[A-Z]{2}
-REVOKE ALL ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid, text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_verified_storefront_categories(text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products(text, text, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_verified_storefront_categories(text) TO service_role;
-
-COMMENT ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid, text) IS
-  'Keyset-paginated verified storefront catalog. A provider-confirmed out-of-stock item is hidden; it can reappear after a trusted stock sync changes stock_status and the country evidence remains current.';
-
+    WHERE upper(btrim(coalesce(p_country_code, ''))) ~ '^[A-Z]{2}$'
       AND m.country_code = upper(btrim(p_country_code))
       AND p.is_published = true
       AND p.affiliate_url ~* '^https://'
@@ -186,14 +176,7 @@ COMMENT ON FUNCTION public.get_verified_storefront_products_page(text, text, int
       AND coalesce(m.stock_status, 'unknown') <> 'out_of_stock'
       AND (coalesce(m.stock_status, 'unknown') IN ('unknown', 'not_provided')
         OR (m.stock_expires_at IS NOT NULL AND m.stock_expires_at > now()))
-      AND m.currency ~ '^[A-Z]{3}
-REVOKE ALL ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products(text, text, integer) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid, text) TO service_role;
-
-COMMENT ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid, text) IS
-  'Keyset-paginated verified storefront catalog. A provider-confirmed out-of-stock item is hidden; it can reappear after a trusted stock sync changes stock_status and the country evidence remains current.';
-
+      AND m.currency ~ '^[A-Z]{3}$'
       AND m.merchant_destination_url ~* '^https://'
       AND m.evidence_url ~* '^https://'
       AND m.evidence_type IN ('merchant_page', 'merchant_api', 'merchant_terms', 'network_api', 'owner_verified')
@@ -223,8 +206,10 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.get_verified_storefront_products(text, text, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_verified_storefront_categories(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products(text, text, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_verified_storefront_categories(text) TO service_role;
 
 COMMENT ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid, text) IS
-  'Keyset-paginated verified storefront catalog. A provider-confirmed out-of-stock item is hidden; it can reappear after a trusted stock sync changes stock_status and the country evidence remains current.';
+  'Keyset-paginated verified storefront catalog with exact category-segment filtering. Out-of-stock and stale positive stock are excluded.';
