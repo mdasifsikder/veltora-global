@@ -72,8 +72,8 @@ test('global catalog pagination and inventory migration is additive and keeps st
   const migration = fs.readFileSync(path.join(migrationsDir, '20261214143000_global_catalog_pagination_inventory.sql'), 'utf8');
   assert.match(migration, /ADD COLUMN IF NOT EXISTS inventory_status text NOT NULL DEFAULT 'unknown'/i);
   assert.match(migration, /get_verified_storefront_products_page/);
-  assert.match(migration, /REVOKE ALL[\\s\\S]*FROM PUBLIC, anon, authenticated/i);
-  assert.match(migration, /GRANT EXECUTE[\\s\\S]*TO service_role/i);
+  assert.match(migration, /REVOKE ALL[\s\S]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(migration, /GRANT EXECUTE[\s\S]*TO service_role/i);
   assert.match(migration, /inventory_status <> 'out_of_stock'/);
 });
 
