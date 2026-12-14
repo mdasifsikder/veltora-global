@@ -41,6 +41,9 @@ CREATE INDEX IF NOT EXISTS product_market_available_stock_idx
 CREATE INDEX IF NOT EXISTS products_category_path_idx
   ON public.products (category);
 
+CREATE INDEX IF NOT EXISTS products_category_segments_gin_idx
+  ON public.products USING GIN (regexp_split_to_array(coalesce(category, ''), '\s*[>/]\s*'));
+
 CREATE OR REPLACE FUNCTION public.get_verified_storefront_products(
   p_country_code text,
   p_query text DEFAULT NULL,
