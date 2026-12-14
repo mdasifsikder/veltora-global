@@ -31,6 +31,7 @@ Additional networks can be added through the same registry and normalized adapte
 ## Resumable work
 
 - CJ Shopping Product Feed pages use a bounded batch of 100.
+- The current joined-advertiser lookup reads one provider page of up to 100 advertisers; advertiser-lookup pagination remains a follow-up before claiming exhaustive discovery across every CJ advertiser.
 - Pagination is stored in `affiliate_network_sync_state` by network account.
 - The worker processes one task per scheduled invocation and resumes only while a feed checkpoint indicates more pages.
 - A page is idempotent: provider product identifiers are retained and duplicate inserts are skipped.
