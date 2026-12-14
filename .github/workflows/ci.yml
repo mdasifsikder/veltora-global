@@ -5,7 +5,7 @@ on:
     branches:
       - main
       - fix/admin-login-single-load
-      - audit/veltora-readonly-review
+      - audit/**
       - feature/marketing-autopilot-ad-banner
 jobs:
   build:
