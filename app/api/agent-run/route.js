@@ -120,7 +120,7 @@ function cjXmlValue(block,tag){
 async function syncCjProductMarketState(db, productId, product) {
  const stockStatus=normalizeCjStockStatus(product?.availability);
  const countries=normalizeCjMarketCodes(product);
- const hasCountrySignals=product?.serviceableAreas!=null||Boolean(product?.targetCountry);
+ const hasCountrySignals=countries.length>0;
  const now=new Date();
  const nowIso=now.toISOString();
  const evidenceExpiry=new Date(now.getTime()+30*24*60*60*1000).toISOString();
@@ -152,7 +152,7 @@ async function syncCjProductMarketState(db, productId, product) {
   const current=existing.get(country);
   if(current){
    const update={};
-   if(stockStatus&&(current.stock_source==='cj'||current.stock_source==='unknown')){
+   if(stockStatus&&(current.stock_source==='cj'||current.stock_source==='unknown'||!current.stock_source)){
     update.stock_status=stockStatus;update.stock_source='cj';
     update.stock_checked_at=nowIso;update.stock_expires_at=stockExpiry;
    }
@@ -180,6 +180,17 @@ async function syncCjProductMarketState(db, productId, product) {
    });
    if(error&&error.code!=='23505')throw error;
    countriesUpdated++;
+  }
+ }
+ if(stockStatus){
+  for(const [country,row] of existing){
+   if(!countries.includes(country)&&(row.stock_source==='cj'||row.stock_source==='unknown'||!row.stock_source)){
+    const {error}=await db.from('product_market_availability').update({
+     stock_status:stockStatus,stock_source:'cj',stock_checked_at:nowIso,stock_expires_at:stockExpiry,updated_at:nowIso
+    }).eq('product_id',productId).eq('country_code',country);
+    if(error)throw error;
+    countriesUpdated++;
+   }
   }
  }
  if(hasCountrySignals){
