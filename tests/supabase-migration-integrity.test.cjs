@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const migrationsDir = path.join(root, 'supabase', 'migrations');
+const archiveDir = path.join(root, 'supabase', 'migrations_archive');
 const files = fs.readdirSync(migrationsDir).filter(name => name.endsWith('.sql')).sort();
 const versions = files.map(name => name.split('_')[0]);
 const productionAppliedVersions = [
@@ -18,9 +19,8 @@ const productionAppliedVersions = [
   '20261212135616','20261213100851'
 ];
 
-test('active migration filenames exactly represent the verified Production history and pending migrations', () => {
+test('active migration filenames exactly represent Production history plus reviewed pending migrations', () => {
   const expected = [
-    '20261204161746', // repository-only baseline; not applied remotely
     ...productionAppliedVersions,
     '20261214100000', // pending Consumer Psychology Agent seed
     '20261214120000'  // pending affiliate-only product mode constraint
@@ -43,8 +43,10 @@ test('all three recovered remote storefront RPC migrations preserve their exact 
   assert.match(resecure, /GRANT EXECUTE[\s\S]*TO service_role/i);
 });
 
-test('baseline is idempotent and includes pre-history schema objects required by later migrations', () => {
-  const baseline = fs.readFileSync(path.join(migrationsDir, '20261204161746_initial_schema_baseline.sql'), 'utf8');
+test('unapplied repository reconstruction baseline is archived, not an active Production migration', () => {
+  const baselinePath = path.join(archiveDir, '20261204161746_initial_schema_baseline.sql');
+  const baseline = fs.readFileSync(baselinePath, 'utf8');
+  assert.ok(!files.some(name => name.startsWith('20261204161746_')));
   for (const required of [
     'CREATE TABLE IF NOT EXISTS public.products',
     'CREATE TABLE IF NOT EXISTS public.orders',
@@ -60,9 +62,8 @@ test('baseline is idempotent and includes pre-history schema objects required by
 });
 
 test('legacy SQL archive is outside the active migration directory', () => {
-  const archive = path.join(root, 'supabase', 'migrations_archive');
-  assert.ok(fs.existsSync(archive));
-  assert.ok(fs.existsSync(path.join(archive, 'README.md')));
+  assert.ok(fs.existsSync(archiveDir));
+  assert.ok(fs.existsSync(path.join(archiveDir, 'README.md')));
   assert.ok(!files.some(name => name.includes('legacy-local-')));
 });
 
