@@ -1,0 +1,192 @@
+-- Large-catalog pagination and provider-reported stock state.
+-- Additive only: existing product/market rows and affiliate links are preserved.
+
+ALTER TABLE public.product_market_availability
+  ADD COLUMN IF NOT EXISTS inventory_status text NOT NULL DEFAULT 'unknown',
+  ADD COLUMN IF NOT EXISTS inventory_source text NOT NULL DEFAULT 'manual',
+  ADD COLUMN IF NOT EXISTS inventory_checked_at timestamptz,
+  ADD COLUMN IF NOT EXISTS inventory_expires_at timestamptz;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.product_market_availability'::regclass
+      AND conname = 'product_market_inventory_status_check'
+  ) THEN
+    ALTER TABLE public.product_market_availability
+      ADD CONSTRAINT product_market_inventory_status_check
+      CHECK (inventory_status IN ('unknown', 'in_stock', 'out_of_stock'));
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.product_market_availability'::regclass
+      AND conname = 'product_market_inventory_source_check'
+  ) THEN
+    ALTER TABLE public.product_market_availability
+      ADD CONSTRAINT product_market_inventory_source_check
+      CHECK (inventory_source IN ('manual', 'merchant_api', 'affiliate_network_api', 'merchant_webhook'));
+  END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS products_published_category_created_id_idx
+  ON public.products (category, created_at DESC, id DESC)
+  WHERE is_published = true;
+
+CREATE INDEX IF NOT EXISTS products_published_partner_created_id_idx
+  ON public.products (partner_name, created_at DESC, id DESC)
+  WHERE is_published = true;
+
+CREATE INDEX IF NOT EXISTS product_market_country_available_inventory_idx
+  ON public.product_market_availability (country_code, availability_status, inventory_status, verified_at DESC, product_id);
+
+CREATE OR REPLACE FUNCTION public.get_verified_storefront_products_page(
+  p_country_code text,
+  p_query text DEFAULT NULL,
+  p_category text DEFAULT NULL,
+  p_partner_name text DEFAULT NULL,
+  p_sort text DEFAULT 'newest',
+  p_cursor_created_at timestamptz DEFAULT NULL,
+  p_cursor_id uuid DEFAULT NULL,
+  p_cursor_title text DEFAULT NULL,
+  p_limit integer DEFAULT 24
+)
+RETURNS TABLE (
+  id uuid,
+  title text,
+  description text,
+  category text,
+  image_url text,
+  partner_name text,
+  is_published boolean,
+  created_at timestamptz,
+  affiliate_url text,
+  checkout_url text,
+  checkout_embed_enabled boolean,
+  market_currency text,
+  market_price numeric,
+  market_delivery_note text,
+  market_verified_at timestamptz
+)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public, pg_temp
+SET statement_timeout = '4s'
+AS $function$
+  SELECT
+    p.id,
+    p.title,
+    p.description,
+    p.category,
+    p.image_url,
+    p.partner_name,
+    p.is_published,
+    p.created_at,
+    m.merchant_destination_url AS affiliate_url,
+    m.checkout_url,
+    m.checkout_embed_enabled,
+    m.currency AS market_currency,
+    m.local_price AS market_price,
+    m.delivery_note AS market_delivery_note,
+    m.verified_at AS market_verified_at
+  FROM public.products AS p
+  INNER JOIN public.product_market_availability AS m
+    ON m.product_id = p.id
+  WHERE upper(btrim(coalesce(p_country_code, ''))) ~ '^[A-Z]{2}$'
+    AND m.country_code = upper(btrim(p_country_code))
+    AND p.is_published = true
+    AND p.affiliate_url ~* '^https://'
+    AND p.link_verified_at IS NOT NULL
+    AND p.link_verified_at <= now()
+    AND p.affiliate_url <> m.merchant_destination_url
+    AND m.availability_status = 'available'
+    AND m.currency ~ '^[A-Z]{3}$'
+    AND m.merchant_destination_url ~* '^https://'
+    AND m.evidence_url ~* '^https://'
+    AND m.evidence_type IN ('merchant_page', 'merchant_api', 'merchant_terms', 'network_api', 'owner_verified')
+    AND m.verified_at IS NOT NULL
+    AND m.verified_at <= now()
+    AND m.verified_at >= now() - interval '30 days'
+    AND (m.expires_at IS NULL OR m.expires_at > now())
+    AND (m.inventory_status <> 'out_of_stock')
+    AND (m.inventory_status <> 'in_stock' OR m.inventory_expires_at IS NULL OR m.inventory_expires_at > now())
+    AND (m.checkout_embed_enabled = false OR m.checkout_url ~* '^https://')
+    AND (nullif(btrim(coalesce(p_query, '')), '') IS NULL
+      OR p.search_vector @@ websearch_to_tsquery('simple', left(btrim(p_query), 100)))
+    AND (nullif(btrim(coalesce(p_category, '')), '') IS NULL OR p.category = btrim(p_category))
+    AND (nullif(btrim(coalesce(p_partner_name, '')), '') IS NULL OR p.partner_name = btrim(p_partner_name))
+    AND (
+      (p_sort = 'az' AND (
+        p_cursor_title IS NULL OR (lower(p.title), p.id) > (lower(p_cursor_title), p_cursor_id)
+      ))
+      OR
+      (p_sort <> 'az' AND (
+        p_cursor_created_at IS NULL OR (coalesce(p.created_at, 'epoch'::timestamptz), p.id) < (p_cursor_created_at, p_cursor_id)
+      ))
+    )
+  ORDER BY
+    CASE WHEN p_sort = 'az' THEN lower(p.title) END ASC NULLS LAST,
+    CASE WHEN p_sort <> 'az' THEN p.created_at END DESC NULLS LAST,
+    CASE WHEN p_sort = 'az' THEN p.id END ASC,
+    CASE WHEN p_sort <> 'az' THEN p.id END DESC
+  LIMIT least(greatest(coalesce(p_limit, 24), 1), 49);
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_verified_storefront_products_page(text, text, text, text, text, timestamptz, uuid, text, integer)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products_page(text, text, text, text, text, timestamptz, uuid, text, integer)
+  TO service_role;
+
+CREATE OR REPLACE FUNCTION public.get_verified_storefront_facets(p_country_code text)
+RETURNS TABLE(categories text[], partners text[])
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public, pg_temp
+SET statement_timeout = '4s'
+AS $function$
+  WITH eligible AS (
+    SELECT
+      coalesce(nullif(btrim(p.category), ''), 'Other') AS category,
+      coalesce(nullif(btrim(p.partner_name), ''), 'Partner seller') AS partner_name
+    FROM public.products AS p
+    INNER JOIN public.product_market_availability AS m ON m.product_id = p.id
+    WHERE upper(btrim(coalesce(p_country_code, ''))) ~ '^[A-Z]{2}$'
+      AND m.country_code = upper(btrim(p_country_code))
+      AND p.is_published = true
+      AND p.affiliate_url ~* '^https://'
+      AND p.link_verified_at IS NOT NULL
+      AND p.link_verified_at <= now()
+      AND p.affiliate_url <> m.merchant_destination_url
+      AND m.availability_status = 'available'
+      AND m.currency ~ '^[A-Z]{3}$'
+      AND m.merchant_destination_url ~* '^https://'
+      AND m.evidence_url ~* '^https://'
+      AND m.evidence_type IN ('merchant_page', 'merchant_api', 'merchant_terms', 'network_api', 'owner_verified')
+      AND m.verified_at IS NOT NULL
+      AND m.verified_at <= now()
+      AND m.verified_at >= now() - interval '30 days'
+      AND (m.expires_at IS NULL OR m.expires_at > now())
+      AND m.inventory_status <> 'out_of_stock'
+      AND (m.inventory_status <> 'in_stock' OR m.inventory_expires_at IS NULL OR m.inventory_expires_at > now())
+  ), category_rows AS (
+    SELECT category, count(*) AS total FROM eligible GROUP BY category
+  ), partner_rows AS (
+    SELECT partner_name, count(*) AS total FROM eligible GROUP BY partner_name
+  )
+  SELECT
+    coalesce((SELECT array_agg(category ORDER BY category) FROM (SELECT category FROM category_rows ORDER BY total DESC, category LIMIT 100) c), ARRAY[]::text[]),
+    coalesce((SELECT array_agg(partner_name ORDER BY partner_name) FROM (SELECT partner_name FROM partner_rows ORDER BY total DESC, partner_name LIMIT 200) p), ARRAY[]::text[]);
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_verified_storefront_facets(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_verified_storefront_facets(text) TO service_role;
+
+COMMENT ON FUNCTION public.get_verified_storefront_products_page(text, text, text, text, text, timestamptz, uuid, text, integer) IS
+  'Keyset-paginated global storefront catalog. Returns only published products with verified affiliate tracking and current country-specific merchant evidence; explicit provider-reported out-of-stock items are excluded.';
+COMMENT ON FUNCTION public.get_verified_storefront_facets(text) IS
+  'Returns category and seller filters for the currently eligible country-specific storefront catalog.';
+COMMENT ON COLUMN public.product_market_availability.inventory_status IS
+  'Provider-reported inventory state. Out-of-stock hides a product immediately; in-stock state is time-bounded. Unknown never proves stock.';
