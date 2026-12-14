@@ -34,7 +34,7 @@ function decodeCursor(value) {
     const createdAt = new Date(decoded?.created_at);
     const id = String(decoded?.id || '');
     if (!Number.isFinite(createdAt.getTime()) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return undefined;
-    return { created_at: createdAt.toISOString(), id };
+    return { created_at: String(decoded.created_at), id };
   } catch {
     return undefined;
   }
