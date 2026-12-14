@@ -63,7 +63,7 @@ export default function Storefront(){
  })();return()=>{live=false;};},[marketCountry,marketResolved]);
  const dynamicCategories=useMemo(()=>{
   const discovered=[...products,...networkProducts]
-   .map(product=>String(product.category||'').trim())
+   .flatMap(product=>String(product.category||'').split(/[>/]/).map(part=>part.trim()))
    .filter(category=>category&&category.toLocaleLowerCase()!=='other');
   const categories=new Set(CATEGORIES.filter(category=>category!=='All'));
   for(const category of discovered)categories.add(category);
