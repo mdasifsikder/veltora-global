@@ -169,7 +169,7 @@ export async function POST(req) {
       const input = body.category || {};
       const name = String(input.name || '').trim().slice(0, 100);
       if (name.length < 2) return fail('Category name must contain at least two characters.');
-      const slug = name.normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
+      const slug = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
       if (!slug) return fail('Category name must contain letters or numbers.');
       const parentId = input.parent_id && /^[0-9a-f-]{36}$/i.test(String(input.parent_id)) ? String(input.parent_id) : null;
       const { data, error } = await db.from('product_categories')
