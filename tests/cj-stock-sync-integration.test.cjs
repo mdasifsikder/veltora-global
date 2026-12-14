@@ -33,5 +33,7 @@ test('CJ feed market evidence uses explicit HTTPS seller URLs and never auto-pub
   assert.match(worker, /published:0/);
   assert.match(normalizer, /IN_STOCK/);
   assert.match(normalizer, /OUT_OF_STOCK/);
-  assert.match(migration, /stock_expires_at IS NULL OR m\.stock_expires_at > now\(\)/);
+  assert.match(migration, /stock_expires_at IS NOT NULL AND m\.stock_expires_at > now\(\)/);
+  assert.match(worker, /productType/);
+  assert.match(worker, /category:categoryPath\|\|advertiser\.category/);
 });
