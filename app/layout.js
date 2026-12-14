@@ -1,6 +1,7 @@
 import './globals.css';
 import Script from 'next/script';
 import ConsentManager from '../components/ConsentManager';
+import VeltoraSupportChat from '../components/VeltoraSupportChat';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://veltora-global.netlify.app';
 
@@ -103,6 +104,7 @@ export default function RootLayout({ children }) {
         </Script>
         {children}
         <ConsentManager />
+        <VeltoraSupportChat />
         <Script id="google-tag-manager" strategy="afterInteractive">
           {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
           new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
