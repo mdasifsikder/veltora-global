@@ -30,6 +30,9 @@ test('CJ feed ingestion uses official offset pagination and persists checkpoints
   assert.match(worker, /cursor_state:\{offset:nextOffset,previous_offset:pageOffset,total_count:totalRecords\}/);
   assert.match(worker, /next_run_at:new Date\(Date\.now\(\)\+4\*60\*1000\)/);
   assert.match(worker, /More pages pending:/);
+  assert.match(worker, /const partnerIds='"'\+currentAdvertiser\.id\+'"'/);
+  assert.match(worker, /feedLimitReached=pageHasMore&&proposedOffset>10000/);
+  assert.match(worker, /blocked_reason:feedLimitReached\?'provider_offset_limit_exceeded'/);
 });
 
 test('catalog agent only repeats a job while a provider checkpoint has more pages', () => {
