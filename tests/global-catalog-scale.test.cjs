@@ -40,6 +40,8 @@ test('search queries the complete indexed database catalog for the selected coun
   assert.match(searchRoute, /p_query: term/);
   assert.match(searchRoute, /p_country_code: marketCode/);
   assert.match(searchRoute, /p_limit: 51/);
+  assert.match(searchRoute, /Invalid search page cursor/);
+  assert.match(searchRoute, /next_cursor/);
 });
 
 test('category navigation is generated from verified products in the selected country', () => {
@@ -50,6 +52,7 @@ test('category navigation is generated from verified products in the selected co
 
 test('only currently verified available inventory is visible; unavailable or stale rows drop out', () => {
   assert.match(migration, /m\.availability_status = 'available'/);
+  assert.match(migration, /p\.affiliate_url <> m\.merchant_destination_url/);
   assert.match(migration, /m\.verified_at >= now\(\) - interval '30 days'/);
   assert.match(migration, /m\.expires_at IS NULL OR m\.expires_at > now\(\)/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.get_verified_storefront_products_page/);
@@ -59,6 +62,7 @@ test('only currently verified available inventory is visible; unavailable or sta
 test('storefront requests more catalog pages and uses server search beyond the loaded page', () => {
   assert.match(storefront, /nextCursor/);
   assert.match(storefront, /loadMoreProducts/);
+  assert.match(storefront, /serverSearchHasMore/);
   assert.match(storefront, /storefront-categories/);
   assert.match(storefront, /body:JSON\.stringify\(\{query:term,market:marketCountry,category\}\)/);
   assert.doesNotMatch(storefront, /filtered\.length>0\)\{/);
