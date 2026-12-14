@@ -42,7 +42,7 @@ The first 23 remote versions above match the active repository migration filenam
 - Remote `20261213100851_resecure_storefront_rpc_server_only_20261213` corresponds by name and SQL intent to local `20261213150000_resecure_storefront_rpc_after_compatibility_restore.sql`; the timestamp differs.
 - `20261214100000_add_consumer_psychology_agent.sql` is a new pending migration from PR #145 and is **not** in the live Production history.
 
-Do not rename, replay, delete, or mark any of these migrations as applied based only on similar names or SQL intent. Do not apply the pending PR #145 migration until the missing compatibility migration and the exact remote/local history have been reconciled. This audit made no database changes.
+Do not rename, replay, delete, or mark any of these migrations as applied based only on similar names or SQL intent. Do not apply the pending PR #145 migration until the missing compatibility migration and the exact remote/local history have been reconciled. No schema migration was applied during this audit. A separate data-only update changed all 53 existing unpublished product rows from `mode = 'dropshipping'` to `mode = 'affiliate'`; a verification query confirmed 53 affiliate-mode rows and zero published products. The Production column default is still `'dropshipping'` and must be changed in a new, reconciled migration before relying on database defaults. The application changes on the audit branch explicitly set `mode = 'affiliate'` for owner saves and both CJ import paths.
 
 ## Baseline and rollout
 
