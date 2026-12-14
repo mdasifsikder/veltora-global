@@ -6,6 +6,7 @@ on:
       - main
       - fix/admin-login-single-load
       - audit/**
+      - feature/**
       - feature/marketing-autopilot-ad-banner
 jobs:
   build:
