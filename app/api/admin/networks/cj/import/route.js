@@ -199,6 +199,7 @@ export async function POST() {
         affiliate_network: 'CJ Affiliate',
         commission_rate: null,
         commission_type: 'unknown',
+        mode: 'affiliate',
         is_published: false,
         // URL syntax validation alone does not verify the affiliate redirect destination.
         link_verified_at: null,
