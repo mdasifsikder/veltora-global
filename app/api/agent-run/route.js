@@ -289,18 +289,19 @@ async function syncJoinedCjDrafts(db){
  const currentAdvertiserIndex=Math.min(Math.max(0,Math.floor(Number(syncState?.cursor_state?.advertiser_index||0))),Math.max(0,selected.length-1));
  const currentAdvertiser=selected[currentAdvertiserIndex];
  const pageOffset=Math.max(1,Math.floor(Number(syncState?.cursor_state?.offset||1)));
+ const pageToken=String(syncState?.cursor_state?.page_token||'').trim();
+ const pageArgs=pageToken?'limit: 100, page: '+JSON.stringify(pageToken):'limit: 100, offset: '+pageOffset;
  if(!currentAdvertiser)return {status:'no_joined_advertisers',joined_advertisers:advertisers.length,imported:0,skipped:0,message:'No eligible joined advertiser remains in the current feed scan.'};
  const partnerIds='"'+currentAdvertiser.id+'"';
  if(!productResult){
-  // Prefer CJ's explicit Shopping product resolver. The generic products resolver
-  // returned product metadata but a null linkCode for every candidate in the
-  // previous production run. Keep the documented generic resolver as fallback.
-  const query='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100, offset: '+pageOffset+') { totalCount count resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink availability } } }';
+  // CJ documents offset pagination through 10,000 records and nextPage-token
+  // pagination beyond that boundary. Persist the opaque token between worker runs.
+  const query='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], '+pageArgs+') { totalCount count nextPage resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink availability } } }';
   let response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:query,signal:AbortSignal.timeout(25000),cache:'no-store'});
   let payload=await response.json().catch(()=>({}));
   let productQueryMode='joined_shopping_products';
   if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList)){
-   const genericQuery='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100, offset: '+pageOffset+') { totalCount count resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink availability } } } }';
+   const genericQuery='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], '+pageArgs+') { totalCount count nextPage resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink availability } } } }';
    response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:genericQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
    payload=await response.json().catch(()=>({}));
    productQueryMode='joined_products_fallback';
@@ -309,7 +310,7 @@ async function syncJoinedCjDrafts(db){
    throw new Error('CJ Product Feed API could not return joined advertiser products through Shopping or generic product search.');
   productResult=payload.data.products;
   if(productResult.resultList.length>0&&productResult.resultList.every(p=>!String(p?.linkCode?.clickUrl||'').trim())){
-   const fallbackQuery='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100, offset: '+pageOffset+') { totalCount count resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink availability } } }';
+   const fallbackQuery='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], '+pageArgs+') { totalCount count nextPage resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink availability } } }';
    const fallbackResponse=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:fallbackQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
    const fallbackPayload=await fallbackResponse.json().catch(()=>({}));
    if(fallbackResponse.ok&&!fallbackPayload.errors&&Array.isArray(fallbackPayload.data?.products?.resultList)){
@@ -382,33 +383,37 @@ async function syncJoinedCjDrafts(db){
  }
  const pageRecords=productResult.resultList.length;
  const totalRecords=Math.max(0,Number(productResult.totalCount||0));
- const pageHasMore=pageRecords>0&&totalRecords>(pageOffset-1+pageRecords);
- const proposedOffset=pageHasMore?pageOffset+pageRecords:1;
- const feedLimitReached=pageHasMore&&proposedOffset>10000;
+ const proposedOffset=pageOffset+pageRecords;
+ const nextPageToken=String(productResult.nextPage||'').trim();
+ const offsetHasMore=pageRecords>0&&totalRecords>(pageOffset-1+pageRecords);
+ const pageHasMore=pageToken?Boolean(nextPageToken):offsetHasMore;
+ const needsTokenMode=!pageToken&&offsetHasMore&&proposedOffset>10000;
+ const feedLimitReached=needsTokenMode&&!nextPageToken;
  const nextAdvertiserIndex=pageHasMore?currentAdvertiserIndex:currentAdvertiserIndex+1;
  const hasMore=!feedLimitReached&&nextAdvertiserIndex<selected.length;
- const nextOffset=feedLimitReached?0:(pageHasMore?proposedOffset:(hasMore?1:0));
+ const nextOffset=feedLimitReached?0:(pageHasMore?(pageToken?10001:(needsTokenMode?10001:proposedOffset)):(hasMore?1:0));
  const nextIndex=feedLimitReached?currentAdvertiserIndex:(hasMore?nextAdvertiserIndex:0);
  const nextAdvertiser=selected[nextIndex];
+ const savedPageToken=feedLimitReached?'':(pageHasMore&&(pageToken||needsTokenMode)?nextPageToken:'');
  const {error:checkpointError}=await db.from('affiliate_network_sync_state').upsert({
   network_account_id:account.id,job_key:'products',
-  cursor_state:{offset:nextOffset,advertiser_index:nextIndex,advertiser_id:nextAdvertiser?.id||null,
-   previous_offset:pageOffset,previous_advertiser_id:currentAdvertiser.id,total_count:totalRecords,
-   blocked_reason:feedLimitReached?'provider_offset_limit_exceeded':''},
+  cursor_state:{offset:nextOffset,page_token:savedPageToken,advertiser_index:nextIndex,advertiser_id:nextAdvertiser?.id||null,
+   previous_offset:pageOffset,previous_page_token:pageToken||null,previous_advertiser_id:currentAdvertiser.id,total_count:totalRecords,
+   blocked_reason:feedLimitReached?'provider_next_page_token_missing':''},
   status:feedLimitReached?'blocked':(hasMore?'running':'completed'),
   pages_completed:Number(syncState?.pages_completed||0)+1,
   records_seen:Number(syncState?.records_seen||0)+pageRecords,
   records_imported:Number(syncState?.records_imported||0)+imported,
   records_skipped:Number(syncState?.records_skipped||0)+skipped,
-  last_error_code:feedLimitReached?'provider_offset_limit_exceeded':'',
+  last_error_code:feedLimitReached?'provider_next_page_token_missing':'',
   last_started_at:new Date().toISOString(),
   last_completed_at:hasMore?(syncState?.last_completed_at||null):new Date().toISOString(),
   next_run_at:hasMore?new Date(Date.now()+4*60*1000).toISOString():null,
   updated_at:new Date().toISOString()
  },{onConflict:'network_account_id,job_key'});
  if(checkpointError)throw checkpointError;
- return {status:feedLimitReached?'blocked_large_advertiser_feed':(imported>0?'synced':'no_valid_products_imported'),
-  page_offset:pageOffset,next_offset:nextOffset,has_more:hasMore,blocked:feedLimitReached,
+ return {status:feedLimitReached?'blocked_missing_next_page_token':(imported>0?'synced':'no_valid_products_imported'),
+  page_offset:pageOffset,next_offset:nextOffset,has_more:hasMore,blocked:feedLimitReached,page_token_mode:Boolean(pageToken||needsTokenMode),
   advertiser_id:currentAdvertiser.id,advertiser_name:currentAdvertiser.name,total_feed_records:totalRecords,
   joined_advertisers:advertisers.length,advertisers_checked:1,
    promotional_property:promotionalPropertySummary,advertiser_samples:selected.map(a=>({id:a.id,name:a.name,category:a.category,three_month_epc:a.epc})),product_query_mode:productResult.query_mode||'joined_partner_filter',
@@ -692,7 +697,7 @@ export async function POST(req){
      'Provider adapters are isolated; API connectivity never changes publisher approval.',
      'CJ batch: '+cjResult.status+'. Imported drafts: '+counts.imported+'. Skipped: '+counts.skipped+'.',
      'Feed page: '+Number(cjResult.page_offset||0)+'. Next page offset: '+Number(cjResult.next_offset||0)+'. More pages pending: '+(cjResult.has_more===true?'yes':'no')+'. Total feed records reported: '+Number(cjResult.total_feed_records||0)+'.',
-     'Current advertiser: '+String(cjResult.advertiser_name||cjResult.advertiser_id||'not selected')+'. Advertisers checked this run: '+Number(cjResult.advertisers_checked||0)+'. Provider offset limit reached: '+(cjResult.blocked===true?'yes — manual/search-API continuation required':'no')+'.',
+     'Current advertiser: '+String(cjResult.advertiser_name||cjResult.advertiser_id||'not selected')+'. Advertisers checked this run: '+Number(cjResult.advertisers_checked||0)+'. Provider pagination blocked: '+(cjResult.blocked===true?'yes — CJ nextPage token was not returned; owner review required':'no')+'.',
      String(cjResult.message||''),
      '',
      'NETWORK STATUS',
