@@ -338,7 +338,7 @@ async function syncJoinedCjDrafts(db){
  if(!productResult){
   // shoppingProducts supports offset pagination only. CJ documents the page
   // token argument on the generic products resolver, so >10k continuation uses it.
-  const shoppingQuery='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], '+pageArgs+') { totalCount count nextPage resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink availability } } }';
+  const shoppingQuery='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], '+pageArgs+') { totalCount count resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink availability } } }';
   const genericQuery='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], '+pageArgs+') { totalCount count nextPage resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink availability } } } }';
   let response,payload,productQueryMode;
   if(pageToken){
@@ -434,10 +434,20 @@ async function syncJoinedCjDrafts(db){
  const pageRecords=productResult.resultList.length;
  const totalRecords=Math.max(0,Number(productResult.totalCount||0));
  const proposedOffset=pageOffset+pageRecords;
- const nextPageToken=String(productResult.nextPage||'').trim();
+ let nextPageToken=String(productResult.nextPage||'').trim();
  const offsetHasMore=pageRecords>0&&totalRecords>(pageOffset-1+pageRecords);
- const pageHasMore=pageToken?Boolean(nextPageToken):offsetHasMore;
  const needsTokenMode=!pageToken&&offsetHasMore&&proposedOffset>10000;
+ if(needsTokenMode){
+  // The documented token bootstrap is a generic products query with limit 10,000
+  // and no offset. Request only nextPage so the 10k result list is not transferred.
+  const tokenBootstrapQuery='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 10000) { nextPage } }';
+  const tokenBootstrapResponse=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:tokenBootstrapQuery,signal:AbortSignal.timeout(20000),cache:'no-store'});
+  const tokenBootstrapPayload=await tokenBootstrapResponse.json().catch(()=>({}));
+  if(!tokenBootstrapResponse.ok||tokenBootstrapPayload.errors?.length)
+   throw new Error('CJ nextPage token bootstrap failed at the 10,000-record boundary.');
+  nextPageToken=String(tokenBootstrapPayload.data?.products?.nextPage||'').trim();
+ }
+ const pageHasMore=pageToken?Boolean(nextPageToken):(offsetHasMore&&(!needsTokenMode||Boolean(nextPageToken)));
  const feedLimitReached=needsTokenMode&&!nextPageToken;
  const nextAdvertiserIndex=pageHasMore?currentAdvertiserIndex:currentAdvertiserIndex+1;
  const hasMore=!feedLimitReached&&nextAdvertiserIndex<selected.length;
