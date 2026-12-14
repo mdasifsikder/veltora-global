@@ -16,7 +16,7 @@ test('storefront reads country availability and products through one bounded dat
   assert.doesNotMatch(storefront, /from\('product_market_availability'\)/);
   assert.doesNotMatch(storefront, /from\('products'\)/);
   assert.match(catalogRoute, /get_verified_storefront_products_page/);
-  assert.match(catalogRoute, /p_limit:\\s*limit \\+ 1/);
+  assert.ok(catalogRoute.includes('p_limit: limit + 1'));
   assert.match(catalogRoute, /DEFAULT_PAGE_SIZE = 48/);
   assert.match(storefront, /loadMoreProducts/);
 });
