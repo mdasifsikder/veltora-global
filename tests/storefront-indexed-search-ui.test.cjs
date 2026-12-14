@@ -5,23 +5,25 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'app/page.js'), 'utf8');
+const route = fs.readFileSync(path.join(__dirname, '..', 'app/api/storefront-products/route.js'), 'utf8');
 
-test('storefront calls indexed server search only after local catalog has no match', () => {
-  assert.ok(source.includes('serverSearchLoading'));
-  assert.ok(source.includes('filtered.length>0'));
-  assert.ok(source.includes("fetch('/api/smart-search'"));
-  assert.ok(source.includes('},180);'));
+test('storefront search is performed against the full indexed server catalog', () => {
+  assert.ok(source.includes("params.set('q',query.trim())"));
+  assert.ok(source.includes("fetch('/api/storefront-products?'+params.toString()"));
+  assert.ok(route.includes("p_query: query || null"));
+  assert.ok(route.includes('get_verified_storefront_products_page'));
 });
 
-test('server search responses are scoped to the current query and preserve current results', () => {
-  assert.ok(source.includes('serverSearchTerm===query.trim()'));
-  assert.ok(source.includes('filtered.length>0&&serverSearchTerm!==term'));
-  assert.ok(source.includes('setServerSearchTerm(term)'));
+test('server search and category changes reset the current cursor and result page', () => {
+  assert.ok(source.includes('setNextCursor(null);setHasMore(false)'));
+  assert.ok(source.includes('setProducts(rows)'));
+  assert.ok(source.includes('[marketCountry,marketResolved,category,partnerFilter,sortBy,query]'));
   assert.ok(source.includes('new AbortController()'));
   assert.ok(source.includes('controller.abort()'));
 });
 
-test('partner network search waits for indexed local search to finish', () => {
+test('partner network discovery waits for the current server search to finish', () => {
   assert.ok(source.includes('serverSearchLoading||'));
   assert.ok(source.includes('serverSearchTerm!==term'));
+  assert.ok(source.includes("setServerSearchTerm(query.trim())"));
 });
