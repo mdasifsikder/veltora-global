@@ -10,7 +10,7 @@ Required server-side variables:
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `ADMIN_SECRET_PASSWORD`
 - `ADMIN_SESSION_SECRET` (at least 32 characters)
-- `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY` (preserve the existing 32-byte key exactly)
+- `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY` (optional legacy override only; normal operation retrieves the 32-byte key from Supabase Vault through a service-role-only RPC)
 - `SUPABASE_CRON_SECRET` (must match the value stored in Supabase Vault)
 
 Optional provider variables:
@@ -33,7 +33,7 @@ The GitHub Actions worker workflow is manual-dispatch only. Its `VELTORA_SITE_UR
 
 ## Affiliate credential handling
 
-CJ credentials must be stored encrypted in the Supabase affiliate credential vault. A successful save is not proof of provider authentication; the CJ connection test must pass before product import is enabled. Never rotate the encryption key unless there is a tested re-encryption plan for all stored credentials.
+CJ credentials are encrypted with AES-256-GCM. The encryption key is generated and stored inside Supabase Vault; the server retrieves it only through a `service_role`-restricted RPC. The environment variable is an optional legacy override. Existing ciphertext encrypted with an unavailable prior key cannot be decrypted; the owner must re-enter all three CJ fields (PAT, Publisher CID and Property PID) together. The credential save endpoint safely replaces the old ciphertext only when the complete CJ field set is supplied. A successful save is not proof of provider authentication; the CJ connection test must pass before product import is enabled.
 
 ## Production verification still required
 
