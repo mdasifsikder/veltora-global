@@ -41,7 +41,9 @@ AS $function$
 BEGIN
   IF p_product_id IS NULL
     OR upper(btrim(coalesce(p_country_code,''))) !~ '^[A-Z]{2}$'
+    OR p_stock_status IS NULL
     OR p_stock_status NOT IN ('unknown','in_stock','out_of_stock','backorder','preorder','limited_availability','not_provided')
+    OR p_stock_source IS NULL
     OR p_stock_source NOT IN ('unknown','cj','impact','awin','merchant_api','manual')
     OR (p_stock_quantity IS NOT NULL AND p_stock_quantity < 0)
     OR p_checked_at IS NULL OR p_checked_at > now() + interval '5 minutes'
