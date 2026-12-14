@@ -19,6 +19,11 @@ const { runTechnicalSeoAudit } = seoAudit;
 
 export const runtime='nodejs';
 
+// Netlify's Next.js server handler has a short execution ceiling. Process one
+// queued agent task per cron request; the five-minute scheduler drains the queue
+// gradually instead of timing out after a batch of sequential AI/network tasks.
+const WORKER_TASK_BATCH_SIZE = 1;
+
 async function authorized(req){
  const cookieStore=await cookies();
  const token=cookieStore.get(adminCookieName())?.value;
@@ -351,7 +356,7 @@ export async function POST(req){
    if(insertError)throw insertError;
   }
   const dueNow=new Date().toISOString();
-  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').neq('agent_name','browser-agent').or('next_retry_at.is.null,next_retry_at.lte.'+dueNow).order('created_at',{ascending:true}).limit(20);
+  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').neq('agent_name','browser-agent').or('next_retry_at.is.null,next_retry_at.lte.'+dueNow).order('created_at',{ascending:true}).limit(WORKER_TASK_BATCH_SIZE);
   if(error)throw error;
   const results=[];
   for(const task of tasks||[]){
