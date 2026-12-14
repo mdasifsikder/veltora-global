@@ -8,7 +8,7 @@ const page = fs.readFileSync(path.join(__dirname, '..', 'app/page.js'), 'utf8');
 const route = fs.readFileSync(path.join(__dirname, '..', 'app/api/storefront-products/route.js'), 'utf8');
 
 test('initial storefront load obtains market and products in one request', () => {
-  assert.ok(page.includes("fetch('/api/storefront-products',{cache:'no-store'})"));
+  assert.ok(page.includes("fetch('/api/storefront-products?limit=24',{cache:'no-store'})"));
   assert.ok(!page.includes("fetch('/api/market-context'"));
   assert.ok(page.includes('initialMarketRef.current===marketCountry'));
   assert.ok(route.includes("'Cache-Control': 'private, no-store, max-age=0'"));
