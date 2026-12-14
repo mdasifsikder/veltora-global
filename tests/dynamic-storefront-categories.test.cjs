@@ -5,12 +5,12 @@ const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '../app/page.js'), 'utf8');
 
-test('storefront categories are discovered from real catalog and network product data', () => {
+test('storefront categories are discovered from verified country facets plus catalog and network data', () => {
   assert.match(source, /const dynamicCategories=useMemo\(\(\)=>\{/);
-  assert.match(source, /\[\.\.\.products,\.\.\.networkProducts\]/);
+  assert.match(source, /marketCategories\.map\(item=>\(\{category:item\.category\}\)\)/);
   assert.match(source, /String\(product\.category\|\|''\)\.trim\(\)/);
   assert.match(source, /categories\.add\(category\)/);
-  assert.match(source, /\[products,networkProducts\]/);
+  assert.match(source, /\[products,networkProducts,marketCategories\]/);
 });
 
 test('newly discovered categories are rendered as selectable category filters', () => {
