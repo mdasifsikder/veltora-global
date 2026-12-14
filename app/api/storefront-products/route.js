@@ -7,20 +7,20 @@ export const revalidate = 0;
 const PAGE_SIZE = 48;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function parseCursor(value) {
+function parseCursor(value, marketCode) {
   if (!value) return null;
   try {
     const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
     const createdAt = new Date(parsed.created_at);
-    if (!Number.isFinite(createdAt.getTime()) || !UUID.test(String(parsed.id || ''))) return null;
+    if (!Number.isFinite(createdAt.getTime()) || !UUID.test(String(parsed.id || '')) || parsed.market_code !== marketCode) return null;
     return { created_at: createdAt.toISOString(), id: parsed.id };
   } catch {
     return null;
   }
 }
 
-function encodeCursor(row) {
-  return Buffer.from(JSON.stringify({ created_at: row.created_at, id: row.id })).toString('base64url');
+function encodeCursor(row, marketCode) {
+  return Buffer.from(JSON.stringify({ created_at: row.created_at, id: row.id, market_code: marketCode })).toString('base64url');
 }
 
 function logCatalogFailure(stage, error, marketCode) {
@@ -56,7 +56,7 @@ export async function GET(req) {
   }
 
   const cursorToken = url.searchParams.get('cursor');
-  const cursor = parseCursor(cursorToken);
+  const cursor = parseCursor(cursorToken, marketCode);
   if (cursorToken && !cursor) {
     return NextResponse.json({ error: 'Invalid catalog page cursor.' }, {
       status: 400,
@@ -89,7 +89,7 @@ export async function GET(req) {
       products,
       market_code: marketCode,
       has_more: hasMore,
-      next_cursor: hasMore && products.length ? encodeCursor(products[products.length - 1]) : null
+      next_cursor: hasMore && products.length ? encodeCursor(products[products.length - 1], marketCode) : null
     }, {
       headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
     });
