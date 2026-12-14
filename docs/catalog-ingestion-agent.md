@@ -31,12 +31,17 @@ Additional networks can be added through the same registry and normalized adapte
 ## Resumable work
 
 - CJ Shopping Product Feed pages use a bounded batch of 100.
-- The current joined-advertiser lookup reads one provider page of up to 100 advertisers; advertiser-lookup pagination remains a follow-up before claiming exhaustive discovery across every CJ advertiser.
+- CJ Advertiser Lookup reads up to two pages (100 records each) per worker run and persists the next page plus joined/active advertiser IDs. The next scheduled run resumes lookup; no advertiser pages are silently skipped.
 - Pagination is stored in `affiliate_network_sync_state` by network account.
 - The worker processes one task per scheduled invocation and resumes only while a feed checkpoint indicates more pages.
 - A page is idempotent: provider product identifiers are retained and duplicate inserts are skipped.
 - A failed task is returned to the existing durable retry policy rather than being marked successful.
-- CJ's documented offset pagination supports up to 10,000 records per query. If one advertiser feed exceeds that ceiling, the agent records a blocked checkpoint instead of pretending the feed is complete. A documented search-mode adapter is required for that exceptional feed.
+- CJ's official Product Feed API supports offset pagination up to 10,000 records and `nextPage` token pagination beyond that boundary. The worker stores the opaque `nextPage` token in `affiliate_network_sync_state` and resumes it on the next scheduled run, using a bounded 100-record batch. If CJ does not return a token at the boundary, the checkpoint is marked `blocked` with `provider_next_page_token_missing`; the worker never claims the feed is complete.
+
+## Official API references
+
+- [CJ Advertiser Lookup](https://developers.cj.com/docs/rest-apis/advertiser-lookup) — 100 records per page, `page-number`, and `total-matched` response metadata.
+- [CJ Product Feed API Reference](https://developers.cj.com/graphql/reference/Product%20Feed) — `Products.nextPage`, offset pagination, and next-page token pagination for feeds above 10,000 records.
 
 ## Operational dependencies
 
