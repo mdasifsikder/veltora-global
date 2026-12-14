@@ -19,7 +19,7 @@ function displayMarketPrice(product){
 }
 const FALLBACK='https://placehold.co/600x450/e2e8f0/64748b?text=Product+image+not+available';
 export default function Storefront(){
- const [products,setProducts]=useState([]),[loading,setLoading]=useState(true),[query,setQuery]=useState(''),[category,setCategory]=useState('All'),[partnerFilter,setPartnerFilter]=useState('All'),[sortBy,setSortBy]=useState('newest'),[error,setError]=useState(''),[checkoutProduct,setCheckoutProduct]=useState(null),[menuOpen,setMenuOpen]=useState(false),[marketCountry,setMarketCountry]=useState(''),[countrySearch,setCountrySearch]=useState(''),[marketResolved,setMarketResolved]=useState(false),[networkProducts,setNetworkProducts]=useState([]),[networkLoading,setNetworkLoading]=useState(false),[networkMessage,setNetworkMessage]=useState(''),[networkError,setNetworkError]=useState(''),[serverSearchResults,setServerSearchResults]=useState(null),[serverSearchTerm,setServerSearchTerm]=useState(''),[serverSearchLoading,setServerSearchLoading]=useState(false),[visibleCount,setVisibleCount]=useState(24),[nextCursor,setNextCursor]=useState(null),[hasMore,setHasMore]=useState(false),[loadingMore,setLoadingMore]=useState(false);
+ const [products,setProducts]=useState([]),[loading,setLoading]=useState(true),[query,setQuery]=useState(''),[category,setCategory]=useState('All'),[partnerFilter,setPartnerFilter]=useState('All'),[sortBy,setSortBy]=useState('newest'),[error,setError]=useState(''),[checkoutProduct,setCheckoutProduct]=useState(null),[menuOpen,setMenuOpen]=useState(false),[marketCountry,setMarketCountry]=useState(''),[countrySearch,setCountrySearch]=useState(''),[marketResolved,setMarketResolved]=useState(false),[networkProducts,setNetworkProducts]=useState([]),[networkLoading,setNetworkLoading]=useState(false),[networkMessage,setNetworkMessage]=useState(''),[networkError,setNetworkError]=useState(''),[serverSearchResults,setServerSearchResults]=useState(null),[serverSearchTerm,setServerSearchTerm]=useState(''),[serverSearchLoading,setServerSearchLoading]=useState(false),[visibleCount,setVisibleCount]=useState(24),[nextCursor,setNextCursor]=useState(null),[hasMore,setHasMore]=useState(false),[loadingMore,setLoadingMore]=useState(false),[marketCategories,setMarketCategories]=useState([]);
  const initialMarketRef=useRef(''),manualMarketRef=useRef(false);
  const visibleMarketOptions=useMemo(()=>{const term=normalizeSearch(countrySearch);if(!term)return MARKET_OPTIONS;return MARKET_OPTIONS.filter(([code,label])=>normalizeSearch(label).includes(term)||code.toLowerCase().includes(term));},[countrySearch]);
  useEffect(()=>{let live=true;(async()=>{
@@ -61,8 +61,17 @@ export default function Storefront(){
   }catch(err){if(live){setError(err.message||'Product catalog is temporarily unavailable.');setProducts([]);}}
   finally{if(live)setLoading(false);}
  })();return()=>{live=false;};},[marketCountry,marketResolved]);
+ useEffect(()=>{let live=true;(async()=>{
+  if(!marketResolved||!marketCountry){setMarketCategories([]);return;}
+  try{
+   const response=await fetch('/api/storefront-categories?country='+encodeURIComponent(marketCountry),{cache:'no-store'});
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error('Category lookup unavailable');
+   if(live)setMarketCategories(Array.isArray(payload.categories)?payload.categories:[]);
+  }catch{if(live)setMarketCategories([]);}
+ })();return()=>{live=false;};},[marketCountry,marketResolved]);
  const dynamicCategories=useMemo(()=>{
-  const discovered=[...products,...networkProducts]
+  const discovered=[...marketCategories.map(item=>({category:item.category})),...products,...networkProducts]
    .map(product=>String(product.category||'').trim())
    .filter(category=>category&&category.toLocaleLowerCase()!=='other');
   const categories=new Set(CATEGORIES.filter(category=>category!=='All'));
@@ -74,7 +83,7 @@ export default function Storefront(){
    if(bi>0)return 1;
    return a.localeCompare(b);
   })];
- },[products,networkProducts]);
+ },[products,networkProducts,marketCategories]);
  const partnerOptions=useMemo(()=>['All',...Array.from(new Set(products.map(p=>p.partner_name).filter(Boolean))).sort((a,b)=>a.localeCompare(b))],[products]);
  const filtered=useMemo(()=>{const q=normalizeSearch(query);const source=q.length>=2&&serverSearchTerm===query.trim()&&Array.isArray(serverSearchResults)?serverSearchResults:products;const rows=source.filter(p=>categoryMatches(p.category,category)&&(partnerFilter==='All'||p.partner_name===partnerFilter)&&(!q||[p.title,p.description,p.category,p.partner_name].some(v=>normalizeSearch(v).includes(q))));return rows.sort((a,b)=>sortBy==='az'?String(a.title||'').localeCompare(String(b.title||'')):new Date(b.created_at||0)-new Date(a.created_at||0));},[products,serverSearchResults,serverSearchTerm,category,partnerFilter,query,sortBy]);
  const visibleProducts=useMemo(()=>filtered.slice(0,visibleCount),[filtered,visibleCount]);
