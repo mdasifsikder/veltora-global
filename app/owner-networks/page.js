@@ -53,10 +53,15 @@ export default function OwnerNetworksPage() {
   };
   const openCredentials = network => {
     setCredentialTarget(network);
-    setReplaceExistingCredentials(false);
+    const prior = credentialStatuses.find(item => item.network_account_id === network.id);
+    const oldKeyUnavailable = network.network_key === 'cj' &&
+      /unable to authenticate data|credential encryption key is unavailable/i.test(String(prior?.last_error || ''));
+    setReplaceExistingCredentials(oldKeyUnavailable);
     setCredentialDraft(network.network_key==='cj' ? { company_id:'8147498', promotional_property_id:'101951791' } : {});
     setError('');
-    setNotice('');
+    setNotice(oldKeyUnavailable
+      ? 'The previous CJ encryption key is unavailable. Enter the PAT, CID and PID again; replacement mode is selected so the unreadable ciphertext is not reused.'
+      : '');
   };
   const saveCredentials = async event => {
     event.preventDefault();
