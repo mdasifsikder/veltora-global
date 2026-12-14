@@ -22,7 +22,6 @@ function sameOrigin(req) {
 }
 
 function clientAddress(req) {
-  // Vercel supplies x-real-ip; x-forwarded-for is retained as a fallback.
   return req.headers.get('x-real-ip') ||
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     'unknown';
@@ -64,22 +63,20 @@ export async function POST(req) {
     const keyHash = adminLoginKeyHash(clientAddress(req));
     stage = 'database_initialization';
     const db = adminDb();
-    // The migration creates this RPC in the private schema, not public.
-    const loginGate = db.schema('private');
     stage = 'rate_limit_check';
-    const gate = await loginGate.rpc('admin_login_gate', { p_key_hash: keyHash, p_action: 'check' });
+    const gate = await db.rpc('admin_login_gate', { p_key_hash: keyHash, p_action: 'check' });
     if (gate.error) throw new Error('Admin sign-in protection is temporarily unavailable.');
     if (gate.data?.allowed !== true) return rateLimited(gate.data?.retry_after_seconds || 900);
 
     if (!safeEqual(password, configured)) {
       stage = 'record_failed_attempt';
-      const failed = await loginGate.rpc('admin_login_gate', { p_key_hash: keyHash, p_action: 'failure' });
+      const failed = await db.rpc('admin_login_gate', { p_key_hash: keyHash, p_action: 'failure' });
       if (failed.error) throw new Error('Admin sign-in protection is temporarily unavailable.');
       return NextResponse.json({ error: 'Invalid credentials.' }, { status: 401, headers: noStore });
     }
 
     stage = 'reset_rate_limit';
-    const reset = await loginGate.rpc('admin_login_gate', { p_key_hash: keyHash, p_action: 'reset' });
+    const reset = await db.rpc('admin_login_gate', { p_key_hash: keyHash, p_action: 'reset' });
     if (reset.error) throw new Error('Admin sign-in protection is temporarily unavailable.');
 
     stage = 'create_session';
