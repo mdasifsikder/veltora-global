@@ -22,7 +22,7 @@ test('all CJ product import paths create affiliate-mode drafts', () => {
 });
 
 test('new local catalog schemas default to affiliate mode, never dropshipping', () => {
-  const baseline = read('supabase/migrations/20261204161746_initial_schema_baseline.sql');
+  const baseline = read('supabase/migrations_archive/20261204161746_initial_schema_baseline.sql');
   assert.match(baseline, /mode text NOT NULL DEFAULT 'affiliate'/i);
   assert.doesNotMatch(baseline, /mode text[^,;]*DEFAULT\s*'dropshipping'/i);
 });
