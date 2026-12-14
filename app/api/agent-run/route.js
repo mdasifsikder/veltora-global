@@ -288,7 +288,7 @@ async function syncJoinedCjDrafts(db){
   .select('cursor_state,pages_completed,records_seen,records_imported,records_skipped')
   .eq('network_account_id',account.id).eq('job_key','products').maybeSingle();
  if(syncStateError)throw syncStateError;
- const pageOffset=Math.max(0,Math.floor(Number(syncState?.cursor_state?.offset||0)));
+ const pageOffset=Math.max(1,Math.floor(Number(syncState?.cursor_state?.offset||1)));
 
  const partnerIds=selected.map(a=>'"'+a.id+'"').join(', ');
  if(!productResult){
@@ -382,7 +382,7 @@ async function syncJoinedCjDrafts(db){
  }
  const pageRecords=productResult.resultList.length;
  const totalRecords=Math.max(0,Number(productResult.totalCount||0));
- const hasMore=pageRecords>0&&totalRecords>pageOffset+pageRecords;
+ const hasMore=pageRecords>0&&totalRecords>(pageOffset-1+pageRecords);
  const nextOffset=hasMore?pageOffset+pageRecords:0;
  const {error:checkpointError}=await db.from('affiliate_network_sync_state').upsert({
   network_account_id:account.id,job_key:'products',
@@ -479,12 +479,18 @@ export async function POST(req){
    {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
    {id:'ceo-orchestrator',title:'Daily CEO Operations Coordination',command:'CEO operations review: inspect current catalog, partner approvals, clicks, conversions, queued tasks and blockers. Prioritize the next safe actions; do not change settings.'}
   ];
+  const {data:ingestionStates,error:ingestionStateError}=await db.from('affiliate_network_sync_state')
+   .select('cursor_state,status').eq('job_key','products');
+  if(ingestionStateError)throw ingestionStateError;
+  const ingestionInProgress=(ingestionStates||[]).some(row=>Number(row.cursor_state?.offset||0)>0);
   const dailyCutoff=new Date(Date.now()-23*60*60*1000).toISOString();
   for(const job of dailyJobs){
    const control=settings.get(job.id);
    if(!control?.enabled||control.integration_status!=='ready')continue;
+   const jobCutoff=job.id==='catalog-ingestion-agent'&&ingestionInProgress
+    ?new Date(Date.now()-4*60*1000).toISOString():dailyCutoff;
    const {data:recent,error:recentError}=await db.from('ai_tasks')
-    .select('id').eq('agent_name',job.id).in('status',['queued','running','completed']).gte('created_at',dailyCutoff).limit(1);
+    .select('id').eq('agent_name',job.id).in('status',['queued','running','completed','failed']).gte('created_at',jobCutoff).limit(1);
    if(recentError)throw recentError;
    if(recent?.length)continue;
    const {error:insertError}=await db.from('ai_tasks').insert({
