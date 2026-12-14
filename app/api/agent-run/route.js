@@ -56,6 +56,42 @@ Outbound affiliate clicks in last 7 days: ${clicks}`;
  return {text:makeFallback(safeProducts,clicks)+'\n\nGemini API key is not configured; this is a template-based draft, not model-generated AI copy.',mode:'Template fallback'};
 }
 
+async function buildConsumerPsychologyDraft(products,clicks){
+ const safeProducts=products.slice(0,12).map(p=>({
+  title:p.title,category:p.category||'General',
+  description:String(p.description||'').slice(0,240),
+  seller:p.partner_name||'Partner seller',
+  market_eligibility:'UNVERIFIED unless current merchant evidence exists'
+ }));
+ const key=process.env.ALLOW_PAID_AI === 'true' ? process.env.GEMINI_API_KEY : '';
+ const fallback=[
+  'CONSUMER PSYCHOLOGY & PLATFORM CREATIVE PLAN — OWNER REVIEW DRAFT',
+  'Evidence: '+safeProducts.length+' published product records supplied; outbound clicks in last 7 days: '+clicks+'. No conversion or audience-demographic evidence was supplied.',
+  'AUDIENCE INSIGHT RULE: Treat every persona and motivation below as a hypothesis to test, not as a fact about an individual.',
+  'ETHICAL PRINCIPLES: Be clear about affiliate commissions; never invent reviews, ratings, discounts, scarcity, stock, shipping, endorsements or social proof. Do not exploit fear, shame, financial distress, children or sensitive traits. No dark patterns, hidden fees or deceptive urgency.',
+  'BUYER JOURNEY: 1) Need recognition — explain the problem the product may solve without overclaiming. 2) Evaluation — show verified features, limitations, seller identity and comparison criteria. 3) Confidence — provide transparent affiliate disclosure and seller checkout expectations. 4) Action — use a clear, non-pressuring seller link.',
+  'FACEBOOK: Community-first educational post, short hook, 2–3 verified benefits, one limitation, clear affiliate disclosure and a low-pressure CTA.',
+  'INSTAGRAM: Reels/carousel storyboard with visual-first opening, concise captions, alt text and product facts; no fabricated testimonials.',
+  'TIKTOK / YOUTUBE SHORTS: 15–30 second problem-to-evaluation script, show evidence, state what is unknown, end with seller-directed CTA and disclosure.',
+  'PINTEREST: Search-intent title, useful vertical creative concept and descriptive pin copy; no keyword stuffing.',
+  'GOOGLE / SEO: Match informational, comparison and purchase-intent queries with factual landing-page copy, FAQs and structured internal links.',
+  'TEST PLAN: A/B test one variable at a time (hook, format, comparison layout or CTA); measure qualified outbound clicks, engaged visits and confirmed approved commissions. Do not optimize on clicks alone.',
+  'LOCALIZATION: Adapt language, examples, units and cultural context only after selecting a real market and checking local platform rules. Product delivery and local pricing remain UNVERIFIED until seller evidence exists.',
+  'PRODUCT INPUTS: '+JSON.stringify(safeProducts),
+  'OUTPUT STATUS: DRAFT ONLY. No social account posting, audience profiling, messaging, paid advertising or product updates.'
+ ].join('\n\n');
+ if(key){
+  try{
+   const client=new GoogleGenerativeAI(key);
+   const prompt='You are Veltora Global’s ethical consumer-insight and platform creative strategist. Produce a practical platform-by-platform marketing psychology brief using ONLY the verified product facts and click count below. Separate observed evidence from hypotheses. Explain buyer motivations in non-sensitive, non-stereotyping terms (convenience, information clarity, trust, value comparison, risk reduction). Tailor creative formats for Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search. Include hooks, storyboard/copy structure, CTA and disclosure for each platform. Include a simple A/B test plan and KPIs. Never infer sensitive personal traits or target people based on health, religion, race, politics, sexuality, financial distress or other sensitive attributes. Never use fear, shame, deception, fake scarcity, fake reviews, fabricated social proof, hidden sponsorship or manipulative dark patterns. Never invent product features, price, availability, shipping, ratings or benefits. Mark unverified country availability explicitly. All content must be marked DRAFT — OWNER REVIEW; do not publish or spend.\nPRODUCTS: '+JSON.stringify(safeProducts)+'\nOUTBOUND CLICKS LAST 7 DAYS: '+clicks;
+   const {result:response}=await geminiRouting.generateContentWithFallback(client,prompt);
+   const generated=String(response.response.text()||'').trim().slice(0,7000);
+   if(generated)return {text:generated,mode:'AI-generated ethical strategy draft'};
+  }catch(e){return {text:fallback+'\n\nAI provider unavailable; deterministic template used.',mode:'Template fallback'};}
+ }
+ return {text:fallback+'\n\nPaid AI generation is disabled or not configured; deterministic template used.',mode:'Template fallback'};
+}
+
 
 function decryptAffiliatePayload(value) {
  const [version,iv,tag,data]=String(value||'').split('.');
@@ -295,6 +331,7 @@ export async function POST(req){
    {id:'seo-agent',title:'Daily SEO Catalog Audit',command:'SEO audit: review published product metadata, descriptions, images and affiliate destination readiness. Provide actionable recommendations; do not change records.'},
    {id:'content-agent',title:'Daily Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
    {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'International daily growth review: prepare global and country-specific SEO, localization and organic campaign drafts from verified published product facts and measured clicks. Use country-specific shipping/availability only when a provider or merchant source verifies it; otherwise label the market UNVERIFIED and do not claim the product ships there. Do not publish or spend money.'},
+   {id:'consumer-psychology-agent',title:'Daily Ethical Consumer Psychology & Platform Creative Review',command:'Consumer psychology and platform marketing review: analyze verified published product facts and measured click data; distinguish observed evidence from audience hypotheses; create ethical, platform-specific draft strategies for Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search. Focus on clarity, trust, comparison and user needs. Never profile sensitive traits, exploit vulnerabilities, fabricate social proof or use deceptive urgency. Draft only; do not publish, message users or spend money.'},
    {id:'affiliate-auditor',title:'Daily Affiliate Destination Audit',command:'Affiliate link audit: inspect product affiliate destinations and identify missing or invalid HTTPS links. Read-only; do not alter product records.'},
    {id:'catalog-manager',title:'Daily Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
    {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
@@ -335,7 +372,7 @@ export async function POST(req){
    activeTaskId=task.id;activeAttemptCount=attemptCount;activeMaxAttempts=maxAttempts;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
-   const configuredAgentIds=new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','affiliate-auditor','catalog-manager','analytics-agent','ceo-orchestrator']);
+   const configuredAgentIds=new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','analytics-agent','ceo-orchestrator']);
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
    const agentId=agentRouting.resolveAgentId(task.agent_name,command,{mentionsSocialPlatform,requestsSocialAccount,configuredAgentIds});
@@ -366,6 +403,20 @@ export async function POST(req){
      status='completed';
      result=`Marketing review completed (${draft.mode}).\n\n${draft.text}\n\nAUTOMATION SAFETY: Drafts are saved for owner review only. No social account is connected for publishing; no emails were sent; no paid ads or spend were initiated; no product or affiliate records were changed.`;
     }
+   }else if(agentId==='consumer-psychology-agent'){
+    agent='consumer-psychology-agent';
+    const {data:products,error:productError}=await db.from('products')
+     .select('id,title,description,category,partner_name,affiliate_url,is_published')
+     .eq('is_published',true).limit(100);
+    if(productError)throw productError;
+    const valid=(products||[]).filter(p=>/^https:\/\//i.test(p.affiliate_url||''));
+    const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
+    const {count:clickCount,error:clickError}=await db.from('affiliate_clicks')
+     .select('id',{count:'exact',head:true}).gte('clicked_at',since);
+    if(clickError)throw clickError;
+    const draft=await buildConsumerPsychologyDraft(valid,clickCount||0);
+    status='completed';
+    result='Consumer psychology and platform creative review completed ('+draft.mode+').\n\n'+draft.text+'\n\nAUTOMATION SAFETY: Research and copy drafts only. No personal profiles, sensitive audience targeting, external posts, direct messages, paid campaigns or product changes were made.';
    }else if(agentId==='market-research'){
     agent='market-research';
     const [networkResult,productResult,clickResult]=await Promise.all([
@@ -466,7 +517,7 @@ export async function POST(req){
      db.from('site_settings').select('value').eq('key','adsense').maybeSingle(),
      db.from('ai_tasks').select('id,status').gte('created_at',since),
      db.from('ai_tasks').select('id,agent_name,title,status,result,created_at')
-      .in('agent_name',['market-research','product-research','seo-agent','content-agent','marketing-agent','affiliate-auditor','catalog-manager','analytics-agent'])
+      .in('agent_name',['market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','analytics-agent'])
       .in('status',['completed','failed','needs_approval'])
       .gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString())
       .order('created_at',{ascending:true}).limit(20)
