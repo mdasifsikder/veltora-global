@@ -27,5 +27,7 @@ test('large catalogs render in bounded batches and defer offscreen images', () =
   assert.ok(page.includes('setNextCursor(payload.next_cursor||null)'));
   assert.ok(page.includes('onClick={loadMoreProducts}'));
   assert.ok(page.includes("limit:'24',cursor:nextCursor"));
+  assert.ok(page.includes("if(category!=='All')params.set('category',category)"));
+  assert.ok(page.includes("fetch('/api/storefront-products?'+params.toString())"));
   assert.ok(page.includes('loading="lazy" decoding="async"'));
 });
