@@ -156,7 +156,7 @@ async function syncCjProductMarketState(db, productId, product) {
     update.stock_status=stockStatus;update.stock_source='cj';
     update.stock_checked_at=nowIso;update.stock_expires_at=stockExpiry;
    }
-   if(current.evidence_type==='network_api'&&current.stock_source==='cj'){
+   if(current.evidence_type==='network_api'&&(current.stock_source==='cj'||current.stock_source==='unknown'||!current.stock_source)){
     update.availability_status='available';update.verified_at=nowIso;
     update.expires_at=evidenceExpiry;update.updated_at=nowIso;
    }
