@@ -26,9 +26,6 @@ export async function GET(req) {
     if (error) return fail(error.message, 500);
     return NextResponse.json({ ads: data?.value || { enabled:false, client_id:'', slot_id:'' } });
   }
-  const { data: automationRow, error: automationError } = await db.from('site_settings').select('value').eq('key','automation_control').maybeSingle();
-  if (automationError) return fail(automationError.message, 500);
-  const automation_control = automationRow?.value || { emergency_stop: false, auto_business_enabled: true };
   if (type === 'partners') {
     const page = Math.max(1, Math.min(100000, Number.parseInt(new URL(req.url).searchParams.get('page') || '1', 10) || 1));
     const pageSize = Math.max(1, Math.min(200, Number.parseInt(new URL(req.url).searchParams.get('page_size') || '200', 10) || 200));
@@ -47,6 +44,9 @@ export async function GET(req) {
       has_more: from + (data || []).length < Number(count || 0)
     });
   }
+  const { data: automationRow, error: automationError } = await db.from('site_settings').select('value').eq('key','automation_control').maybeSingle();
+  if (automationError) return fail(automationError.message, 500);
+  const automation_control = automationRow?.value || { emergency_stop: false, auto_business_enabled: true };
   const queries = {
     products: db.from('products').select('*').order('created_at', { ascending: false }).limit(500),
     markets: db.from('product_market_availability').select('*').order('updated_at', { ascending: false }).limit(1000),
