@@ -29,3 +29,11 @@ test('Admin product search uses the indexed full-text catalog and keeps paginati
   assert.ok(page.includes("loadProductsPage(1,false,productSearch)"));
   assert.ok(page.includes("loadProductsPage(productsPage+1,true,productSearch)"));
 });
+
+test('Admin supports a dynamic category catalog and new category creation', () => {
+  assert.ok(api.includes("if (type === 'categories')"));
+  assert.ok(api.includes("if (type === 'category')"));
+  assert.ok(page.includes("Manage categories"));
+  assert.ok(page.includes("const saveCategory=async e=>"));
+  assert.ok(page.includes("categories.map(item=>item.name)"));
+});
