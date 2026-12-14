@@ -64,4 +64,4 @@ Files under `supabase/migrations_archive/` are historical reference only and are
 
 ## Future changes and Production gate
 
-Create every genuinely new migration with `supabase migration new <descriptive_name>`. Never edit a migration that has already been applied. Before any database release, compare `supabase migration list --remote`, inspect exact SQL and schema differences, verify the target environment and rollout order, then apply only the two reviewed pending migrations. Do not run migrations or deploy Production until the coordinated Preview, Admin, API, catalog, and affiliate publication checks pass.
+Create every genuinely new migration with `supabase migration new <descriptive_name>`. Never edit a migration that has already been applied. Before any database release, compare `supabase migration list --remote`, inspect exact SQL and schema differences, verify the target environment and rollout order, then apply only the reviewed pending migrations in the approved rollout order. Do not run migrations or deploy Production until the coordinated Preview, Admin, API, catalog, and affiliate publication checks pass.
