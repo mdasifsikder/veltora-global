@@ -44,6 +44,29 @@ export default function Storefront(){
   }catch(err){if(live&&!manualMarketRef.current){setError(err.message||'Product catalog is temporarily unavailable.');setProducts([]);}}
   finally{if(live){setMarketResolved(true);setLoading(false);}}
  })();return()=>{live=false;};},[]);
+ const dynamicCategories=useMemo(()=>{
+  const discovered=[...catalogCategories,...products,...networkProducts]
+   .map(product=>String(typeof product==='string'?product:product.category||'').trim())
+   .filter(category=>category&&category.toLocaleLowerCase()!=='other');
+  const categories=new Set(CATEGORIES.filter(category=>category!=='All'));
+  for(const category of discovered)categories.add(category);
+  return ['All',...Array.from(categories).sort((a,b)=>{
+   const ai=CATEGORIES.indexOf(a),bi=CATEGORIES.indexOf(b);
+   if(ai>0&&bi>0)return ai-bi;
+   if(ai>0)return -1;
+   if(bi>0)return 1;
+   return a.localeCompare(b);
+  })];
+ },[products,networkProducts,catalogCategories]);
+ const partnerOptions=useMemo(()=>['All',...Array.from(new Set([...catalogPartners,...products.map(p=>p.partner_name)].filter(Boolean))).sort((a,b)=>a.localeCompare(b))],[products,catalogPartners]);
+ const filtered=useMemo(()=>{
+  const q=normalizeSearch(query);
+  const source=q.length>=2&&serverSearchTerm===query.trim()&&Array.isArray(serverSearchResults)?serverSearchResults:products;
+  const rows=source.filter(p=>categoryMatches(p.category,category)&&(partnerFilter==='All'||p.partner_name===partnerFilter)&&(!q||[p.title,p.description,p.category,p.partner_name].some(v=>normalizeSearch(v).includes(q))));
+  return rows.sort((a,b)=>sortBy==='az'?String(a.title||'').localeCompare(String(b.title||'')):new Date(b.created_at||0)-new Date(a.created_at||0));
+ },[products,serverSearchResults,serverSearchTerm,category,partnerFilter,query,sortBy]);
+ const visibleProducts=useMemo(()=>filtered.slice(0,visibleCount),[filtered,visibleCount]);
+ useEffect(()=>{setVisibleCount(24);},[query,category,partnerFilter,sortBy,marketCountry]);
  useEffect(()=>{
   let live=true;
   if(!marketResolved||!marketCountry)return;
