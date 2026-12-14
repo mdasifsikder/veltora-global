@@ -16,7 +16,7 @@ test('Admin product catalog supports bounded page reads with an exact total', ()
 });
 
 test('Admin UI loads product pages on demand rather than rendering every product at once', () => {
-  assert.ok(page.includes("loadProductsPage=async(page=1,append=false)"));
+  assert.ok(page.includes("loadProductsPage=async(page=1,append=false,query=productSearch)"));
   assert.ok(page.includes("type=products&page="));
   assert.ok(page.includes("setData(current=>({...current,products:append?"));
   assert.ok(page.includes("onClick={loadMoreProducts}"));
