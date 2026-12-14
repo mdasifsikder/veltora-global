@@ -1,3 +1,34 @@
+-- Add the provider stock fields explicitly. The live schema currently has these
+-- fields from an earlier manual change; IF NOT EXISTS keeps fresh environments safe.
+ALTER TABLE public.product_market_availability
+  ADD COLUMN IF NOT EXISTS stock_status text NOT NULL DEFAULT 'unknown',
+  ADD COLUMN IF NOT EXISTS stock_quantity integer,
+  ADD COLUMN IF NOT EXISTS stock_source text NOT NULL DEFAULT 'unknown',
+  ADD COLUMN IF NOT EXISTS stock_checked_at timestamptz,
+  ADD COLUMN IF NOT EXISTS stock_expires_at timestamptz;
+
+DO $constraints$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.product_market_availability'::regclass AND conname='product_market_availability_stock_status_check') THEN
+    ALTER TABLE public.product_market_availability ADD CONSTRAINT product_market_availability_stock_status_check
+      CHECK (stock_status IN ('unknown','in_stock','out_of_stock','backorder','preorder','limited_availability','not_provided'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.product_market_availability'::regclass AND conname='product_market_availability_stock_quantity_check') THEN
+    ALTER TABLE public.product_market_availability ADD CONSTRAINT product_market_availability_stock_quantity_check
+      CHECK (stock_quantity IS NULL OR stock_quantity >= 0);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.product_market_availability'::regclass AND conname='product_market_availability_stock_source_check') THEN
+    ALTER TABLE public.product_market_availability ADD CONSTRAINT product_market_availability_stock_source_check
+      CHECK (stock_source IN ('unknown','cj','impact','awin','merchant_api','manual'));
+  END IF;
+END
+$constraints$;
+
+COMMENT ON COLUMN public.product_market_availability.stock_status IS
+  'Last provider-confirmed stock state for this product in this country.';
+COMMENT ON COLUMN public.product_market_availability.stock_expires_at IS
+  'Expiry of the latest provider stock observation; stale positive stock is not displayed.';
+
 -- Cursor-based public catalog paging for large multi-market inventories.
 -- Prepared on the release branch only; reconcile migration history before applying to any database.
 CREATE INDEX IF NOT EXISTS products_published_created_id_idx
