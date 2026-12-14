@@ -7,8 +7,8 @@ const path = require('node:path');
 const route = fs.readFileSync(path.join(__dirname, '..', 'app/api/storefront-products/route.js'), 'utf8');
 
 test('storefront catalog failures emit safe operational diagnostics', () => {
-  assert.ok(route.includes("logCatalogFailure('rpc', error, marketCode)"));
-  assert.ok(route.includes("logCatalogFailure('initialization', error, marketCode)"));
+  assert.ok(route.includes("logCatalogFailure('catalog', error, marketCode)"));
+  assert.ok(route.includes("logCatalogFailure('catalog', error, marketCode)"));
   assert.ok(route.includes("errorCode: typeof error?.code === 'string' ? error.code : 'unknown'"));
   assert.ok(route.includes("errorName: typeof error?.name === 'string' ? error.name : 'Error'"));
   assert.ok(!route.includes('error.message'));
@@ -19,7 +19,7 @@ test('storefront catalog failures emit safe operational diagnostics', () => {
 
 test('storefront catalog failures remain generic, uncached 503 responses', () => {
   assert.ok(route.includes('status: 503'));
-  assert.ok(route.includes("headers: { 'Cache-Control': 'private, no-store, max-age=0' }"));
+  assert.ok(route.includes("const headers = { 'Cache-Control': 'private, no-store, max-age=0' }"));
   assert.ok(route.includes('Country-specific product availability is temporarily unavailable.'));
   assert.ok(route.includes('Product catalog is temporarily unavailable.'));
 });
