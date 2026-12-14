@@ -15,8 +15,8 @@ test('storefront reads country availability and products through one bounded dat
   assert.match(storefront, /\/api\/storefront-products\?country=/);
   assert.doesNotMatch(storefront, /from\('product_market_availability'\)/);
   assert.doesNotMatch(storefront, /from\('products'\)/);
-  assert.match(catalogRoute, /get_verified_storefront_products/);
-  assert.match(catalogRoute, /p_limit:\s*1000/);
+  assert.match(catalogRoute, /get_verified_storefront_products_page/);
+  assert.match(catalogRoute, /p_limit:\s*pageSize \+ 1/);
 });
 
 test('country-specific catalog responses disable shared caching to prevent cross-market leakage', () => {
