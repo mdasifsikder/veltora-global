@@ -55,7 +55,7 @@ Both public product and search API routes use server-only `adminDb()` and the Su
 
 ## Security audit note
 
-The Supabase security advisor reports informational `rls_enabled_no_policy` findings for tables with RLS enabled and no row policies. A direct privilege audit covered all 18 public/private tables and views: RLS is enabled on all 18, and none grants SELECT, INSERT, UPDATE or DELETE to `anon` or `authenticated`. Keep these objects server-only unless a reviewed access model explicitly requires otherwise. Do not add blanket public grants or policies just to silence informational findings.
+The Supabase security advisor reports informational `rls_enabled_no_policy` findings for tables with RLS enabled and no row policies. A direct privilege audit covered all 18 public/private tables: RLS is enabled on all 18, and none grants SELECT, INSERT, UPDATE or DELETE to `anon` or `authenticated`. Keep these objects server-only unless a reviewed access model explicitly requires otherwise. Do not add blanket public grants or policies just to silence informational findings.
 
 ## Legacy migration archive
 
