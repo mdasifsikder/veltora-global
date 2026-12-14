@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '../../../lib/server-admin';
 import { normalizeCountryCode } from '../../../lib/market-availability.cjs';
+import catalogCategories from '../../../lib/catalog-categories.cjs';
+const { CATEGORIES, categoryMatches } = catalogCategories;
 
 export const runtime = 'nodejs';
 export const revalidate = 0;
@@ -74,7 +76,7 @@ function afterCursor(rows, cursor, sort) {
 
 function facetsFromRows(rows) {
   return {
-    categories: [...new Set(rows.map(row => String(row.category || '').trim()).filter(Boolean))].sort(),
+    categories: [...new Set(rows.map(row => { const raw=String(row.category||'').trim(); return CATEGORIES.find(category=>category!=='All'&&categoryMatches(raw,category))||raw; }).filter(Boolean))].sort(),
     partners: [...new Set(rows.map(row => String(row.partner_name || '').trim()).filter(Boolean))].sort()
   };
 }
@@ -125,7 +127,7 @@ export async function GET(req) {
       });
       if (legacy.error) throw legacy.error;
       fallbackRows = fallbackSort((Array.isArray(legacy.data) ? legacy.data : []).filter(row =>
-        (!category || String(row.category || '') === category) &&
+        (!category || categoryMatches(row.category, category)) &&
         (!partner || String(row.partner_name || '') === partner)
       ), sort);
       rows = afterCursor(fallbackRows, cursor, sort).slice(0, pageSize + 1);
