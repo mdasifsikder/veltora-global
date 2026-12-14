@@ -288,7 +288,12 @@ function makeFallback(products,clicks){
  return lines.join('\n');
 }
 
-export async function GET(req){return POST(req);}
+export async function GET(){
+ return NextResponse.json(
+  { error: 'Method not allowed. Use the authenticated POST worker endpoint.' },
+  { status: 405, headers: { Allow: 'POST', 'Cache-Control': 'no-store, private, max-age=0' } }
+ );
+}
 
 export async function POST(req){
  if(!await authorized(req))return NextResponse.json({error:'Unauthorized'},{status:401});
