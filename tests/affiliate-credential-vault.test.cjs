@@ -49,3 +49,11 @@ test('CJ credential recovery requires the complete PAT, CID and PID set before r
   assert.match(route, /Re-enter all required fields for this network together/);
   assert.match(route, /await encryptAffiliateCredentials/);
 });
+
+test('CJ Admin credential form prompts replacement when the previous encryption key failed', () => {
+  const page = read('app/owner-networks/page.js');
+  assert.match(page, /oldKeyUnavailable/);
+  assert.match(page, /setReplaceExistingCredentials\(oldKeyUnavailable\)/);
+  assert.match(page, /checked=\{replaceExistingCredentials\}/);
+  assert.match(page, /key==='api_token'.*key==='company_id'.*key==='promotional_property_id'/);
+});
