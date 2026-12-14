@@ -47,7 +47,7 @@ export async function PUT(req) {
     }
     if (!Object.keys(updates).length) return fail('Enter at least one new credential or feed setting.');
     const { data: account, error: accountError } = await db.from('affiliate_network_accounts')
-      .select('id').eq('id', accountId).single();
+      .select('id,network_key').eq('id', accountId).single();
     if (accountError || !account) return fail('Affiliate network account not found.', 404);
 
     // Preserve previously saved fields when the owner adds or updates only part of a provider setup.
@@ -55,9 +55,24 @@ export async function PUT(req) {
       .select('encrypted_payload').eq('network_account_id', accountId).maybeSingle();
     if (existingError) return fail('Could not read the existing encrypted credential record.', 500);
     let merged = {};
-    // Explicit owner-requested replacement is the recovery path when an old encryption key is unavailable.
-    // Do not attempt to decrypt ciphertext that the owner has explicitly chosen to replace.
-    if (existing?.encrypted_payload && body.replace_existing !== true) merged = await decryptAffiliateCredentials(existing.encrypted_payload);
+    let replacedExisting = body.replace_existing === true;
+    // Preserve partial updates when the old ciphertext is readable. If an old key
+    // is unavailable, allow a safe CJ replacement only when all required CJ fields
+    // are supplied together; never silently discard a partial credential set.
+    if (existing?.encrypted_payload && !replacedExisting) {
+      try {
+        merged = await decryptAffiliateCredentials(existing.encrypted_payload);
+      } catch {
+        const required = account.network_key === 'cj'
+          ? ['api_token', 'company_id', 'promotional_property_id']
+          : [];
+        if (required.length && required.every(field => Boolean(updates[field]))) {
+          replacedExisting = true;
+        } else {
+          return fail('The previous saved credentials use an unavailable encryption key. Re-enter all required fields for this network together to replace them safely.', 409);
+        }
+      }
+    }
     const encrypted_payload = await encryptAffiliateCredentials({ ...merged, ...updates });
     const { error } = await db.from('affiliate_network_credentials').upsert({
       network_account_id: accountId,
@@ -69,7 +84,7 @@ export async function PUT(req) {
       updated_at: new Date().toISOString()
     }, { onConflict: 'network_account_id' });
     if (error) return fail(error.message, 500);
-    return NextResponse.json({ ok: true, configured: true, connection_status: 'not_tested', message: body.replace_existing === true ? 'Credentials encrypted and stored. Previous saved fields were replaced; provider authentication has not been tested.' : 'Credentials encrypted and stored. Existing saved fields were preserved; provider authentication has not been tested.' });
+    return NextResponse.json({ ok: true, configured: true, connection_status: 'not_tested', message: replacedExisting ? 'Credentials encrypted and stored with the new Vault key. Previous saved fields were replaced; provider authentication has not been tested.' : 'Credentials encrypted and stored. Existing saved fields were preserved; provider authentication has not been tested.' });
   } catch (error) {
     return fail(error.message || 'Credential save failed.', 500);
   }
