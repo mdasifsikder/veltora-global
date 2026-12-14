@@ -76,7 +76,7 @@ export default function Storefront(){
   })];
  },[products,networkProducts,marketCategories]);
  const partnerOptions=useMemo(()=>['All',...Array.from(new Set(products.map(p=>p.partner_name).filter(Boolean))).sort((a,b)=>a.localeCompare(b))],[products]);
- const filtered=useMemo(()=>{const q=normalizeSearch(query);const source=q.length>=2&&serverSearchTerm===query.trim()&&Array.isArray(serverSearchResults)?serverSearchResults:products;const rows=source.filter(p=>categoryMatches(p.category,category)&&(partnerFilter==='All'||p.partner_name===partnerFilter)&&(!q||[p.title,p.description,p.category,p.partner_name].some(v=>normalizeSearch(v).includes(q))));return rows.sort((a,b)=>sortBy==='az'?String(a.title||'').localeCompare(String(b.title||'')):new Date(b.created_at||0)-new Date(a.created_at||0));},[products,serverSearchResults,serverSearchTerm,category,partnerFilter,query,sortBy]);
+ const filtered=useMemo(()=>{const q=normalizeSearch(query);const source=q.length>=2&&serverSearchTerm===query.trim()+'::'+category&&Array.isArray(serverSearchResults)?serverSearchResults:products;const rows=source.filter(p=>categoryMatches(p.category,category)&&(partnerFilter==='All'||p.partner_name===partnerFilter)&&(!q||[p.title,p.description,p.category,p.partner_name].some(v=>normalizeSearch(v).includes(q))));return rows.sort((a,b)=>sortBy==='az'?String(a.title||'').localeCompare(String(b.title||'')):new Date(b.created_at||0)-new Date(a.created_at||0));},[products,serverSearchResults,serverSearchTerm,category,partnerFilter,query,sortBy]);
  const visibleProducts=useMemo(()=>filtered.slice(0,visibleCount),[filtered,visibleCount]);
  useEffect(()=>{setVisibleCount(24);},[query,category,partnerFilter,sortBy,marketCountry]);
  useEffect(()=>{
@@ -86,24 +86,26 @@ export default function Storefront(){
    setServerSearchLoading(false);
    return;
   }
-  if(serverSearchTerm===term&&Array.isArray(serverSearchResults)){setServerSearchLoading(false);return;}
+  const searchScope=term+'::'+category;
+  if(serverSearchTerm===searchScope&&Array.isArray(serverSearchResults)){setServerSearchLoading(false);return;}
   const controller=new AbortController();
+  setServerSearchCursor(null);setServerSearchHasMore(false);
   setServerSearchLoading(true);
   const debounce=setTimeout(async()=>{
    try{
     const response=await fetch('/api/smart-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:term,market:marketCountry,category}),signal:controller.signal});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data.error||'Indexed catalog search is temporarily unavailable.');
-    if(!controller.signal.aborted){setServerSearchResults(Array.isArray(data.products)?data.products:[]);setServerSearchTerm(term);setServerSearchCursor(data.next_cursor||null);setServerSearchHasMore(data.has_more===true);}
+    if(!controller.signal.aborted){setServerSearchResults(Array.isArray(data.products)?data.products:[]);setServerSearchTerm(searchScope);setServerSearchCursor(data.next_cursor||null);setServerSearchHasMore(data.has_more===true);}
    }catch{
-    if(!controller.signal.aborted){setServerSearchResults([]);setServerSearchTerm(term);setServerSearchCursor(null);setServerSearchHasMore(false);}
+    if(!controller.signal.aborted){setServerSearchResults([]);setServerSearchTerm(searchScope);setServerSearchCursor(null);setServerSearchHasMore(false);}
    }finally{if(!controller.signal.aborted)setServerSearchLoading(false);}
   },180);
   return()=>{clearTimeout(debounce);controller.abort();};
  },[query,category,marketCountry,marketResolved,loading,serverSearchTerm,serverSearchResults]);
  useEffect(()=>{
   const term=query.trim();
-  if(!marketResolved||loading||!marketCountry||filtered.length>0||serverSearchLoading||(term.length>=2&&serverSearchTerm!==term)||(term.length<2&&category==='All')){
+  if(!marketResolved||loading||!marketCountry||filtered.length>0||serverSearchLoading||(term.length>=2&&serverSearchTerm!==term+'::'+category)||(term.length<2&&category==='All')){
    if(filtered.length>0||(term.length<2&&category==='All')){setNetworkProducts([]);setNetworkMessage('');setNetworkError('');}
    setNetworkLoading(false);
    return;
