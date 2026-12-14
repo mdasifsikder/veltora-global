@@ -17,7 +17,9 @@ test('large catalog RPC uses stable keyset pagination rather than a growing offs
   assert.match(migration, /products_published_created_id_idx/);
   assert.match(route, /get_verified_storefront_products_page/);
   assert.match(route, /next_cursor/);
-  assert.match(route, /String\(decoded\.created_at\)/);
+  assert.match(route, /typeof createdAtValue !== 'string'/);
+  assert.match(route, /created_at: createdAtValue/);
+  assert.match(route, /String\(value\)\.length > 512/);
   assert.doesNotMatch(route, /createdAt\.toISOString\(\)/);
 });
 
