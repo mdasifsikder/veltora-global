@@ -23,7 +23,8 @@ test('active migration filenames exactly represent Production history plus revie
   const expected = [
     ...productionAppliedVersions,
     '20261214100000', // pending Consumer Psychology Agent seed
-    '20261214120000'  // pending affiliate-only product mode constraint
+    '20261214120000', // pending affiliate-only product mode constraint
+    '20261214160000'  // pending scalable country-aware catalog pagination
   ].sort();
   assert.deepEqual(versions, expected);
   assert.equal(new Set(versions).size, versions.length, 'migration timestamp versions must be unique');
@@ -81,6 +82,7 @@ test('migration documentation records verified Production history and pending re
   assert.match(readme, /20261212135616/);
   assert.match(readme, /20261214100000_add_consumer_psychology_agent\.sql/);
   assert.match(readme, /20261214120000_enforce_affiliate_only_product_mode\.sql/);
+  assert.match(readme, /20261214160000_global_catalog_keyset_pagination\.sql/);
   assert.match(readme, /53 total rows, 53 affiliate mode/);
   assert.match(readme, /Do not run migrations or deploy Production/i);
 });
