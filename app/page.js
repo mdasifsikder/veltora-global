@@ -50,7 +50,9 @@ export default function Storefront(){
   if(initialMarketRef.current===marketCountry){initialMarketRef.current='';return;}
   setLoading(true);setError('');
   try{
-   const response=await fetch('/api/storefront-products?country='+encodeURIComponent(marketCountry)+'&limit=24');
+   const params=new URLSearchParams({country:marketCountry,limit:'24'});
+   if(category!=='All')params.set('category',category);
+   const response=await fetch('/api/storefront-products?'+params.toString());
    const payload=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(payload.error||'Product catalog is temporarily unavailable.');
    if(!live)return;
@@ -62,7 +64,7 @@ export default function Storefront(){
    window.dataLayer.push({event:'view_item_list',ecommerce:{item_list_id:'veltora_catalog_'+marketCountry.toLowerCase(),item_list_name:'Veltora Global Catalog - '+marketCountry,items:rows.slice(0,100).map((p,index)=>({item_id:String(p.id),item_name:p.title,item_category:p.category||'Featured',item_brand:p.partner_name||'Partner seller',index}))}});
   }catch(err){if(live){setError(err.message||'Product catalog is temporarily unavailable.');setProducts([]);}}
   finally{if(live)setLoading(false);}
- })();return()=>{live=false;};},[marketCountry,marketResolved]);
+ })();return()=>{live=false;};},[marketCountry,marketResolved,category]);
  const dynamicCategories=useMemo(()=>{
   const discovered=[...serverCategories,...products.map(product=>product.category),...networkProducts.map(product=>product.category)]
    .flatMap(value=>String(value||'').split(/[>/]/).map(part=>part.trim()))
@@ -136,6 +138,7 @@ export default function Storefront(){
   setLoadingMore(true);
   try{
    const params=new URLSearchParams({country:marketCountry,limit:'24',cursor:nextCursor});
+   if(category!=='All')params.set('category',category);
    const response=await fetch('/api/storefront-products?'+params.toString(),{cache:'no-store'});
    const payload=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(payload.error||'More catalog products could not be loaded.');
