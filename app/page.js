@@ -67,7 +67,7 @@ export default function Storefront(){
     setCatalogCategories(Array.isArray(payload.categories)&&payload.categories.length?payload.categories:catalogCategories);
     setCatalogPartners(Array.isArray(payload.partners)&&payload.partners.length?payload.partners:catalogPartners);
     setNextCursor(payload.next_cursor||null);setHasMore(payload.has_more===true);
-    setServerSearchResults(null);setServerSearchTerm('');setServerSearchLoading(false);
+    setServerSearchResults(null);setServerSearchTerm(query.trim());setServerSearchLoading(false);
     window.dataLayer=window.dataLayer||[];
     window.dataLayer.push({event:'view_item_list',ecommerce:{item_list_id:'veltora_catalog_'+marketCountry.toLowerCase(),item_list_name:'Veltora Global Catalog - '+marketCountry,items:rows.slice(0,100).map((p,index)=>({item_id:String(p.id),item_name:p.title,item_category:p.category||'Featured',item_brand:p.partner_name||'Partner seller',index}))}});
    })
