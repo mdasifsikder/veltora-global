@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const baseline = fs.readFileSync(path.join(root, 'supabase/migrations/20261204161746_initial_schema_baseline.sql'), 'utf8');
+const baseline = fs.readFileSync(path.join(root, 'supabase/migrations_archive/20261204161746_initial_schema_baseline.sql'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261210071933_require_verified_tracking_links.sql'), 'utf8');
 const storefront = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
 const catalogRoute = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
