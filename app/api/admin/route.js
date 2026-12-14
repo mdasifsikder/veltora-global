@@ -26,6 +26,29 @@ export async function GET(req) {
     if (error) return fail(error.message, 500);
     return NextResponse.json({ ads: data?.value || { enabled:false, client_id:'', slot_id:'' } });
   }
+  if (type === 'products' || type === 'markets') {
+    const params = new URL(req.url).searchParams;
+    const page = Math.max(1, Math.min(100000, Number.parseInt(params.get('page') || '1', 10) || 1));
+    const pageSize = Math.max(1, Math.min(100, Number.parseInt(params.get('page_size') || '50', 10) || 50));
+    const from = (page - 1) * pageSize;
+    const term = String(params.get('search') || '').trim().slice(0, 80);
+    const table = type === 'products' ? 'products' : 'product_market_availability';
+    let query = db.from(table).select('*', { count: 'exact' });
+    if (type === 'products' && term) query = query.ilike('title', '%' + term.replace(/[%,_]/g, ' ') + '%');
+    const orderColumn = type === 'products' ? 'created_at' : 'updated_at';
+    const { data, error, count } = await query
+      .order(orderColumn, { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) return fail(error.message, 500);
+    return NextResponse.json({
+      [type]: data || [],
+      total: Number(count || 0),
+      page,
+      page_size: pageSize,
+      has_more: from + (data || []).length < Number(count || 0)
+    });
+  }
   if (type === 'partners') {
     const page = Math.max(1, Math.min(100000, Number.parseInt(new URL(req.url).searchParams.get('page') || '1', 10) || 1));
     const pageSize = Math.max(1, Math.min(200, Number.parseInt(new URL(req.url).searchParams.get('page_size') || '200', 10) || 200));
@@ -48,8 +71,8 @@ export async function GET(req) {
   if (automationError) return fail(automationError.message, 500);
   const automation_control = automationRow?.value || { emergency_stop: false, auto_business_enabled: true };
   const queries = {
-    products: db.from('products').select('*').order('created_at', { ascending: false }).limit(500),
-    markets: db.from('product_market_availability').select('*').order('updated_at', { ascending: false }).limit(1000),
+    products: db.from('products').select('*', { count: 'exact' }).order('created_at', { ascending: false }).limit(50),
+    markets: db.from('product_market_availability').select('*', { count: 'exact' }).order('updated_at', { ascending: false }).limit(50),
     partners: db.from('affiliate_partners').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: true }).limit(200),
     tasks: db.from('ai_tasks').select('*').order('created_at', { ascending: false }).limit(100),
     logs: db.from('agent_logs').select('*').order('created_at', { ascending: false }).limit(50),
@@ -64,7 +87,7 @@ export async function GET(req) {
   const data = Object.fromEntries(entries.map(([key, result]) => [key, result.data || []]));
   const error = entries.find(([, result]) => result.error)?.[1].error;
   if (error) return fail(error.message, 500);
-  return NextResponse.json({ ...data, partner_count: type === 'overview' ? Number(entries.find(([key]) => key === 'partners')?.[1].count || 0) : undefined, automation_control });
+  return NextResponse.json({ ...data, partner_count: type === 'overview' ? Number(entries.find(([key]) => key === 'partners')?.[1].count || 0) : undefined, product_count: type === 'overview' ? Number(entries.find(([key]) => key === 'products')?.[1].count || 0) : undefined, market_count: type === 'overview' ? Number(entries.find(([key]) => key === 'markets')?.[1].count || 0) : undefined, automation_control });
 }
 
 export async function POST(req) {
