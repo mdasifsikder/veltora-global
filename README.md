@@ -19,7 +19,7 @@ Required variables:
 - `SUPABASE_SERVICE_ROLE_KEY`: server-only service-role key; never use a NEXT_PUBLIC prefix.
 - `ADMIN_SECRET_PASSWORD`: a long, unique owner password.
 - `ADMIN_SESSION_SECRET`: at least 32 random characters for signing HttpOnly sessions.
-- `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY`: the existing 32-byte base64 key used to encrypt affiliate credentials; preserve it exactly.
+- `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY`: optional legacy override; the default 32-byte base64 key is held in Supabase Vault and fetched server-side with service-role-only access.
 - `SUPABASE_CRON_SECRET`: must match the secret stored in Supabase Vault for the scheduled worker.
 - `NEXT_PUBLIC_SITE_URL`: `https://veltora-global.netlify.app`.
 
