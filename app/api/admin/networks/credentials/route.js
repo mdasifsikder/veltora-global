@@ -1,32 +1,12 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../lib/server-admin';
+import { encryptAffiliateCredentials, decryptAffiliateCredentials } from '../../../../../lib/server-affiliate-credential-crypto';
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
 const allowedFields = new Set(['api_token','api_key','client_id','client_secret','publisher_id','campaign_id','tracking_id','product_feed_url','report_feed_url','advertiser_id','marketplace','rotation_id','tool_id','company_id','promotional_property_id']);
 
-function encryptionKey() {
-  const raw = process.env.AFFILIATE_CREDENTIALS_ENCRYPTION_KEY || '';
-  let key;
-  try { key = Buffer.from(raw, 'base64'); } catch {}
-  if (!key || key.length !== 32) throw new Error('AFFILIATE_CREDENTIALS_ENCRYPTION_KEY must be a base64-encoded 32-byte key.');
-  return key;
-}
-function encrypt(value) {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', encryptionKey(), iv);
-  const encrypted = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
-  return ['v1', iv.toString('base64'), cipher.getAuthTag().toString('base64'), encrypted.toString('base64')].join('.');
-}
-function decrypt(value) {
-  const [version, iv, tag, data] = String(value).split('.');
-  if (version !== 'v1') throw new Error('Unsupported credential encryption version.');
-  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(), Buffer.from(iv, 'base64'));
-  decipher.setAuthTag(Buffer.from(tag, 'base64'));
-  return JSON.parse(Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8'));
-}
 async function context() {
   const cookieStore = await cookies();
   const token = cookieStore.get(adminCookieName())?.value;
@@ -77,8 +57,8 @@ export async function PUT(req) {
     let merged = {};
     // Explicit owner-requested replacement is the recovery path when an old encryption key is unavailable.
     // Do not attempt to decrypt ciphertext that the owner has explicitly chosen to replace.
-    if (existing?.encrypted_payload && body.replace_existing !== true) merged = decrypt(existing.encrypted_payload);
-    const encrypted_payload = encrypt({ ...merged, ...updates });
+    if (existing?.encrypted_payload && body.replace_existing !== true) merged = await decryptAffiliateCredentials(existing.encrypted_payload);
+    const encrypted_payload = await encryptAffiliateCredentials({ ...merged, ...updates });
     const { error } = await db.from('affiliate_network_credentials').upsert({
       network_account_id: accountId,
       encrypted_payload,
