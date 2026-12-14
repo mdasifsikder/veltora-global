@@ -43,7 +43,7 @@ The connected Production project reports **26 applied migrations**. Their exact 
   - `20261214100000_add_consumer_psychology_agent.sql` — seeds the draft-only specialist from PR #145.
   - `20261214120000_enforce_affiliate_only_product_mode.sql` — sets the database default to affiliate, makes mode non-null, and rejects non-affiliate mode values.
 
-- `20261214143000_global_catalog_pagination_inventory.sql` — adds keyset pagination, country-specific category/seller facets, and provider-reported inventory state. Out-of-stock rows are hidden; stale provider stock state is not treated as in-stock. The migration remains pending until the coordinated Preview release is approved.
+- `20261214143000_global_catalog_pagination_inventory.sql` — adds a hierarchical `product_categories` table, auto-maps feed categories, adds indexed keyset pagination and Admin category management, and records provider-reported inventory state. Out-of-stock rows are hidden; stale provider stock state is not treated as in-stock. The migration remains pending until the coordinated Preview release is approved.
 
 ## Affiliate-only catalog audit
 
