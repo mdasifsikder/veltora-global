@@ -22,3 +22,17 @@ test('central agent checks approval, credentials and adapter readiness before ne
 test('product research no longer starts a duplicate independent CJ import', () => {
   assert.match(worker, /delegated_to_catalog_ingestion_agent/);
 });
+
+test('CJ feed ingestion uses official offset pagination and persists checkpoints', () => {
+  assert.match(worker, /const pageOffset=Math\.max\(1,[^;]+/);
+  assert.match(worker, /limit: 100, offset: '\+pageOffset\+/);
+  assert.match(worker, /affiliate_network_sync_state/);
+  assert.match(worker, /cursor_state:\{offset:nextOffset,previous_offset:pageOffset,total_count:totalRecords\}/);
+  assert.match(worker, /next_run_at:new Date\(Date\.now\(\)\+4\*60\*1000\)/);
+  assert.match(worker, /More pages pending:/);
+});
+
+test('catalog agent only repeats a job while a provider checkpoint has more pages', () => {
+  assert.match(worker, /ingestionInProgress=\(ingestionStates\|\|\[\]\)\.some\(row=>Number\(row\.cursor_state\?\.offset\|\|0\)>0\)/);
+  assert.match(worker, /jobCutoff=job\.id==='catalog-ingestion-agent'&&ingestionInProgress/);
+});
