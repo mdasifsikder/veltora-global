@@ -14,14 +14,14 @@ test('storefront calls indexed server search across the complete catalog', () =>
 });
 
 test('server search responses are scoped to the current query and preserve current results', () => {
-  assert.ok(source.includes('serverSearchTerm===query.trim()+'::'+category'));
+  assert.ok(source.includes("serverSearchTerm===query.trim()+'::'+category"));
   assert.ok(source.includes('body:JSON.stringify({query:term,market:marketCountry,category})'));
-  assert.ok(source.includes('setServerSearchTerm(term)'));
+  assert.ok(source.includes('setServerSearchTerm(searchScope)'));
   assert.ok(source.includes('new AbortController()'));
   assert.ok(source.includes('controller.abort()'));
 });
 
 test('partner network search waits for indexed local search to finish', () => {
   assert.ok(source.includes('serverSearchLoading||'));
-  assert.ok(source.includes('serverSearchTerm!==term+'::'+category'));
+  assert.ok(source.includes("serverSearchTerm!==term+'::'+category"));
 });
