@@ -60,7 +60,7 @@ export default function VeltoraSupportChat() {
         <section
           role="dialog"
           aria-label="Veltora Global support chat"
-          className="fixed bottom-24 right-4 z-[70] flex h-[min( min(640px, calc(100dvh-8rem)), 540px)] max-h-[calc(100dvh-7rem)] w-[min( calc(100vw-2rem), 380px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:right-5"
+          className="fixed bottom-24 right-4 z-[70] flex h-[min(540px,calc(100dvh-7rem))] max-h-[calc(100dvh-7rem)] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:right-5"
         >
           <header className="flex items-center gap-3 bg-[#102b63] px-4 py-3 text-white">
             <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white">
