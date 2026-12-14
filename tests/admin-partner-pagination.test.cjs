@@ -29,3 +29,7 @@ test('Admin loads further affiliate programs and appends them without replacing 
   assert.match(adminPage, /Load more affiliate programs/);
   assert.match(adminPage, /data\.partners\.length<partnersTotal/);
 });
+
+test('partner pagination does not depend on unrelated overview settings', () => {
+  assert.ok(adminApi.indexOf("if (type === 'partners')") < adminApi.indexOf("const { data: automationRow"));
+});
