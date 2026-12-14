@@ -24,6 +24,10 @@ function cleanMessages(value) {
 
 export async function POST(request) {
   try {
+    const declaredLength = Number(request.headers.get('content-length') || 0);
+    if (declaredLength > MAX_BODY_BYTES) {
+      return NextResponse.json({ error: 'Your message is too large. Please shorten it and try again.' }, { status: 413 });
+    }
     const rawBody = await request.text();
     if (!isSupportChatBodyWithinLimit(rawBody, MAX_BODY_BYTES)) {
       return NextResponse.json({ error: 'Your message is too large. Please shorten it and try again.' }, { status: 413 });
