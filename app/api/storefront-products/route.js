@@ -29,12 +29,17 @@ function logCatalogFailure(stage, error, marketCode) {
 
 function decodeCursor(value) {
   if (!value) return null;
+  if (String(value).length > 512) return undefined;
   try {
     const decoded = JSON.parse(Buffer.from(String(value), 'base64url').toString('utf8'));
-    const createdAt = new Date(decoded?.created_at);
+    const createdAtValue = decoded?.created_at;
+    const createdAt = new Date(createdAtValue);
     const id = String(decoded?.id || '');
-    if (!Number.isFinite(createdAt.getTime()) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return undefined;
-    return { created_at: String(decoded.created_at), id };
+    if (typeof createdAtValue !== 'string' || !createdAtValue.trim() ||
+      !Number.isFinite(createdAt.getTime()) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return undefined;
+    // Preserve PostgreSQL's full timestamp precision; Date.toISOString() truncates microseconds.
+    return { created_at: createdAtValue, id };
   } catch {
     return undefined;
   }
