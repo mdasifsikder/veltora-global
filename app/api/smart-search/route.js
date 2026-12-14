@@ -13,13 +13,17 @@ export async function POST(req) {
     const term = String(body.query || '').trim().slice(0, 100);
     if (!term) return NextResponse.json({ products: [] });
     const marketCode = normalizeCountryCode(body.market) || normalizeCountryCode(req.headers.get('x-vercel-ip-country'));
+    const category = String(body.category || '').trim().slice(0, 80) || null;
     if (!marketCode) return NextResponse.json({ products: [], market_required: true });
 
     // Keep the privileged RPC server-side; never expose SECURITY DEFINER execution to anonymous clients.
     const db = adminDb();
-    const { data, error } = await db.rpc('get_verified_storefront_products', {
+    const { data, error } = await db.rpc('get_verified_storefront_products_page', {
       p_country_code: marketCode,
       p_query: term,
+      p_category: category && category !== 'All' ? category : null,
+      p_before_created_at: null,
+      p_before_id: null,
       p_limit: 30
     });
     if (error) return NextResponse.json({ error: 'Catalog search is temporarily unavailable.' }, { status: 503 });
