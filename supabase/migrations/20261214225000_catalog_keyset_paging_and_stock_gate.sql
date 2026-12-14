@@ -146,10 +146,10 @@ AS $function$
   LIMIT least(greatest(coalesce(p_limit, 25), 1), 100);
 $function$;
 
-REVOKE ALL ON FUNCTION public.get_verified_storefront_products(text, text, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products(text, text, integer) TO anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_verified_storefront_products(text, text, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products(text, text, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid) TO service_role;
 
 COMMENT ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid) IS
   'Keyset-paginated verified storefront catalog. A provider-confirmed out-of-stock item is hidden; it can reappear after a trusted stock sync changes stock_status and the country evidence remains current.';
