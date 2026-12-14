@@ -336,24 +336,32 @@ async function syncJoinedCjDrafts(db){
  if(!currentAdvertiser)return {status:'no_joined_advertisers',joined_advertisers:advertisers.length,imported:0,skipped:0,message:'No eligible joined advertiser remains in the current feed scan.'};
  const partnerIds='"'+currentAdvertiser.id+'"';
  if(!productResult){
-  // CJ documents offset pagination through 10,000 records and nextPage-token
-  // pagination beyond that boundary. Persist the opaque token between worker runs.
-  const query='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], '+pageArgs+') { totalCount count nextPage resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink availability } } }';
-  let response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:query,signal:AbortSignal.timeout(25000),cache:'no-store'});
-  let payload=await response.json().catch(()=>({}));
-  let productQueryMode='joined_shopping_products';
-  if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList)){
-   const genericQuery='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], '+pageArgs+') { totalCount count nextPage resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink availability } } } }';
+  // shoppingProducts supports offset pagination only. CJ documents the page
+  // token argument on the generic products resolver, so >10k continuation uses it.
+  const shoppingQuery='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], '+pageArgs+') { totalCount count nextPage resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink availability } } }';
+  const genericQuery='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], '+pageArgs+') { totalCount count nextPage resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink availability } } } }';
+  let response,payload,productQueryMode;
+  if(pageToken){
    response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:genericQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
    payload=await response.json().catch(()=>({}));
-   productQueryMode='joined_products_fallback';
+   productQueryMode='joined_products_next_page';
+  }else{
+   response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:shoppingQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
+   payload=await response.json().catch(()=>({}));
+   productQueryMode='joined_shopping_products';
+   if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList)){
+    response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:genericQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
+    payload=await response.json().catch(()=>({}));
+    productQueryMode='joined_products_fallback';
+   }
   }
   if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList))
-   throw new Error('CJ Product Feed API could not return joined advertiser products through Shopping or generic product search.');
+   throw new Error('CJ Product Feed API could not return joined advertiser products through the supported product search resolver.');
   productResult=payload.data.products;
-  if(productResult.resultList.length>0&&productResult.resultList.every(p=>!String(p?.linkCode?.clickUrl||'').trim())){
-   const fallbackQuery='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], '+pageArgs+') { totalCount count nextPage resultList { advertiserId catalogId id title description productType link serviceableAreas targetCountry isDeleted lastUpdated price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink availability } } }';
-   const fallbackResponse=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:fallbackQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
+  if(!pageToken&&productResult.resultList.length>0&&productResult.resultList.every(p=>!String(p?.linkCode?.clickUrl||'').trim())){
+   // Try the generic resolver once when the Shopping resolver returned no
+   // publisher click URLs. Never manufacture a tracking URL from a merchant URL.
+   const fallbackResponse=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:genericQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
    const fallbackPayload=await fallbackResponse.json().catch(()=>({}));
    if(fallbackResponse.ok&&!fallbackPayload.errors&&Array.isArray(fallbackPayload.data?.products?.resultList)){
     const joinedIds=new Set(selected.map(a=>a.id));
