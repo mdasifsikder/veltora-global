@@ -261,17 +261,17 @@ async function syncJoinedCjDrafts(db){
     const lookup=await fetch(lookupUrl,{headers:{Authorization:'Bearer '+pat,Accept:'application/xml'},signal:AbortSignal.timeout(8000),cache:'no-store'});
     const xml=await lookup.text();
     if(!lookup.ok)throw new Error('CJ Advertiser Lookup returned HTTP '+lookup.status+'.');
-    const pageRows=[...xml.matchAll(/<advertiser>([\\s\\S]*?)<\\/advertiser>/gi)].map(match=>{
-     const row=match[1],cat=row.match(/<primary-category>([\\s\\S]*?)<\\/primary-category>/i)?.[1]||'';
+    const pageRows=[...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match=>{
+     const row=match[1],cat=row.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1]||'';
      return {id:cjXmlValue(row,'advertiser-id'),name:cjXmlValue(row,'advertiser-name'),
       relationship:cjXmlValue(row,'relationship-status').toLowerCase(),
       accountStatus:cjXmlValue(row,'account-status').toLowerCase(),
       category:cjXmlValue(cat,'child')||cjXmlValue(cat,'parent')||'Other',
-      epc:Number((cjXmlValue(row,'three-month-epc').match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)/)||[0])[0])||0};
-    }).filter(row=>/^\\d+$/.test(row.id)&&row.relationship==='joined'&&row.accountStatus==='active');
-    const rootAttributes=xml.match(/<advertisers\\b([^>]*)>/i)?.[1]||'';
-    const totalMatched=Number(rootAttributes.match(/total-matched=["'](\\d+)["']/i)?.[1]);
-    const recordsReturned=Number(rootAttributes.match(/records-returned=["'](\\d+)["']/i)?.[1]??pageRows.length);
+      epc:Number((cjXmlValue(row,'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/)||[0])[0])||0};
+    }).filter(row=>/^\d+$/.test(row.id)&&row.relationship==='joined'&&row.accountStatus==='active');
+    const rootAttributes=xml.match(/<advertisers\b([^>]*)>/i)?.[1]||'';
+    const totalMatched=Number(rootAttributes.match(/total-matched=["'](\d+)["']/i)?.[1]);
+    const recordsReturned=Number(rootAttributes.match(/records-returned=["'](\d+)["']/i)?.[1]??pageRows.length);
     const byAdvertiserId=new Map(advertisers.map(row=>[row.id,row]));
     for(const row of pageRows)byAdvertiserId.set(row.id,row);
     advertisers=[...byAdvertiserId.values()];
@@ -293,7 +293,7 @@ async function syncJoinedCjDrafts(db){
    if(!feedResponse.ok||feedPayload.errors?.length||!feedPayload.data?.productFeeds)
     throw new Error('CJ Advertiser Lookup failed and Product Feed fallback could not load feed summaries.');
    const feeds=feedPayload.data.productFeeds.resultList||[];
-   const eligibleFeeds=feeds.filter(feed=>/^\\d+$/.test(String(feed.adId||''))&&Number(feed.productCount||0)>0);
+   const eligibleFeeds=feeds.filter(feed=>/^\d+$/.test(String(feed.adId||''))&&Number(feed.productCount||0)>0);
    return {
     status:'relationship_unverified',joined_advertisers:0,imported:0,skipped:0,
     eligible_feeds:eligibleFeeds.length,scanned_feeds:Math.min(eligibleFeeds.length,100),
