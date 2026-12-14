@@ -15,8 +15,8 @@ test('storefront reads country availability and products through one bounded dat
   assert.match(storefront, /\/api\/storefront-products\?country=/);
   assert.doesNotMatch(storefront, /from\('product_market_availability'\)/);
   assert.doesNotMatch(storefront, /from\('products'\)/);
-  assert.match(catalogRoute, /get_verified_storefront_products/);
-  assert.match(catalogRoute, /p_limit:\s*1000/);
+  assert.match(catalogRoute, /get_verified_storefront_products_page/);
+  assert.match(catalogRoute, /p_limit:\s*PAGE_SIZE \+ 1/);
 });
 
 test('country-specific catalog responses disable shared caching to prevent cross-market leakage', () => {
@@ -28,7 +28,7 @@ test('country-specific catalog responses disable shared caching to prevent cross
 test('search uses a GIN-backed full-text index rather than downloading up to 1000 rows', () => {
   assert.match(baseline, /USING GIN \(search_vector\)/);
   assert.match(migration, /websearch_to_tsquery\('simple'/);
-  assert.match(searchRoute, /get_verified_storefront_products/);
+  assert.match(searchRoute, /get_verified_storefront_products_page/);
   assert.doesNotMatch(searchRoute, /\.limit\(1000\)/);
 });
 
