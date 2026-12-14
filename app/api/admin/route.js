@@ -26,6 +26,24 @@ export async function GET(req) {
     if (error) return fail(error.message, 500);
     return NextResponse.json({ ads: data?.value || { enabled:false, client_id:'', slot_id:'' } });
   }
+  if (type === 'products') {
+    const page = Math.max(1, Math.min(100000, Number.parseInt(new URL(req.url).searchParams.get('page') || '1', 10) || 1));
+    const pageSize = Math.max(1, Math.min(100, Number.parseInt(new URL(req.url).searchParams.get('page_size') || '100', 10) || 100));
+    const from = (page - 1) * pageSize;
+    const { data, error, count } = await db.from('products')
+      .select('*', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) return fail(error.message, 500);
+    return NextResponse.json({
+      products: data || [],
+      total: Number(count || 0),
+      page,
+      page_size: pageSize,
+      has_more: from + (data || []).length < Number(count || 0)
+    });
+  }
   if (type === 'partners') {
     const page = Math.max(1, Math.min(100000, Number.parseInt(new URL(req.url).searchParams.get('page') || '1', 10) || 1));
     const pageSize = Math.max(1, Math.min(200, Number.parseInt(new URL(req.url).searchParams.get('page_size') || '200', 10) || 200));
@@ -48,7 +66,7 @@ export async function GET(req) {
   if (automationError) return fail(automationError.message, 500);
   const automation_control = automationRow?.value || { emergency_stop: false, auto_business_enabled: true };
   const queries = {
-    products: db.from('products').select('*').order('created_at', { ascending: false }).limit(500),
+    products: db.from('products').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100),
     markets: db.from('product_market_availability').select('*').order('updated_at', { ascending: false }).limit(1000),
     partners: db.from('affiliate_partners').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: true }).limit(200),
     tasks: db.from('ai_tasks').select('*').order('created_at', { ascending: false }).limit(100),
@@ -64,7 +82,7 @@ export async function GET(req) {
   const data = Object.fromEntries(entries.map(([key, result]) => [key, result.data || []]));
   const error = entries.find(([, result]) => result.error)?.[1].error;
   if (error) return fail(error.message, 500);
-  return NextResponse.json({ ...data, partner_count: type === 'overview' ? Number(entries.find(([key]) => key === 'partners')?.[1].count || 0) : undefined, automation_control });
+  return NextResponse.json({ ...data, product_count: type === 'overview' ? Number(entries.find(([key]) => key === 'products')?.[1].count || 0) : undefined, partner_count: type === 'overview' ? Number(entries.find(([key]) => key === 'partners')?.[1].count || 0) : undefined, automation_control });
 }
 
 export async function POST(req) {
