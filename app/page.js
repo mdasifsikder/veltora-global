@@ -200,8 +200,8 @@ export default function Storefront(){
      </div>
     </div>
     <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-blue-100/80 pt-3">
-     <span className="mr-1 text-[10px] font-bold uppercase tracking-[.12em] text-slate-400">Popular</span>
-     {['BD','US','GB','JP'].map(code=><button key={code} type="button" onClick={()=>{manualMarketRef.current=true;setMarketCountry(code);setCountrySearch('');}} className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition ${marketCountry===code?'border-[#2457e6] bg-[#2457e6] text-white':'border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-[#2457e6]'}`}>{displayCountryName(code)}</button>)}
+     <span className="mr-1 text-[10px] font-bold uppercase tracking-[.12em] text-slate-400">Quick picks</span><span className="text-[10px] text-slate-400">Search above for any of the 249 countries and territories; these are shortcuts only.</span>
+     {['BD','US','GB','JP','IN','CA','AU','DE','FR','AE','SG','MY'].map(code=><button key={code} type="button" onClick={()=>{manualMarketRef.current=true;setMarketCountry(code);setCountrySearch('');}} className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition ${marketCountry===code?'border-[#2457e6] bg-[#2457e6] text-white':'border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-[#2457e6]'}`}>{displayCountryName(code)}</button>)}
      {marketCountry&&<span className="ml-auto inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700"><ShieldCheck size={13}/> Market: {displayCountryName(marketCountry)}</span>}
     </div>
    </div>
