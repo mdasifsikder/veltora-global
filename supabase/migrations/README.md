@@ -2,7 +2,7 @@
 
 ## Verified Production migration history — 2026-12-14
 
-The connected Production project reports **26 applied migrations**. Their exact version/name pairs were read from `supabase_migrations.schema_migrations`, and their stored SQL statements were retrieved for the three previously mismatched entries. The active migration directory now contains exact filename matches for all 26 applied versions plus only the two reviewed pending migrations.
+The connected Production project reports **26 applied migrations**. Their exact version/name pairs were read from `supabase_migrations.schema_migrations`, and their stored SQL statements were retrieved for the three previously mismatched entries. The active migration directory now contains exact filename matches for all 26 applied versions plus only the three reviewed pending migrations.
 
 ```text
 20261204161747  secure_affiliate_platform
@@ -42,6 +42,8 @@ The connected Production project reports **26 applied migrations**. Their exact 
 - Two migrations are pending and intentionally not applied to Production:
   - `20261214100000_add_consumer_psychology_agent.sql` — seeds the draft-only specialist from PR #145.
   - `20261214120000_enforce_affiliate_only_product_mode.sql` — sets the database default to affiliate, makes mode non-null, and rejects non-affiliate mode values.
+
+- `20261214143000_global_catalog_pagination_inventory.sql` — adds keyset pagination, country-specific category/seller facets, and provider-reported inventory state. Out-of-stock rows are hidden; stale provider stock state is not treated as in-stock. The migration remains pending until the coordinated Preview release is approved.
 
 ## Affiliate-only catalog audit
 
