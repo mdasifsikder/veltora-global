@@ -56,6 +56,14 @@ export async function GET(req) {
 
   const requestedLimit = Number(url.searchParams.get('limit') || 24);
   const pageSize = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 48) : 24;
+  const categoryParam = String(url.searchParams.get('category') || '').trim();
+  if (categoryParam.length > 200) {
+    return NextResponse.json({ error: 'Category filter is too long.' }, {
+      status: 400,
+      headers: { 'Cache-Control': 'private, no-store, max-age=0' }
+    });
+  }
+  const requestedCategory = categoryParam;
   const cursorValue = url.searchParams.get('cursor');
   const cursor = decodeCursor(cursorValue);
   if (cursor === undefined) {
@@ -74,7 +82,8 @@ export async function GET(req) {
       p_query: null,
       p_limit: pageSize + 1,
       p_after_created_at: cursor?.created_at || null,
-      p_after_id: cursor?.id || null
+      p_after_id: cursor?.id || null,
+      p_category: requestedCategory || null
     });
     if (error) {
       logCatalogFailure('rpc', error, marketCode);
