@@ -149,6 +149,7 @@ export async function POST(req) {
         affiliate_network: p.affiliate_network || '',
         commission_rate: p.commission_rate === '' || p.commission_rate == null ? null : Number(p.commission_rate),
         commission_type: p.commission_type || 'unknown', is_published: p.is_published === true,
+        mode: 'affiliate',
         link_verified_at: linkVerifiedAt,
         disclosure: 'As an affiliate, Veltora Global may earn a commission from qualifying purchases.',
         // Legacy columns are required by the existing database but are not used for affiliate income.
