@@ -69,3 +69,30 @@ CJ credentials must be stored encrypted in the Supabase affiliate credential vau
 - No affiliate product may be published until the CJ credential issue is resolved, a specific advertiser program is confirmed joined/approved, real tracking URLs are verified, and current country-specific availability evidence is saved.
 
 - A separate privilege audit verified all 18 public/private tables have RLS enabled and no `anon` or `authenticated` SELECT, INSERT, UPDATE or DELETE grants. The advisor's no-policy findings remain informational; keep those tables server-only.
+
+## Latest consolidated Preview verification — 2026-12-14
+
+- Latest candidate commit: `7fc979ecc50559334bbb0c5a4c8253b356e186f5` on `audit/migration-history-reconciliation`.
+- GitHub Actions run #641 completed successfully: `npm ci`, `npm test` (**181 passed, 0 failed**) and `npm run build`.
+- Vercel status and Netlify Deploy Preview #146 are successful/Ready. Netlify secret scan found no repository secret matches.
+- Latest Preview homepage loads. `/admin` displays the secure owner sign-in screen. `GET /api/auth` returns `authenticated:false` without a session; protected `GET /api/admin?type=overview` returns 401 as expected.
+- `GET /api/storefront-products?country=BD` returns HTTP 200 with zero products; this is expected until listings satisfy affiliate publication evidence checks.
+- `GET /api/agent-run` and `GET /api/support-chat` both return 405 by design. The agent worker is POST-only; support chat requires POST.
+- Admin UI now returns the owner to sign-in when a protected Admin API returns 401 due to an expired session. The related regression tests pass. No owner password was submitted; a real authenticated Preview login remains unverified.
+- No Production deploy, Production migration, or live data mutation occurred.
+
+## Runtime variable inventory — read-only check, 2026-12-14
+
+- Present: `ADMIN_SECRET_PASSWORD`, `ADMIN_SESSION_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_CRON_SECRET`, public Supabase configuration, and `NEXT_PUBLIC_SITE_URL`.
+- Missing: `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY`. The existing CJ encrypted credential record cannot be treated as usable until the original key is recovered or the owner deliberately re-enters credentials after an approved key replacement.
+- `GEMINI_API_KEY` is present but is currently configured as a non-secret environment variable. Keep `ALLOW_PAID_AI=false`; secure the key as a secret and rotate it before any future paid-AI enablement. Do not print or commit its value.
+- No environment variable was modified during this inventory. The earlier environment write attempt returned HTTP 403; do not repeatedly retry or bypass that restriction.
+
+## Immediate release blockers
+
+- Owner-approved Admin sign-in and authenticated Admin API checks on the final Preview.
+- Recover or deliberately replace the affiliate credential encryption key, then re-enter and test CJ credentials; confirm advertiser program approval and verified tracking URLs.
+- Secure the Gemini key as a secret before any paid-AI use; keep paid AI disabled for the free-first launch.
+- Configure and verify an approved support-chat provider if live AI replies are required; a missing provider correctly returns an unavailable response.
+- Add a shared/distributed rate limiter before high-traffic support-chat operation.
+- Confirm hosting credits are available, re-check pending migrations, and obtain explicit owner approval before one coordinated Production release.
