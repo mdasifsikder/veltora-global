@@ -6,7 +6,7 @@ const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'app/page.js'), 'utf8');
 
-test('storefront calls indexed server search only after local catalog has no match', () => {
+test('storefront calls indexed server search across the complete catalog', () => {
   assert.ok(source.includes('serverSearchLoading'));
   assert.ok(source.includes('filtered.length>0'));
   assert.ok(source.includes("fetch('/api/smart-search'"));
@@ -15,7 +15,7 @@ test('storefront calls indexed server search only after local catalog has no mat
 
 test('server search responses are scoped to the current query and preserve current results', () => {
   assert.ok(source.includes('serverSearchTerm===query.trim()'));
-  assert.ok(source.includes('filtered.length>0&&serverSearchTerm!==term'));
+  assert.ok(source.includes('body:JSON.stringify({query:term,market:marketCountry,category})'));
   assert.ok(source.includes('setServerSearchTerm(term)'));
   assert.ok(source.includes('new AbortController()'));
   assert.ok(source.includes('controller.abort()'));
