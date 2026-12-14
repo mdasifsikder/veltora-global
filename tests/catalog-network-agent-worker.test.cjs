@@ -57,6 +57,9 @@ test('CJ feed ingestion uses official offset pagination and persists checkpoints
   assert.match(worker, /pageToken\?'limit: 100, page: '/);
   assert.match(worker, /if\(pageToken\)\{/);
   assert.match(worker, /productQueryMode='joined_products_next_page'/);
+  assert.match(worker, /limit: 10000\) \{ nextPage \} \}/);
+  assert.match(worker, /if\(needsTokenMode\)\{/);
+  assert.doesNotMatch(worker, /shoppingProducts\([^\\n]+nextPage/);
   assert.match(worker, /body:genericQuery/);
   assert.match(worker, /blocked_reason:feedLimitReached\?'provider_next_page_token_missing'/);
 });
