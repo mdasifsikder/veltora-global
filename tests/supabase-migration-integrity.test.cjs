@@ -23,8 +23,7 @@ test('active migration filenames exactly represent Production history plus revie
   const expected = [
     ...productionAppliedVersions,
     '20261214100000', // pending Consumer Psychology Agent seed
-    '20261214120000', // pending affiliate-only product mode constraint
-    '20261214140000'  // pending service-role-only admin login RPC wrapper
+    '20261214120000'  // pending affiliate-only product mode constraint
   ].sort();
   assert.deepEqual(versions, expected);
   assert.equal(new Set(versions).size, versions.length, 'migration timestamp versions must be unique');
