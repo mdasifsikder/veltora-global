@@ -2,7 +2,7 @@
 
 ## Verified Production migration history — 2026-12-14
 
-The connected Production project reports **26 applied migrations**. Their exact version/name pairs were read from `supabase_migrations.schema_migrations`, and their stored SQL statements were retrieved for the three previously mismatched entries. The active migration directory now contains exact filename matches for all 26 applied versions plus only the two reviewed pending migrations.
+The connected Production project reports **26 applied migrations**. Their exact version/name pairs were read from `supabase_migrations.schema_migrations`, and their stored SQL statements were retrieved for the three previously mismatched entries. The active migration directory now contains exact filename matches for all 26 applied versions plus only the three reviewed pending migrations.
 
 ```text
 20261204161747  secure_affiliate_platform
@@ -42,6 +42,7 @@ The connected Production project reports **26 applied migrations**. Their exact 
 - Two migrations are pending and intentionally not applied to Production:
   - `20261214100000_add_consumer_psychology_agent.sql` — seeds the draft-only specialist from PR #145.
   - `20261214120000_enforce_affiliate_only_product_mode.sql` — sets the database default to affiliate, makes mode non-null, and rejects non-affiliate mode values.
+  - `20261214160000_global_catalog_keyset_pagination.sql` — adds server-only keyset pagination, country-aware category aggregation, and indexes for large verified catalogs. It does not publish products or change existing stock records.
 
 ## Affiliate-only catalog audit
 
@@ -63,4 +64,4 @@ Files under `supabase/migrations_archive/` are historical reference only and are
 
 ## Future changes and Production gate
 
-Create every genuinely new migration with `supabase migration new <descriptive_name>`. Never edit a migration that has already been applied. Before any database release, compare `supabase migration list --remote`, inspect exact SQL and schema differences, verify the target environment and rollout order, then apply only the two reviewed pending migrations. Do not run migrations or deploy Production until the coordinated Preview, Admin, API, and affiliate publication checks pass.
+Create every genuinely new migration with `supabase migration new <descriptive_name>`. Never edit a migration that has already been applied. Before any database release, compare `supabase migration list --remote`, inspect exact SQL and schema differences, verify the target environment and rollout order, then apply only the two reviewed pending migrations. Do not run pending migrations or deploy Production until the coordinated Preview, Admin, API, catalog, and affiliate publication checks pass.
