@@ -27,7 +27,7 @@ test('active migration filenames exactly represent the verified Production histo
   ].sort();
   assert.deepEqual(versions, expected);
   assert.equal(new Set(versions).size, versions.length, 'migration timestamp versions must be unique');
-  assert.ok(versions.every(version => /^\\d{14}$/.test(version)), 'every migration must use a 14-digit timestamp');
+  assert.ok(versions.every(version => /^\d{14}$/.test(version)), 'every migration must use a 14-digit timestamp');
 });
 
 test('all three recovered remote storefront RPC migrations preserve their exact rollout sequence', () => {
@@ -35,12 +35,12 @@ test('all three recovered remote storefront RPC migrations preserve their exact 
   const compatibility = fs.readFileSync(path.join(migrationsDir, '20261212135616_restore_public_verified_storefront_rpc_compatibility.sql'), 'utf8');
   const resecure = fs.readFileSync(path.join(migrationsDir, '20261213100851_resecure_storefront_rpc_server_only_20261213.sql'), 'utf8');
   assert.match(restrict, /SECURITY INVOKER/i);
-  assert.match(restrict, /GRANT EXECUTE[\\s\\S]*TO service_role/i);
+  assert.match(restrict, /GRANT EXECUTE[\s\S]*TO service_role/i);
   assert.match(compatibility, /SECURITY DEFINER/i);
-  assert.match(compatibility, /GRANT EXECUTE[\\s\\S]*TO anon/i);
+  assert.match(compatibility, /GRANT EXECUTE[\s\S]*TO anon/i);
   assert.match(resecure, /SECURITY INVOKER/i);
-  assert.match(resecure, /REVOKE ALL[\\s\\S]*FROM PUBLIC, anon, authenticated/i);
-  assert.match(resecure, /GRANT EXECUTE[\\s\\S]*TO service_role/i);
+  assert.match(resecure, /REVOKE ALL[\s\S]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(resecure, /GRANT EXECUTE[\s\S]*TO service_role/i);
 });
 
 test('baseline is idempotent and includes pre-history schema objects required by later migrations', () => {
@@ -59,7 +59,7 @@ test('baseline is idempotent and includes pre-history schema objects required by
   assert.match(baseline, /mode text NOT NULL DEFAULT 'affiliate'/i);
 });
 
-test('legacy SQL archive is outside the active migrations directory', () => {
+test('legacy SQL archive is outside the active migration directory', () => {
   const archive = path.join(root, 'supabase', 'migrations_archive');
   assert.ok(fs.existsSync(archive));
   assert.ok(fs.existsSync(path.join(archive, 'README.md')));
@@ -70,16 +70,16 @@ test('affiliate-only database migration is pending, explicit, and does not publi
   const migration = fs.readFileSync(path.join(migrationsDir, '20261215120000_enforce_affiliate_only_product_mode.sql'), 'utf8');
   assert.match(migration, /ALTER COLUMN mode SET DEFAULT 'affiliate'/i);
   assert.match(migration, /ALTER COLUMN mode SET NOT NULL/i);
-  assert.match(migration, /CHECK \\(mode = 'affiliate'\\)/i);
-  assert.doesNotMatch(migration, /UPDATE public\\.products/i);
+  assert.match(migration, /CHECK \(mode = 'affiliate'\)/i);
+  assert.doesNotMatch(migration, /UPDATE public\.products/i);
 });
 
 test('migration documentation records verified Production history and pending release gates', () => {
   const readme = fs.readFileSync(path.join(migrationsDir, 'README.md'), 'utf8');
   assert.match(readme, /26 applied migrations/);
   assert.match(readme, /20261212135616/);
-  assert.match(readme, /20261214100000_add_consumer_psychology_agent\\.sql/);
-  assert.match(readme, /20261215120000_enforce_affiliate_only_product_mode\\.sql/);
+  assert.match(readme, /20261214100000_add_consumer_psychology_agent\.sql/);
+  assert.match(readme, /20261215120000_enforce_affiliate_only_product_mode\.sql/);
   assert.match(readme, /53 total rows, 53 affiliate mode/);
   assert.match(readme, /Do not run migrations or deploy Production/i);
 });
