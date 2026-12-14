@@ -55,3 +55,15 @@ CJ credentials must be stored encrypted in the Supabase affiliate credential vau
 - `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY` is absent from the current Netlify environment-variable inventory. Supabase Vault contains only the scheduled-worker secret, not an affiliate encryption key. The CJ credential record is marked `error`, and the current configuration provides no confirmed working decryption key. Do not generate or set a replacement key until the original is located; if it is irrecoverable, the owner must deliberately replace the encrypted credential record and re-enter every required provider field after a new 32-byte base64 key is configured.
 - The Netlify environment-variable write operation returned HTTP 403 during this audit, so no environment variable was changed. No Netlify deploy or Production publish was started.
 - GitHub Actions validation on the audit branch completed successfully: `npm ci`, `npm test`, and `npm run build`.
+
+
+## Consolidated audit branch readiness — 2026-12-14
+
+- Prepared branch: `audit/migration-history-reconciliation`; latest validated code before this documentation-only update: `9277fe87343eadeef8d9873d232a449d7c8015e2`.
+- GitHub Actions completed `npm ci`, `npm test` (**173 passed, 0 failed**) and `npm run build` successfully.
+- Active migration files were compared directly with the connected Production migration history: **26/26 applied versions have exact filename matches**, with no duplicate active versions. The repository-only baseline is separate; two reviewed migrations remain pending and unapplied.
+- Admin affiliate-program list now uses stable, bounded pagination (200 records per page) instead of stopping at the first 200.
+- No current-branch Netlify Deploy Preview or Production deployment was started. The Production deploy remains on the older commit until Netlify build credits are available.
+- Current data audit: 53 products, all affiliate-mode drafts; 0 published; 0 verified tracking links; 0 country-market evidence rows; no affiliate program rows are currently approved/joined.
+- CJ publisher account is approved at the account level, but its credential record cannot authenticate/decrypt (provider test reports an authentication/decryption error). `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY` is absent from both site-level and team-level Netlify environment inventories. Do not fabricate a key or try random values. If the original key cannot be recovered, owner re-entry of CJ credentials is required after a new secret key is deliberately configured.
+- No affiliate product may be published until the CJ credential issue is resolved, a specific advertiser program is confirmed joined/approved, real tracking URLs are verified, and current country-specific availability evidence is saved.
