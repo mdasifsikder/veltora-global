@@ -1,0 +1,26 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261214225000_catalog_keyset_paging_and_stock_gate.sql'), 'utf8');
+const route = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
+
+test('large catalog RPC uses stable keyset pagination rather than a growing offset', () => {
+  assert.match(migration, /get_verified_storefront_products_page/);
+  assert.match(migration, /p_after_created_at timestamptz/);
+  assert.match(migration, /p_after_id uuid/);
+  assert.match(migration, /\(p\.created_at, p\.id\) < \(p_after_created_at, p_after_id\)/);
+  assert.match(migration, /ORDER BY p\.created_at DESC, p\.id DESC/);
+  assert.match(migration, /products_published_created_id_idx/);
+  assert.match(route, /get_verified_storefront_products_page/);
+  assert.match(route, /next_cursor/);
+});
+
+test('provider-confirmed out-of-stock products are excluded from every public catalog query', () => {
+  const count = (migration.match(/coalesce\(m\.stock_status, 'unknown'\) <> 'out_of_stock'/g) || []).length;
+  assert.equal(count, 2, 'both the legacy and paged public RPC must exclude out-of-stock products');
+  assert.match(migration, /stock_status and the country evidence remains current/);
+});
