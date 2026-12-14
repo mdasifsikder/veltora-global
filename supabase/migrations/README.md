@@ -1,8 +1,8 @@
 # Supabase migration reconciliation
 
-## Current production history (read-only audit: 2026-12-14)
+## Verified Production migration history — 2026-12-14
 
-The connected Production project reports **26 applied migrations**. The exact versions returned by Supabase are:
+The connected Production project reports **26 applied migrations**. Their exact version/name pairs were read from `supabase_migrations.schema_migrations`, and their stored SQL statements were retrieved for the three previously mismatched entries. The active migration directory now contains exact filename matches for all 26 applied versions.
 
 ```text
 20261204161747  secure_affiliate_platform
@@ -33,31 +33,34 @@ The connected Production project reports **26 applied migrations**. The exact ve
 20261213100851  resecure_storefront_rpc_server_only_20261213
 ```
 
-## Known local/remote drift — do not apply migrations yet
+## Exact reconciliation
 
-The first 23 remote versions above match the active repository migration filenames. The three later remote records do **not** currently match the active directory:
+- The three remote versions `20261212134512`, `20261212135616`, and `20261213100851` are now represented by active migration files using their exact Production version and name.
+- Their SQL was recovered directly from the Production migration history; it was not reconstructed from assumptions.
+- The two former local-only filenames `20261212120000_...` and `20261213150000_...` were moved to `supabase/migrations_archive/` as explicitly non-runnable historical copies. They were removed from the active migration directory so the CLI cannot mistake them for unapplied migrations.
+- `20261204161746_initial_schema_baseline.sql` is a repository-only baseline for pre-history schema objects; its version is not present in Production history. It must not be replayed against Production.
+- Two migrations are pending and intentionally not applied to Production:
+  - `20261214100000_add_consumer_psychology_agent.sql` — seeds the draft-only specialist from PR #145.
+  - `20261215120000_enforce_affiliate_only_product_mode.sql` — sets the database default to affiliate, makes mode non-null, and rejects non-affiliate mode values.
 
-- Remote `20261212134512_restrict_storefront_rpc_to_service_role` corresponds by name and SQL intent to local `20261212120000_restrict_storefront_rpc_to_service_role.sql`; the timestamp differs.
-- Remote `20261212135616_restore_public_verified_storefront_rpc_compatibility` has no matching active migration file. Its exact SQL has not been recovered in this audit.
-- Remote `20261213100851_resecure_storefront_rpc_server_only_20261213` corresponds by name and SQL intent to local `20261213150000_resecure_storefront_rpc_after_compatibility_restore.sql`; the timestamp differs.
-- `20261214100000_add_consumer_psychology_agent.sql` is a new pending migration from PR #145 and is **not** in the live Production history.
+## Affiliate-only catalog audit
 
-Do not rename, replay, delete, or mark any of these migrations as applied based only on similar names or SQL intent. Do not apply the pending PR #145 migration until the missing compatibility migration and the exact remote/local history have been reconciled. No schema migration was applied during this audit. A separate data-only update changed all 53 existing unpublished product rows from `mode = 'dropshipping'` to `mode = 'affiliate'`; a verification query confirmed 53 affiliate-mode rows and zero published products. The Production column default is still `'dropshipping'` and must be changed in a new, reconciled migration before relying on database defaults. The application changes on the audit branch explicitly set `mode = 'affiliate'` for owner saves and both CJ import paths.
+A data-only update changed all 53 existing product rows from legacy dropshipping mode to `affiliate`. A subsequent verification query confirmed: 53 total rows, 53 affiliate mode, 0 dropshipping mode, 0 NULL mode, 0 published products, and 0 verified tracking links. This was a data correction, not a schema migration.
 
-## Baseline and rollout
+The pending `20261215120000` migration codifies the affiliate-only rule at the database level. The owner-save and both CJ import code paths on this branch also explicitly write `mode = 'affiliate'`; all CJ imports remain unpublished drafts. Do not publish products until the trusted tracking-link and country-specific availability evidence gates pass.
 
-- `20261204161746_initial_schema_baseline.sql` is a repository-only baseline for pre-history schema objects. Its version is not present in the live migration history. It must not be replayed against Production as part of this reconciliation.
-- The baseline uses idempotent creation patterns for the pre-existing UUID-based schema; it is retained to make a reconstructed local database usable.
-- The server-only storefront implementation is already present on `main`: both public product/search API routes use the server-only `adminDb()` client. The Production storefront API remains on an older published commit, so the code release must be coordinated with the already-applied server-only RPC permission boundary. Do not reopen the RPC to `anon` or `authenticated`.
+## Storefront RPC security and release order
+
+Both public product and search API routes use server-only `adminDb()` and the Supabase service role. Production currently runs an older published application commit, while the RPC permission boundary is service-role-only. Do not grant the RPC back to `anon` or `authenticated` to mask the stale Production application. Release the server-side application fix before relying on the updated storefront API.
 
 ## Security audit note
 
-The Supabase security advisor currently reports informational `rls_enabled_no_policy` findings for tables with RLS enabled and no row policies. A direct privilege audit covered all 18 public/private tables and views: RLS is enabled on all 18, and none grants SELECT, INSERT, UPDATE or DELETE to `anon` or `authenticated`. Keep these objects server-only unless a reviewed access model explicitly requires otherwise. Do not add blanket public grants or policies just to silence the informational advisor.
+The Supabase security advisor reports informational `rls_enabled_no_policy` findings for tables with RLS enabled and no row policies. A direct privilege audit covered all 18 public/private tables and views: RLS is enabled on all 18, and none grants SELECT, INSERT, UPDATE or DELETE to `anon` or `authenticated`. Keep these objects server-only unless a reviewed access model explicitly requires otherwise. Do not add blanket public grants or policies just to silence informational findings.
 
 ## Legacy migration archive
 
 Files under `supabase/migrations_archive/` are historical reference only and are not active migrations. Do not run archived SQL.
 
-## Future changes
+## Future changes and Production gate
 
-Create every genuinely new migration with `supabase migration new <descriptive_name>`. Never edit a migration that has already been applied. Before a database release, compare `supabase migration list --remote`, inspect exact SQL and schema differences, verify the target environment and rollout order, then apply only the reconciled pending migration.
+Create every genuinely new migration with `supabase migration new <descriptive_name>`. Never edit a migration that has already been applied. Before any database release, compare `supabase migration list --remote`, inspect exact SQL and schema differences, verify the target environment and rollout order, then apply only the two reviewed pending migrations. Do not run migrations or deploy Production until the coordinated Preview, Admin, API, and affiliate publication checks pass.
