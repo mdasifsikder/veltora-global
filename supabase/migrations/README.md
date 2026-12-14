@@ -2,7 +2,7 @@
 
 ## Verified Production migration history — 2026-12-14
 
-The connected Production project reports **26 applied migrations**. Their exact version/name pairs were read from `supabase_migrations.schema_migrations`, and their stored SQL statements were retrieved for the three previously mismatched entries. The active migration directory now contains exact filename matches for all 26 applied versions.
+The connected Production project reports **26 applied migrations**. Their exact version/name pairs were read from `supabase_migrations.schema_migrations`, and their stored SQL statements were retrieved for the three previously mismatched entries. The active migration directory now contains exact filename matches for all 26 applied versions plus only the two reviewed pending migrations.
 
 ```text
 20261204161747  secure_affiliate_platform
@@ -38,7 +38,7 @@ The connected Production project reports **26 applied migrations**. Their exact 
 - The three remote versions `20261212134512`, `20261212135616`, and `20261213100851` are now represented by active migration files using their exact Production version and name.
 - Their SQL was recovered directly from the Production migration history; it was not reconstructed from assumptions.
 - The two former local-only filenames `20261212120000_...` and `20261213150000_...` were moved to `supabase/migrations_archive/` as explicitly non-runnable historical copies. They were removed from the active migration directory so the CLI cannot mistake them for unapplied migrations.
-- `20261204161746_initial_schema_baseline.sql` is a repository-only baseline for pre-history schema objects; its version is not present in Production history. It must not be replayed against Production.
+- `20261204161746_initial_schema_baseline.sql` is a repository-only reconstruction baseline for pre-history schema objects. Because its version is not present in Production history, it has been moved to `supabase/migrations_archive/` so the Supabase CLI cannot mistake it for an unapplied Production migration. It is not part of the active migration sequence and must never be run against Production or an existing database.
 - Two migrations are pending and intentionally not applied to Production:
   - `20261214100000_add_consumer_psychology_agent.sql` — seeds the draft-only specialist from PR #145.
   - `20261214120000_enforce_affiliate_only_product_mode.sql` — sets the database default to affiliate, makes mode non-null, and rejects non-affiliate mode values.
