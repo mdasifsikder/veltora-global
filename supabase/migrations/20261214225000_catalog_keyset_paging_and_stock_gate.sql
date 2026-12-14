@@ -137,7 +137,7 @@ AS $function$
     AND (nullif(btrim(coalesce(p_query, '')), '') IS NULL
       OR p.search_vector @@ websearch_to_tsquery('simple', left(btrim(p_query), 100)))
     AND (nullif(btrim(coalesce(p_category, '')), '') IS NULL
-      OR regexp_split_to_array(coalesce(p.category, ''), '\\s*[>/]\\s*') @> ARRAY[btrim(p_category)])
+      OR regexp_split_to_array(coalesce(p.category, ''), '\s*[>/]\s*') @> ARRAY[btrim(p_category)])
     AND (
       (p_after_created_at IS NULL AND p_after_id IS NULL)
       OR (
