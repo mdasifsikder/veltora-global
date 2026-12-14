@@ -12,7 +12,9 @@ const catalogRoute = fs.readFileSync(path.join(root, 'app/api/storefront-product
 const searchRoute = fs.readFileSync(path.join(root, 'app/api/smart-search/route.js'), 'utf8');
 
 test('storefront reads country availability and products through one bounded database RPC', () => {
-  assert.match(storefront, /\/api\/storefront-products\?country=/);
+  assert.ok(storefront.includes("new URLSearchParams({country:marketCountry})"));
+  assert.ok(storefront.includes("fetch('/api/storefront-products?'+catalogParams.toString()"));
+  assert.ok(storefront.includes("catalogParams.set('category',category)"));
   assert.doesNotMatch(storefront, /from\('product_market_availability'\)/);
   assert.doesNotMatch(storefront, /from\('products'\)/);
   assert.match(catalogRoute, /get_verified_storefront_products_page/);
