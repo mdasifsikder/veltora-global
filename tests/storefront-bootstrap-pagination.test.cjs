@@ -23,6 +23,9 @@ test('manual country selection overrides the detected market without a race', ()
 
 test('large catalogs render in bounded batches and defer offscreen images', () => {
   assert.ok(page.includes('filtered.slice(0,visibleCount)'));
-  assert.ok(page.includes('setVisibleCount(count=>count+24)'));
+  assert.ok(page.includes('setVisibleCount(count=>count+rows.length)'));
+  assert.ok(page.includes('setNextCursor(payload.next_cursor||null)'));
+  assert.ok(page.includes('onClick={loadMoreProducts}'));
+  assert.ok(page.includes("limit:'24',cursor:nextCursor"));
   assert.ok(page.includes('loading="lazy" decoding="async"'));
 });
