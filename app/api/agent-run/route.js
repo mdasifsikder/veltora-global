@@ -16,6 +16,8 @@ const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
+import catalogRegistry from '../../../lib/catalog-network-registry.cjs';
+const { planProviderRuns, safeProviderError } = catalogRegistry;
 const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
 
@@ -443,6 +445,7 @@ export async function POST(req){
   // The worker only executes capabilities implemented below; external account actions remain gated.
   const dailyJobs=[
    {id:'market-research',title:'Daily Partner & Network Readiness Review',command:'Affiliate partner recruitment planner: review global network account statuses, new advertiser prospects from all available markets, partner readiness and catalog opportunities. Prepare factual next-step recommendations and outreach drafts. Do not contact brands or submit applications.'},
+   {id:'catalog-ingestion-agent',title:'Daily Multi-Network Product Ingestion & Stock Sync',command:'Coordinate all registered affiliate network catalog feeds. Run only provider-specific adapters that are complete and whose publisher account is approved, enabled and securely connected. Import bounded batches, retain provider IDs and tracking links, validate every product, country and stock fact, and report checkpoints, duplicates, retries and unsupported adapters. Keep all imports unpublished until the existing publication gate is satisfied. Never fabricate data, publish unverified products, or change network approval.'},
    {id:'product-research',title:'Daily Product Opportunity & Quality Review',command:'Execute the connected CJ workflow: discover new non-joined advertiser prospects across the worldwide CJ catalogue, sync joined and active advertiser product feeds, save provider-issued HTTPS tracking links and images, and create unpublished drafts only. Check whether country-by-country merchant delivery eligibility, local price/currency and destination evidence are available; mark missing evidence as UNVERIFIED. Never infer shipping eligibility from advertiser headquarters, advertiser country or feed currency. Report discoveries, imports, drafts, verified markets, unknown markets and skipped counts. Never publish automatically.'},
    {id:'seo-agent',title:'Daily SEO Catalog Audit',command:'SEO audit: review published product metadata, descriptions, images and affiliate destination readiness. Provide actionable recommendations; do not change records.'},
    {id:'content-agent',title:'Daily Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
@@ -488,7 +491,7 @@ export async function POST(req){
    activeTaskId=task.id;activeAttemptCount=attemptCount;activeMaxAttempts=maxAttempts;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
-   const configuredAgentIds=new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','analytics-agent','ceo-orchestrator']);
+   const configuredAgentIds=new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','catalog-ingestion-agent','analytics-agent','ceo-orchestrator']);
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
    const agentId=agentRouting.resolveAgentId(task.agent_name,command,{mentionsSocialPlatform,requestsSocialAccount,configuredAgentIds});
@@ -621,6 +624,37 @@ export async function POST(req){
      'Only accepted/locked/closed transactions count as approved. Pending transactions are not withdrawable income; actual payout timing and withdrawals remain controlled by CJ.',
      'CJ payout stages: ' + preparedForPayment.length + ' prepared for payment; ' + inPayoutCycle.length + ' in payout cycle. Confirm actual available funds in the CJ publisher payout dashboard.',
     ].join('\n');
+   }else if(agentId==='catalog-ingestion-agent'){
+    agent='catalog-ingestion-agent';
+    const [accountResult,credentialResult]=await Promise.all([
+     db.from('affiliate_network_accounts').select('id,network_key,display_name,status,enabled').order('display_name',{ascending:true}),
+     db.from('affiliate_network_credentials').select('network_account_id,connection_status')
+    ]);
+    if(accountResult.error)throw accountResult.error;
+    if(credentialResult.error)throw credentialResult.error;
+    const plans=planProviderRuns(accountResult.data||[],credentialResult.data||[]);
+    const ready=plans.filter(item=>item.status==='ready');
+    const cjPlan=ready.find(item=>item.networkKey==='cj');
+    let cjResult={status:'not_run',imported:0,skipped:0,message:'CJ adapter was not eligible for this run.'};
+    if(cjPlan){
+     const attempt=await runOptionalProviderTask(()=>syncJoinedCjDrafts(db));
+     cjResult=attempt.ok?attempt.result:{status:'error',...safeProviderError({name:attempt.errorName,code:attempt.errorCode}),imported:0,skipped:0,message:'CJ adapter failed safely; the next scheduled run can retry.'};
+    }
+    const counts={ready:ready.length,imported:Number(cjResult.imported||0),skipped:Number(cjResult.skipped||0)};
+    const report=plans.map(item=>'['+item.networkKey+' · '+item.status+'] '+item.displayName+' — '+item.reason).join('\\n');
+    status=cjResult.status==='error'?'failed':'completed';
+    result=[
+     'VELTORA AI CATALOG & AFFILIATE NETWORK INGESTION REPORT',
+     'Network accounts inspected: '+plans.length+'. Ready adapters: '+counts.ready+'.',
+     'Provider adapters are isolated; API connectivity never changes publisher approval.',
+     'CJ batch: '+cjResult.status+'. Imported drafts: '+counts.imported+'. Skipped: '+counts.skipped+'.',
+     String(cjResult.message||''),
+     '',
+     'NETWORK STATUS',
+     report||'No affiliate network accounts are registered.',
+     '',
+     'SAFETY: Product imports remain unpublished. Only official provider tracking URLs and explicit country/stock evidence are accepted. Unsupported adapters are not called; no credentials or approval statuses were changed.'
+    ].join('\\n');
    }else if(agentId==='ceo-orchestrator'){
     agent='ceo-orchestrator';
     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
@@ -633,7 +667,7 @@ export async function POST(req){
      db.from('site_settings').select('value').eq('key','adsense').maybeSingle(),
      db.from('ai_tasks').select('id,status').gte('created_at',since),
      db.from('ai_tasks').select('id,agent_name,title,status,result,created_at')
-      .in('agent_name',['market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','analytics-agent'])
+      .in('agent_name',['market-research','product-research','catalog-ingestion-agent','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','analytics-agent'])
       .in('status',['completed','failed','needs_approval'])
       .gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString())
       .order('created_at',{ascending:true}).limit(20)
@@ -670,10 +704,7 @@ export async function POST(req){
     ].join('\n');
    }else if(agentId==='product-research'){
     agent='product-research';
-    const cjAttempt=await runOptionalProviderTask(()=>syncJoinedCjDrafts(db));
-    const cjSync=cjAttempt.ok
-     ?cjAttempt.result
-     :{status:'unavailable',joined_advertisers:0,imported:0,images_saved:0,skipped:0,message:'CJ sync was skipped because its saved connection is unavailable. Product research continues independently; reconnect CJ later from Admin.'};
+    const cjSync={status:'delegated_to_catalog_ingestion_agent',joined_advertisers:0,imported:0,images_saved:0,skipped:0,message:'Product import and stock sync are managed by the central Catalog Ingestion Agent.'};
     let cjProspects={status:'not_run',saved_count:0,message:'CJ prospect discovery was not run.'};
     try { cjProspects=await discoverCjAdvertiserProspects(db); }
     catch(error) { cjProspects={status:'error',saved_count:0,message:String(error?.message||'CJ prospect discovery failed.').slice(0,220)}; }
