@@ -23,7 +23,7 @@ test('catalog filters are applied by the server before paginating', () => {
     assert.ok(api.includes(item), 'missing server filter: '+item);
   }
   assert.ok(migration.includes("p.search_vector @@ websearch_to_tsquery('simple'"));
-  assert.ok(migration.includes("p.category = btrim(p_category)"));
+  assert.ok(migration.includes("public.normalize_catalog_category(p.category) = public.normalize_catalog_category(p_category)"));
   assert.ok(migration.includes("p.partner_name = btrim(p_partner_name)"));
 });
 
