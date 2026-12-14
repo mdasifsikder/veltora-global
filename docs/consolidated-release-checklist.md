@@ -1,6 +1,6 @@
 # Veltora Global — Consolidated Release Checklist
 
-Target release window: **9 January 2027**, subject to the owner's confirmation that the hosting credit limit has reset.
+Release timing: **No fixed calendar date.** Release at the earliest safe opportunity after hosting credits are available, all gates below pass, and the owner explicitly approves.
 
 This checklist is a release gate, not evidence that a task has already passed. Mark an item complete only after testing the exact release candidate.
 
@@ -9,9 +9,9 @@ This checklist is a release gate, not evidence that a task has already passed. M
 - [x] Affiliate-only product mode and publication safeguards retained.
 - [x] Admin affiliate-program pagination added.
 - [x] Veltora-branded support chat added using the existing official SVG logo.
-- [x] CI on PR #146 head commit: install, tests, and production build passed.
+- [x] CI on current PR #146 head commit: install, tests, and production build passed.
 - [x] Netlify Deploy Preview #146 reached ready.
-- [ ] Re-run CI if any source change is committed after the verified head.
+- [ ] Re-run CI if any source or documentation change is committed after the verified head.
 
 ## 2. Preview smoke tests
 - [x] Public homepage returns HTTP 200.
@@ -41,10 +41,19 @@ This checklist is a release gate, not evidence that a task has already passed. M
 - [ ] Re-check live Supabase migration history against the exact release candidate immediately before migration.
 - [ ] Apply only the documented pending migrations, in order, after matching application code is ready.
 - [ ] Run the final Netlify Deploy Preview and smoke tests against the exact merge candidate.
-- [ ] Obtain the owner's explicit go-ahead after the credit limit resets.
+- [ ] Confirm hosting credits are available and obtain the owner's explicit go-ahead.
 - [ ] Merge the approved PR and perform one coordinated Production deployment.
 - [ ] Verify homepage, Admin sign-in, storefront APIs, support chat, scheduled worker, and enabled affiliate connections on Production.
 - [ ] If a check fails, stop further changes and report the exact failure; do not repeatedly deploy or bypass the hosting credit limit.
+- [ ] If credits return sooner, do not wait for an old target date; if any gate remains blocked, keep Production unchanged until resolved.
+
+## 6. Business and growth readiness
+- [ ] Keep the business model affiliate-only: no Veltora customer checkout or payment collection.
+- [ ] Ensure the Admin can manage an expanding list of affiliate programs and links without a fixed small-network limit.
+- [ ] Complete real adapters and live verification before claiming any affiliate network is connected.
+- [ ] Keep marketing agents in draft/planning mode until their accounts, permissions, content review, and platform integrations are verified.
+- [ ] Measure the first 1–2 months after launch as a marketing, traffic, partner-onboarding, and agent-optimization ramp; do not promise a revenue date or amount.
+- [ ] Build the complete operating model before launch: roles, approval gates, analytics, support, content workflow, incident handling, and owner visibility.
 
 ## Release status
-The code candidate is prepared for review. It is **not** yet a completed Production release. Preview readiness and CI success do not prove that Production secrets, Admin authentication, AI provider connectivity, affiliate accounts, or merchant attribution are working.
+The code candidate is prepared for review. It is **not** yet a completed Production release. CI success and Preview readiness do not prove that Production secrets, Admin authentication, AI provider connectivity, affiliate accounts, merchant attribution, advertising, or marketing platform integrations are working.
