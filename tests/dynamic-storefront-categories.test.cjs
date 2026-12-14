@@ -7,10 +7,10 @@ const source = fs.readFileSync(path.join(__dirname, '../app/page.js'), 'utf8');
 
 test('storefront categories are discovered from real catalog and network product data', () => {
   assert.match(source, /const dynamicCategories=useMemo\(\(\)=>\{/);
-  assert.match(source, /\[\.\.\.products,\.\.\.networkProducts\]/);
-  assert.match(source, /String\(product\.category\|\|''\)\.trim\(\)/);
+  assert.match(source, /\[\.\.\.catalogCategories,\.\.\.products,\.\.\.networkProducts\]/);
+  assert.match(source, /String\(typeof product==='string'\?product:product\.category\|\|''\)\.trim\(\)/);
   assert.match(source, /categories\.add\(category\)/);
-  assert.match(source, /\[products,networkProducts\]/);
+  assert.match(source, /\[products,networkProducts,catalogCategories\]/);
 });
 
 test('newly discovered categories are rendered as selectable category filters', () => {
