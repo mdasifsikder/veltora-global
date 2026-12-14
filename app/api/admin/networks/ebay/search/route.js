@@ -1,21 +1,13 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
+import { decryptAffiliateCredentials } from '../../../../../../lib/server-affiliate-credential-crypto';
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
 const marketplaces = new Set(['EBAY_US','EBAY_GB','EBAY_DE','EBAY_AU','EBAY_CA','EBAY_FR','EBAY_IT','EBAY_ES','EBAY_NL','EBAY_BE','EBAY_AT','EBAY_CH','EBAY_IE']);
 
-function decrypt(value) {
-  const [version, iv, tag, data] = String(value || '').split('.');
-  if (version !== 'v1' || !iv || !tag || !data) throw new Error('Stored credentials have an unsupported format.');
-  const raw = Buffer.from(process.env.AFFILIATE_CREDENTIALS_ENCRYPTION_KEY || '', 'base64');
-  if (raw.length !== 32) throw new Error('Credential encryption is not configured correctly.');
-  const decipher = createDecipheriv('aes-256-gcm', raw, Buffer.from(iv, 'base64'));
-  decipher.setAuthTag(Buffer.from(tag, 'base64'));
-  return JSON.parse(Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8'));
-}
+
 
 async function ownerDb() {
   const cookieStore = await cookies();
@@ -64,7 +56,7 @@ export async function POST(req) {
     const { data: saved, error: savedError } = await db.from('affiliate_network_credentials')
       .select('encrypted_payload').eq('network_account_id', account.id).single();
     if (savedError || !saved?.encrypted_payload) return fail('Save eBay Developer credentials and EPN campaign details first.', 409);
-    const credentials = decrypt(saved.encrypted_payload);
+    const credentials = await decryptAffiliateCredentials(saved.encrypted_payload);
     const clientId = String(credentials.client_id || '');
     const clientSecret = String(credentials.client_secret || '');
     const campaignId = String(credentials.campaign_id || '');
