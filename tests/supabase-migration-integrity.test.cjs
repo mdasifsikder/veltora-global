@@ -23,7 +23,8 @@ test('active migration filenames exactly represent Production history plus revie
   const expected = [
     ...productionAppliedVersions,
     '20261214100000', // pending Consumer Psychology Agent seed
-    '20261214120000'  // pending affiliate-only product mode constraint
+    '20261214120000', // pending affiliate-only product mode constraint
+    '20261214143000'  // pending paginated global catalog and inventory status
   ].sort();
   assert.deepEqual(versions, expected);
   assert.equal(new Set(versions).size, versions.length, 'migration timestamp versions must be unique');
@@ -65,6 +66,15 @@ test('legacy SQL archive is outside the active migration directory', () => {
   assert.ok(fs.existsSync(archiveDir));
   assert.ok(fs.existsSync(path.join(archiveDir, 'README.md')));
   assert.ok(!files.some(name => name.includes('legacy-local-')));
+});
+
+test('global catalog pagination and inventory migration is additive and keeps stock unknown by default', () => {
+  const migration = fs.readFileSync(path.join(migrationsDir, '20261214143000_global_catalog_pagination_inventory.sql'), 'utf8');
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS inventory_status text NOT NULL DEFAULT 'unknown'/i);
+  assert.match(migration, /get_verified_storefront_products_page/);
+  assert.match(migration, /REVOKE ALL[\\s\\S]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(migration, /GRANT EXECUTE[\\s\\S]*TO service_role/i);
+  assert.match(migration, /inventory_status <> 'out_of_stock'/);
 });
 
 test('affiliate-only database migration is pending, explicit, and does not publish products', () => {
