@@ -91,8 +91,23 @@ export async function GET(req) {
       ? Buffer.from(JSON.stringify({ created_at: last.created_at, id: last.id })).toString('base64url')
       : null;
 
+    let categories = [];
+    if (!cursor) {
+      const { data: categoryRows, error: categoryError } = await db.rpc('get_verified_storefront_categories', {
+        p_country_code: marketCode
+      });
+      if (categoryError) {
+        logCatalogFailure('category_facets', categoryError, marketCode);
+      } else {
+        categories = Array.isArray(categoryRows)
+          ? categoryRows.map(row => ({ category_path: String(row.category_path || ''), product_count: Number(row.product_count || 0) }))
+            .filter(row => row.category_path)
+          : [];
+      }
+    }
+
     // Market-specific responses are never shared between countries or visitors.
-    return NextResponse.json({ products, market_code: marketCode, next_cursor: nextCursor }, {
+    return NextResponse.json({ products, market_code: marketCode, next_cursor: nextCursor, categories }, {
       headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
     });
   } catch (error) {
