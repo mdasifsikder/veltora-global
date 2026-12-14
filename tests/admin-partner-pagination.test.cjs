@@ -23,7 +23,7 @@ test('affiliate partner pagination uses a stable ordering across page boundaries
 });
 
 test('Admin loads further affiliate programs and appends them without replacing earlier pages', () => {
-  assert.match(adminPage, /const loadMorePartners = async/);
+  assert.match(adminPage, /const loadMorePartners=async/);
   assert.match(adminPage, /type=partners&page=/);
   assert.match(adminPage, /partners:\[\.\.\.\(current\.partners\|\|\[\]\),\.\.\.\(result\.partners\|\|\[\]\)\]/);
   assert.match(adminPage, /Load more affiliate programs/);
