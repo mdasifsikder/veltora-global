@@ -146,6 +146,78 @@ AS $function$
   LIMIT least(greatest(coalesce(p_limit, 25), 1), 100);
 $function$;
 
+CREATE INDEX IF NOT EXISTS products_category_path_idx
+  ON public.products (category);
+
+CREATE OR REPLACE FUNCTION public.get_verified_storefront_categories(
+  p_country_code text
+)
+RETURNS TABLE (category_path text, product_count bigint)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public, pg_temp
+SET statement_timeout = '4s'
+AS $function$
+  WITH eligible AS (
+    SELECT p.id, p.category
+    FROM public.products AS p
+    INNER JOIN public.product_market_availability AS m ON m.product_id = p.id
+    WHERE upper(btrim(coalesce(p_country_code, ''))) ~ '^[A-Z]{2}
+REVOKE ALL ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_verified_storefront_categories(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products(text, text, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_verified_storefront_categories(text) TO service_role;
+
+COMMENT ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid) IS
+  'Keyset-paginated verified storefront catalog. A provider-confirmed out-of-stock item is hidden; it can reappear after a trusted stock sync changes stock_status and the country evidence remains current.';
+
+      AND m.country_code = upper(btrim(p_country_code))
+      AND p.is_published = true
+      AND p.affiliate_url ~* '^https://'
+      AND p.link_verified_at IS NOT NULL
+      AND p.link_verified_at <= now()
+      AND p.affiliate_url <> m.merchant_destination_url
+      AND m.availability_status = 'available'
+      AND coalesce(m.stock_status, 'unknown') <> 'out_of_stock'
+      AND (coalesce(m.stock_status, 'unknown') IN ('unknown', 'not_provided')
+        OR (m.stock_expires_at IS NOT NULL AND m.stock_expires_at > now()))
+      AND m.currency ~ '^[A-Z]{3}
+REVOKE ALL ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products(text, text, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid) TO service_role;
+
+COMMENT ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid) IS
+  'Keyset-paginated verified storefront catalog. A provider-confirmed out-of-stock item is hidden; it can reappear after a trusted stock sync changes stock_status and the country evidence remains current.';
+
+      AND m.merchant_destination_url ~* '^https://'
+      AND m.evidence_url ~* '^https://'
+      AND m.evidence_type IN ('merchant_page', 'merchant_api', 'merchant_terms', 'network_api', 'owner_verified')
+      AND m.verified_at IS NOT NULL
+      AND m.verified_at <= now()
+      AND m.verified_at >= now() - interval '30 days'
+      AND (m.expires_at IS NULL OR m.expires_at > now())
+      AND (m.checkout_embed_enabled = false OR m.checkout_url ~* '^https://')
+  ),
+  category_segments AS (
+    SELECT eligible.id,
+      array_to_string(parts.parts[1:levels.level], ' > ') AS category_path
+    FROM eligible
+    CROSS JOIN LATERAL (
+      SELECT regexp_split_to_array(btrim(coalesce(eligible.category, '')), '\s*>\s*') AS parts
+    ) AS parts
+    CROSS JOIN LATERAL generate_series(1, cardinality(parts.parts)) AS levels(level)
+  )
+  SELECT category_segments.category_path, count(DISTINCT category_segments.id)::bigint
+  FROM category_segments
+  WHERE btrim(category_segments.category_path) <> ''
+    AND lower(btrim(category_segments.category_path)) <> 'other'
+  GROUP BY category_segments.category_path
+  ORDER BY category_segments.category_path
+  LIMIT 500;
+$function$;
+
 REVOKE ALL ON FUNCTION public.get_verified_storefront_products(text, text, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products(text, text, integer) TO service_role;
