@@ -30,6 +30,10 @@ test('CJ feed ingestion uses official offset pagination and persists checkpoints
   assert.match(worker, /cursor_state:\{offset:nextOffset,previous_offset:pageOffset,total_count:totalRecords\}/);
   assert.match(worker, /next_run_at:new Date\(Date\.now\(\)\+4\*60\*1000\)/);
   assert.match(worker, /More pages pending:/);
+  assert.match(worker, /lookupPagesProcessed<2/);
+  assert.match(worker, /advertiser_lookup_page:lookupPage/);
+  assert.match(worker, /advertiser_lookup_complete:false/);
+  assert.match(worker, /total-matched=/);
   assert.match(worker, /const partnerIds='"'\+currentAdvertiser\.id\+'"'/);
   assert.match(worker, /needsTokenMode=!pageToken&&offsetHasMore&&proposedOffset>10000/);
   assert.match(worker, /nextPageToken=String\(productResult\.nextPage\|\|''\)/);
