@@ -11,6 +11,15 @@ const categoryRoute = read('app/api/storefront-categories/route.js');
 const migration = read('supabase/migrations/20261214160000_global_catalog_keyset_pagination.sql');
 const storefront = read('app/page.js');
 
+test('country selector includes the complete ISO country and territory list, not four fixed markets', () => {
+  const match = storefront.match(/const COUNTRY_CODES='([^']+)'/);
+  assert.ok(match, 'country selector source list exists');
+  const codes = match[1].split(' ');
+  assert.ok(codes.length >= 240, 'country and territory coverage should be comprehensive');
+  assert.equal(new Set(codes).size, codes.length, 'country codes must be unique');
+  for (const code of ['BD', 'US', 'GB', 'JP']) assert.ok(codes.includes(code));
+});
+
 test('storefront catalog uses bounded server-side keyset pages, not a 1,000-row download', () => {
   assert.match(catalogRoute, /const PAGE_SIZE = 48/);
   assert.match(catalogRoute, /get_verified_storefront_products_page/);
