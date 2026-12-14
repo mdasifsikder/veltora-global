@@ -104,9 +104,9 @@ export default async function ProductDetailPage({ params, searchParams }) {
         </div>
       </header>
       <article className="mx-auto grid max-w-5xl gap-8 px-5 py-10 md:grid-cols-2 md:py-16">
-        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-blue-50 p-5 sm:p-7">
           {product.image_url && /^https:\/\//i.test(product.image_url) ? (
-            <img src={product.image_url} alt={product.title} className="aspect-square w-full object-cover" />
+            <img src={product.image_url} alt={product.title} className="aspect-square w-full object-contain" />
           ) : (
             <div className="grid aspect-square place-items-center bg-slate-100 text-sm text-slate-500">Product image not provided</div>
           )}
