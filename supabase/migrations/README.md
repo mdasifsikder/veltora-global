@@ -2,7 +2,7 @@
 
 ## Verified Production migration history — 2026-12-14
 
-The connected Production project reports **26 applied migrations**. Their exact version/name pairs were read from `supabase_migrations.schema_migrations`, and their stored SQL statements were retrieved for the three previously mismatched entries. The active migration directory now contains exact filename matches for all 26 applied versions plus only the three reviewed pending migrations.
+The connected Production project reports **26 applied migrations**. Their exact version/name pairs were read from `supabase_migrations.schema_migrations`, and their stored SQL statements were retrieved for the three previously mismatched entries. The active migration directory now contains exact filename matches for all 26 applied versions plus only the two reviewed pending migrations.
 
 ```text
 20261204161747  secure_affiliate_platform
@@ -43,10 +43,6 @@ The connected Production project reports **26 applied migrations**. Their exact 
   - `20261214100000_add_consumer_psychology_agent.sql` — seeds the draft-only specialist from PR #145.
   - `20261214120000_enforce_affiliate_only_product_mode.sql` — sets the database default to affiliate, makes mode non-null, and rejects non-affiliate mode values.
   - `20261214140000_expose_admin_login_rpc_safely.sql` — adds a public PostgREST wrapper for the admin login gate. The underlying table and function remain private; only `service_role` can execute the wrapper.
-
-## Admin login RPC boundary
-
-The rate-limit storage table and implementation function remain in the private schema. The application calls a public wrapper through the service-role client because the private schema is not exposed through the Supabase Data API. The wrapper uses `SECURITY DEFINER` with a fixed `search_path`; EXECUTE is revoked from `PUBLIC`, `anon`, and `authenticated`, and granted only to `service_role`. Do not expose the private schema or grant browser roles access to the rate-limit table.
 
 ## Affiliate-only catalog audit
 
