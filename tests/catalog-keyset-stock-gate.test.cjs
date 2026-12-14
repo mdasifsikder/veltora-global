@@ -17,6 +17,7 @@ test('large catalog RPC uses stable keyset pagination rather than a growing offs
   assert.match(migration, /products_published_created_id_idx/);
   assert.match(migration, /get_verified_storefront_categories/);
   assert.match(migration, /products_category_path_idx/);
+  assert.match(migration, /products_category_segments_gin_idx/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_verified_storefront_categories\(text\) TO service_role/);
   assert.match(route, /get_verified_storefront_categories/);
   assert.match(route, /p_category: requestedCategory \|\| null/);
