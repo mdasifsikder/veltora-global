@@ -641,7 +641,7 @@ export async function POST(req){
      cjResult=attempt.ok?attempt.result:{status:'error',...safeProviderError({name:attempt.errorName,code:attempt.errorCode}),imported:0,skipped:0,message:'CJ adapter failed safely; the next scheduled run can retry.'};
     }
     const counts={ready:ready.length,imported:Number(cjResult.imported||0),skipped:Number(cjResult.skipped||0)};
-    const report=plans.map(item=>'['+item.networkKey+' · '+item.status+'] '+item.displayName+' — '+item.reason).join('\\n');
+    const report=plans.map(item=>'['+item.networkKey+' · '+item.status+'] '+item.displayName+' — '+item.reason).join('\n');
     status=cjResult.status==='error'?'failed':'completed';
     result=[
      'VELTORA AI CATALOG & AFFILIATE NETWORK INGESTION REPORT',
@@ -654,7 +654,7 @@ export async function POST(req){
      report||'No affiliate network accounts are registered.',
      '',
      'SAFETY: Product imports remain unpublished. Only official provider tracking URLs and explicit country/stock evidence are accepted. Unsupported adapters are not called; no credentials or approval statuses were changed.'
-    ].join('\\n');
+    ].join('\n');
    }else if(agentId==='ceo-orchestrator'){
     agent='ceo-orchestrator';
     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
