@@ -41,6 +41,32 @@ CREATE INDEX IF NOT EXISTS products_published_partner_created_id_idx
 CREATE INDEX IF NOT EXISTS product_market_country_available_inventory_idx
   ON public.product_market_availability (country_code, availability_status, inventory_status, verified_at DESC, product_id);
 
+CREATE OR REPLACE FUNCTION public.normalize_catalog_category(p_category text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+PARALLEL SAFE
+AS $function$
+  SELECT CASE
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('electronics','tech gadgets','technology','gadgets','computers','computer hardware','phones','mobile','audio','cameras') THEN 'Electronics'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('fashion','fashion & shirts','clothing','apparel','shirts','shoes','bags') THEN 'Fashion'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('home','home & lifestyle','home & kitchen','kitchen','furniture','decor','appliances') THEN 'Home & Kitchen'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('beauty','personal care','skincare','skin care','haircare','cosmetics') THEN 'Beauty & Personal Care'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('health','wellness','fitness','medical','healthcare') THEN 'Health & Wellness'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('sports','outdoors','camping','hiking','sports & outdoors') THEN 'Sports & Outdoors'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('toys','games','toys & games','gaming') THEN 'Toys & Games'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('books','book','ebooks','e-books','education') THEN 'Books'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('software','software & ai','computer sw','computer software','ai','saas','digital products') THEN 'Software & AI'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('automotive','auto','car','motorcycle','vehicle') THEN 'Automotive'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('grocery','groceries','food','beverages','pantry') THEN 'Grocery'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('office','school','stationery','office supplies') THEN 'Office & School'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('jewelry','jewellery','accessories','watches & luxury','watches','luxury') THEN 'Jewelry & Accessories'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('travel','luggage','suitcases','travel & luggage') THEN 'Travel & Luggage'
+    WHEN lower(btrim(coalesce(p_category, ''))) IN ('pets','pet supplies','pet care') THEN 'Pet Supplies'
+    ELSE coalesce(nullif(btrim(p_category), ''), 'Other')
+  END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.get_verified_storefront_products_page(
   p_country_code text,
   p_query text DEFAULT NULL,
@@ -79,7 +105,7 @@ AS $function$
     p.id,
     p.title,
     p.description,
-    p.category,
+    public.normalize_catalog_category(p.category) AS category,
     p.image_url,
     p.partner_name,
     p.is_published,
@@ -115,7 +141,7 @@ AS $function$
     AND (m.checkout_embed_enabled = false OR m.checkout_url ~* '^https://')
     AND (nullif(btrim(coalesce(p_query, '')), '') IS NULL
       OR p.search_vector @@ websearch_to_tsquery('simple', left(btrim(p_query), 100)))
-    AND (nullif(btrim(coalesce(p_category, '')), '') IS NULL OR p.category = btrim(p_category))
+    AND (nullif(btrim(coalesce(p_category, '')), '') IS NULL OR public.normalize_catalog_category(p.category) = public.normalize_catalog_category(p_category))
     AND (nullif(btrim(coalesce(p_partner_name, '')), '') IS NULL OR p.partner_name = btrim(p_partner_name))
     AND (
       (p_sort = 'az' AND (
@@ -149,7 +175,7 @@ SET statement_timeout = '4s'
 AS $function$
   WITH eligible AS (
     SELECT
-      coalesce(nullif(btrim(p.category), ''), 'Other') AS category,
+      public.normalize_catalog_category(p.category) AS category,
       coalesce(nullif(btrim(p.partner_name), ''), 'Partner seller') AS partner_name
     FROM public.products AS p
     INNER JOIN public.product_market_availability AS m ON m.product_id = p.id
