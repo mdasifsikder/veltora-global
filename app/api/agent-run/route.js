@@ -244,7 +244,7 @@ async function syncJoinedCjDrafts(db){
    supplier_price:price,selling_price:price,image_url:imageUrl,
    supplier_url:merchantUrl,affiliate_link:clickUrl,affiliate_url:clickUrl,
    partner_name:advertiser.name,merchant_url:merchantUrl,affiliate_network:'CJ Affiliate',
-   commission_rate:null,commission_type:'unknown',is_published:false,
+   commission_rate:null,commission_type:'unknown',mode:'affiliate',is_published:false,
    // A syntactically valid HTTPS URL is not proof that the tracking redirect works.
    // Set this only after a non-self-click redirect verification workflow exists.
    link_verified_at:null,
