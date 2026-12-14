@@ -72,7 +72,7 @@ AS $function$
     AND m.availability_status = 'available'
     AND coalesce(m.stock_status, 'unknown') <> 'out_of_stock'
     AND (coalesce(m.stock_status, 'unknown') IN ('unknown', 'not_provided')
-      OR m.stock_expires_at IS NULL OR m.stock_expires_at > now())
+      OR (m.stock_expires_at IS NOT NULL AND m.stock_expires_at > now()))
     AND m.currency ~ '^[A-Z]{3}$'
     AND m.merchant_destination_url ~* '^https://'
     AND m.evidence_url ~* '^https://'
@@ -123,7 +123,7 @@ AS $function$
     AND m.availability_status = 'available'
     AND coalesce(m.stock_status, 'unknown') <> 'out_of_stock'
     AND (coalesce(m.stock_status, 'unknown') IN ('unknown', 'not_provided')
-      OR m.stock_expires_at IS NULL OR m.stock_expires_at > now())
+      OR (m.stock_expires_at IS NOT NULL AND m.stock_expires_at > now()))
     AND m.currency ~ '^[A-Z]{3}$'
     AND m.merchant_destination_url ~* '^https://'
     AND m.evidence_url ~* '^https://'
