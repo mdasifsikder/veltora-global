@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { adminDb } from '../../../../lib/server-admin';
-import { normalizeCountryCode } from '../../../../lib/market-availability.cjs';
+import { adminDb } from '../../../lib/server-admin';
+import { normalizeCountryCode } from '../../../lib/market-availability.cjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
