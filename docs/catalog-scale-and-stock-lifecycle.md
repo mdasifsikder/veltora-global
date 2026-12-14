@@ -5,7 +5,8 @@
 - `products` is the global product master. One row represents one network/advertiser/product identity; the unique network identity index makes repeat imports idempotent.
 - `product_market_availability` is the country-specific offer/availability row. Its unique key is `(product_id, country_code)`, so one product can be available in one market and unavailable in another.
 - Product categories and seller names are metadata, not fixed six-item slots. New values are discovered from the verified catalog and surfaced as filters.
-- The public site never downloads the full catalog. It requests 48 rows at a time and follows a stable database keyset cursor. Search runs against the database full-text index; categories are aggregated in the database for the selected country.
+- The public site never downloads the full catalog. It requests 48 rows at a time and follows a stable database keyset cursor. Search runs against the database full-text index and pages through matches; categories are aggregated in the database for the selected country.
+- The owner dashboard product and country-availability tables request 50 rows at a time, show exact totals, support product-title search, and load more rows without fetching the entire database.
 
 ## Product import and scale
 
