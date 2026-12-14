@@ -26,6 +26,21 @@ export async function GET(req) {
     if (error) return fail(error.message, 500);
     return NextResponse.json({ ads: data?.value || { enabled:false, client_id:'', slot_id:'' } });
   }
+  if (type === 'categories') {
+    const { data, error } = await db.from('product_categories').select('id,parent_id,slug,name,description,is_active,sort_order')
+      .eq('is_active', true).order('sort_order', { ascending: true }).order('name', { ascending: true });
+    if (error && error.code === '42P01') {
+      return NextResponse.json({ categories: [
+        { name: 'Electronics' }, { name: 'Fashion' }, { name: 'Home & Kitchen' },
+        { name: 'Beauty & Personal Care' }, { name: 'Health & Wellness' }, { name: 'Sports & Outdoors' },
+        { name: 'Toys & Games' }, { name: 'Books' }, { name: 'Software & AI' },
+        { name: 'Automotive' }, { name: 'Grocery' }, { name: 'Office & School' },
+        { name: 'Jewelry & Accessories' }, { name: 'Travel & Luggage' }, { name: 'Pet Supplies' }, { name: 'Other' }
+      ], taxonomy_ready: false });
+    }
+    if (error) return fail(error.message, 500);
+    return NextResponse.json({ categories: data || [], taxonomy_ready: true });
+  }
   if (type === 'products') {
     const page = Math.max(1, Math.min(100000, Number.parseInt(new URL(req.url).searchParams.get('page') || '1', 10) || 1));
     const pageSize = Math.max(1, Math.min(100, Number.parseInt(new URL(req.url).searchParams.get('page_size') || '100', 10) || 100));
@@ -149,6 +164,20 @@ export async function POST(req) {
         }
       }
       return NextResponse.json({ task: data, log_warning: logWarning });
+    }
+    if (type === 'category') {
+      const input = body.category || {};
+      const name = String(input.name || '').trim().slice(0, 100);
+      if (name.length < 2) return fail('Category name must contain at least two characters.');
+      const slug = name.normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
+      if (!slug) return fail('Category name must contain letters or numbers.');
+      const parentId = input.parent_id && /^[0-9a-f-]{36}$/i.test(String(input.parent_id)) ? String(input.parent_id) : null;
+      const { data, error } = await db.from('product_categories')
+        .upsert({ name, slug, parent_id: parentId, is_active: true, updated_at: new Date().toISOString() }, { onConflict: 'slug' })
+        .select('id,parent_id,slug,name,description,is_active,sort_order').single();
+      if (error && error.code === '42P01') return fail('Category manager is waiting for the reviewed catalog database migration. No live data was changed.', 503);
+      if (error) return fail(error.message, 500);
+      return NextResponse.json({ category: data });
     }
     if (type === 'product') {
       const p = body.product || {};
