@@ -34,7 +34,7 @@ test('verified category facets are generated per country, not limited to the fir
   assert.match(categoryRoute, /adminDb\(\)/);
   assert.match(page, /\/api\/storefront-categories\?country=/);
   assert.match(page, /marketCategories/);
-  assert.match(page, /catalogParams.set\\('category',category\\)/);
+  assert.ok(page.includes("catalogParams.set('category',category)"));
 });
 
 test('CJ network discovery reads provider stock state but keeps unverified matches non-purchasable', () => {
