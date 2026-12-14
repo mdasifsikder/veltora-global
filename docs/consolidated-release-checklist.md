@@ -10,8 +10,11 @@ This checklist is the single release gate. Mark an item complete only after test
 - [x] Admin affiliate-program pagination added.
 - [x] Veltora-branded support chat added using the existing official SVG logo.
 - [x] Support chat request guard added: bounded request body, validated message payload, per-instance burst limiting, and explicit retry response.
-- [x] GitHub Actions Veltora CI run #644 on PR head `718c4867dd0933ee5338c322cfe5177de6993029` completed successfully.
-- [x] Netlify Deploy Preview #146 reached Ready.
+- [x] GitHub Actions Veltora CI run #652 on PR head `8c1be08aadba4eb5eff436a05bd310db86f35013` completed successfully.
+- [x] Netlify Deploy Preview #146 reached Ready; exact application-code Preview deploy `6b1fcaac9f8a4bdac53983ee` is Ready.
+- [x] Vercel and Netlify Deploy Preview status checks are successful on the latest PR head.
+- [x] The latest PR-head change after the Preview application build is checklist documentation only; application code was smoke-tested on the Ready Preview.
+- [x] Production regression diagnosed on 2026-12-14: current Production deploy `6b1c0e23e02214e1bba514ad` runs old commit `21c7dfb59226509de1371174233acd0ea11a84d7`; its storefront route calls the RPC using the public anon client, while the live database correctly denies anon execution of `get_verified_storefront_products`. Production storefront API therefore returns 503 in BD, US, GB and JP. The PR Preview uses the server-only `adminDb()` service-role client and returned HTTP 200 with the correct market code for BD, US, GB and JP. This fix is not live until the approved PR is merged and deployed.
 - [ ] Re-run CI if any source or documentation change is committed after the verified head.
 
 ## 2. Exact Preview smoke tests — 2026-12-14
@@ -34,6 +37,7 @@ Target: `https://deploy-preview-146--veltora-global.netlify.app/`
 
 ## 3. Runtime configuration and integrations
 - [ ] Verify required server-side environment variables are present in the hosting environment without exposing values in logs or chat.
+- [ ] Rotate the Admin password and Gemini API key: an environment inventory inspection exposed their values in diagnostic output. Do not reuse the previously configured values; update them securely in their provider consoles and Netlify secret settings. Never paste either value into chat.
 - [ ] Verify affiliate credential encryption key is the exact key needed to decrypt existing credentials; never generate a replacement blindly.
 - [ ] Test each enabled affiliate network independently, including credential validation, publisher/property identity, advertiser relationship, and tracking URL behavior.
 - [ ] Do not mark a network connected unless its live provider test succeeds.
@@ -52,6 +56,7 @@ Target: `https://deploy-preview-146--veltora-global.netlify.app/`
 - [ ] Re-check live Supabase migration history against the exact release candidate immediately before migration.
 - [ ] Apply only the documented pending migrations, in order, after matching application code is ready.
 - [ ] Run the final Netlify Deploy Preview and smoke tests against the exact merge candidate.
+- [ ] After the coordinated Production deployment, re-test the storefront RPC on BD, US, GB, DE and JP; the current Production API is confirmed broken with 503 until the server-only RPC caller in this PR is deployed.
 - [ ] Confirm hosting credits are available and obtain the owner's explicit go-ahead.
 - [ ] Merge the approved PR and perform one coordinated Production deployment.
 - [ ] Verify homepage, Admin sign-in, storefront APIs, support chat, scheduled worker, and enabled affiliate connections on Production.
