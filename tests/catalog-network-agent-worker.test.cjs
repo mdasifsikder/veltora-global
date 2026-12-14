@@ -25,11 +25,13 @@ test('product research no longer starts a duplicate independent CJ import', () =
 
 test('CJ feed ingestion uses official offset pagination and persists checkpoints', () => {
   assert.match(worker, /const pageOffset=Math\.max\(1,[^;]+/);
-  assert.match(worker, /limit: 100, offset: '\+pageOffset\+/);
+  assert.match(worker, /const pageArgs=pageToken\?'limit: 100, page: '/);
   assert.match(worker, /affiliate_network_sync_state/);
-  assert.match(worker, /cursor_state:\{offset:nextOffset,previous_offset:pageOffset,total_count:totalRecords\}/);
+  assert.match(worker, /cursor_state:\{stage:'products',offset:nextOffset,page_token:savedPageToken/);
   assert.match(worker, /next_run_at:new Date\(Date\.now\(\)\+4\*60\*1000\)/);
   assert.match(worker, /More pages pending:/);
+  assert.match(worker, /nextPageToken=String\(productResult\.nextPage\|\|''\)/);
+  assert.match(worker, /page_token:savedPageToken/);
   assert.match(worker, /lookupPagesProcessed<2/);
   assert.match(worker, /advertiser_lookup_page:lookupPage/);
   assert.match(worker, /advertiser_lookup_complete:false/);
