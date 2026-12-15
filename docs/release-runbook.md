@@ -8,40 +8,51 @@ This runbook prepares the existing release candidate for publication. It does no
 - Production host: `https://veltora-global.netlify.app`
 - Admin: `https://veltora-global.netlify.app/admin`
 - Hosting: existing Netlify site; do not create a replacement site.
-- Hosting restriction: do not create a Preview or Production deploy until the owner confirms that the Netlify deploy limit/credits are available.
+- Hosting restriction: do not create a Preview or Production deploy until the owner confirms that Netlify deploy credits/usage are available.
 
-## Pre-publication checks
-- [x] GitHub CI: `npm ci`, `npm test`, and `npm run build` completed successfully on the latest recorded candidate commit.
-- [x] Supabase catalog keyset/stock-gate migration applied and RPC permissions checked.
-- [x] Release branch includes the storefront API compatibility fix and homepage state initialization fix.
-- [x] Existing production secrets were checked for presence without copying secret values into this repository.
-- [ ] Confirm deploy credits are available before starting any Netlify deploy.
-- [ ] Create/approve the release PR only when doing so will not unexpectedly consume deploy credits through an automatic Preview build.
+## Verified pre-publication state — 2026-12-15
+- [x] Existing release candidate has passed GitHub CI previously (`npm ci`, `npm test`, `npm run build`); repeat CI on the exact final branch head before release.
+- [x] Supabase catalog keyset/stock-gate and Product Quality Agent migrations are present in live migration history.
+- [x] Consumer Psychology Agent seed was applied as additive migration `20261215151855_add_consumer_psychology_agent`; verified enabled and ready.
+- [x] Products table contains 53 records; 0 are published. Do not publish automatically.
+- [x] Legacy `orders` table has RLS enabled and zero policies. `POST /api/order` returns HTTP 410; keep this disabled for affiliate-only operations.
+- [x] Public product read policy is limited to published products with HTTPS affiliate URLs.
+- [ ] Resolve local migration-history drift before using Supabase CLI migration push: live history has 34 migrations, while active repository migration filenames do not yet map one-to-one to every live version/name. Do not rename/replay migrations or run `db push` until the exact history is reconciled.
+- [ ] Confirm Netlify Usage Limit/credits have reset. The scheduled Supabase cron has fired, but the Netlify worker endpoint previously returned HTTP 503 `usage_exceeded`; agents are not running live until HTTP 200 is confirmed.
+- [ ] Rotate the Admin password and Gemini API key before production release. A prior diagnostic output exposed their values; do not reuse old values or paste new secrets into chat. Store replacements only in the provider/Netlify secret settings.
+- [ ] Confirm production environment variables are present without printing values. Keep `ALLOW_PAID_AI=false` until a rotated key is stored as a secret and paid AI use is intentionally enabled.
+- [ ] Verify `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY`/Supabase Vault configuration. Existing CJ ciphertext may not decrypt with the recovered key; owner must replace PAT, Publisher CID and Property PID together through the secure Admin form after code is deployed.
+- [ ] Confirm GA4 measurement is configured in the GTM workspace; source inspection has not confirmed the GA4 ID in the app.
+- [ ] Ad integration remains inactive until publisher approval and valid client/slot IDs are available.
 
-## Publication procedure (only after explicit owner authorization)
-1. Confirm the candidate branch still points to the tested commit and CI is green.
-2. Confirm Netlify production environment variables are present; never print or commit their values.
-3. Merge the approved release candidate into the production branch using the repository's normal review process.
-4. Publish to the existing Netlify site only. Do not create a new site or change hosting providers.
-5. Wait for the Production deploy to reach `ready`; if it fails, stop and inspect the deploy logs before retrying.
+## Affiliate and commercial gates
+- CJ Affiliate is registered as approved/enabled, but its API credential connection is not currently verified as connected.
+- Amazon Associates, Awin, Daraz BD, eBay Partner Network and Rakuten are not connected. impact.com Marketplace access was declined; direct brand-program applications remain separate.
+- All 53 products remain drafts. HTTPS formatting alone is not proof that tracking links work. No provider-issued tracking-link verification or current country-specific availability evidence has been confirmed for publication.
+- Keep imported products unpublished by default. Publish only products with approved advertiser relationships, provider-issued tracking links and current country-specific merchant availability evidence.
+- Do not collect customer payments or orders as a merchant; this project is affiliate-only. Seller checkout is external unless a merchant explicitly supports an approved embedded checkout integration.
+
+## Publication procedure — only after explicit owner authorization
+1. Confirm the candidate branch still points to the exact tested commit and CI is green.
+2. Reconcile and review the complete Supabase migration history; apply only reviewed additive migrations in the correct order.
+3. Confirm Netlify production environment variables are present; never print or commit their values.
+4. Merge the approved release candidate into the production branch using the repository's normal review process.
+5. Publish to the existing Netlify site only. Do not create a new site or change hosting providers.
+6. Wait for the Production deploy to reach `ready`; if it fails, stop and inspect deploy logs before retrying.
 
 ## Post-publication verification
 1. Open the homepage and confirm it loads without a server error.
 2. Open `/api/storefront-products` and confirm it responds successfully. An empty product list is acceptable until approved products are imported and published.
-3. Test Admin sign-in and protected Admin APIs on the production host.
-4. In Admin, replace the old CJ credentials by entering PAT, Publisher CID, and Property PID together; never send credentials in chat. Run the CJ connection test before enabling imports.
-5. Confirm the recurring Supabase worker calls the production `/api/agent-run` endpoint and receives HTTP 200.
-6. Verify analytics events and consent/configuration behavior through the existing GTM setup.
-7. Confirm the ad integration remains inactive until valid publisher/client and slot IDs and required approval are available.
+3. Test Admin sign-in, protected Admin APIs, and session expiry.
+4. In Admin, replace CJ credentials by entering PAT, Publisher CID and Property PID together; never send credentials in chat. Run the CJ connection test before enabling imports.
+5. Confirm recurring Supabase worker calls the production `/api/agent-run` endpoint and receives HTTP 200; verify one controlled read-only agent task.
+6. Verify Analytics events and consent/configuration behavior through the existing GTM setup.
+7. Confirm ad integration remains inactive until valid publisher/client and slot IDs and required approval are available.
+8. Verify that no order/payment collection flow is exposed.
 
-## Commercial readiness gates
-- Keep every imported product unpublished by default.
-- Publish only products with approved advertiser relationships, valid tracking links, and verified country-specific availability.
-- Do not collect customer payments or orders as a merchant; this project is affiliate-only.
-- Do not claim ad or affiliate revenue until the corresponding network reports verified activity.
-
-## Current known owner-side follow-ups
+## Owner-side follow-ups
+- Rotate exposed Admin and Gemini secrets before release.
 - Re-enter and test CJ credentials securely after the new code is live.
 - Complete direct advertiser/network approvals and add verified tracking links.
-- Confirm GA4 measurement is configured in the GTM workspace.
+- Confirm GA4 measurement in the GTM workspace.
 - Apply for and configure an eligible advertising network when ready.
