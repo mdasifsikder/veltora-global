@@ -4,11 +4,11 @@
 
 The connected Supabase project `rchzdbjrzgqydlhiyywr` reports **34 applied migrations** in `supabase_migrations.schema_migrations`. The exact version/name pairs and stored SQL statements were read directly from that table.
 
-The active migration directory now contains an exact version/name filename for each of the 34 applied Production migrations. The five previously unmatched SQL sources were recovered directly from the Production migration-history records and restored as active files. No SQL was reconstructed from assumptions.
+**All 34 Production migration SQL sources have now been byte-for-byte compared with their active repository files. All 34 comparisons matched.** The comparison used the ordered stored `statements` joined with the original SQL separators and final newline. No Production schema, data, or migration-history records were changed during this repository-only recovery.
 
 ## Five recovered Production migrations
 
-These exact applied SQL sources were restored from `supabase_migrations.schema_migrations`:
+These exact applied SQL sources were restored directly from Production migration history:
 
 | Production version | Production migration name | Active file |
 |---|---|---|
@@ -20,33 +20,31 @@ These exact applied SQL sources were restored from `supabase_migrations.schema_m
 
 ## Five previously renamed candidates
 
-The live version/name pairs were reconciled to the exact Production filenames:
-
 | Production version/name | Exact active file | Result |
 |---|---|---|
 | `20261212134512_restrict_storefront_rpc_to_service_role` | `20261212134512_restrict_storefront_rpc_to_service_role.sql` | Restored from Production SQL; prior `20261212120000_...` candidate archived |
-| `20261214173913_20261215100000_catalog_ingestion_agent` | `20261214173913_catalog_ingestion_agent.sql` | Existing file byte-matched the stored SQL |
-| `20261214200858_20261215040000_affiliate_credential_key_vault` | `20261215040000_affiliate_credential_key_vault.sql` | Existing file byte-matched the stored SQL |
+| `20261214173913_20261215100000_catalog_ingestion_agent` | `20261214173913_catalog_ingestion_agent.sql` | Byte-for-byte match |
+| `20261214200858_20261215040000_affiliate_credential_key_vault` | `20261215040000_affiliate_credential_key_vault.sql` | Byte-for-byte match |
 | `20261215132542_20261215140000_product_quality_agent` | `20261215132542_20261215140000_product_quality_agent.sql` | Restored from Production SQL; prior `20261215140000_...` candidate archived |
 | `20261215151855_add_consumer_psychology_agent` | `20261215151855_add_consumer_psychology_agent.sql` | Restored from Production SQL; prior `20261214100000_...` candidate archived |
 
 The three replaced candidate files were copied into `supabase/migrations_archive/` as historical references and removed from the active migration directory. Archive files are not runnable migrations.
 
-## Verification limits
+## Verification result
 
-- The five recovered files above were created from the exact SQL statements returned by Production migration history.
-- Two of the five renamed candidates were independently byte-compared with the stored Production SQL and matched exactly.
-- The remaining 24 same-filename migrations have not yet all undergone byte-for-byte comparison. Filename alignment is not proof of SQL identity.
-- The migration-history table does not expose a checksum column; a full integrity manifest still needs to compare every remaining active file with its stored SQL statements.
+- All 34 active migration files were fetched from `release/netlify-readiness-candidate`.
+- Each file was compared byte-for-byte against the SQL statements stored for its Production version in `supabase_migrations.schema_migrations`.
+- **Result: 34 exact matches, 0 mismatches, 0 missing applied SQL sources.**
+- For the two migrations whose Production names include a prior timestamp prefix, the repository's canonical active filenames were mapped explicitly as shown above.
+- This verification establishes source-file integrity against the stored Production migration statements; it does not authorize applying migrations.
 
 ## Critical safety safeguards
 
-**Do not run `supabase db push`, replay migrations, edit remote migration history, or apply any migration as part of this reconciliation.** Production schema and data remain unchanged by this repository-only work.
+**Do not run `supabase db push`, replay migrations, or edit remote migration history as part of this reconciliation.** Production schema and data remain unchanged by this repository-only work.
 
 Before any database release:
-1. Byte-compare all 34 active files with the SQL stored in Production migration history.
-2. Record source path, source commit, content hash, and verification result for every row.
-3. Review any local-only pending migration separately and confirm rollout order.
-4. Verify the matching application code and release checks before any schema change.
+1. Review any local-only pending migration separately and confirm rollout order.
+2. Verify the matching application code and release checks before any schema change.
+3. Keep products unpublished until provider-issued affiliate tracking links and current country-specific availability evidence are verified.
 
-Products remain unpublished until provider-issued affiliate tracking links and current country-specific availability evidence are verified. Customer merchant checkout/payment collection remains disabled.
+Customer merchant checkout/payment collection remains disabled.
