@@ -33,8 +33,8 @@ test('large catalog RPC uses stable keyset pagination rather than a growing offs
 test('provider-confirmed out-of-stock products are excluded from every public catalog query', () => {
   const count = (migration.match(/coalesce\(m\.stock_status, 'unknown'\) <> 'out_of_stock'/g) || []).length;
   assert.equal(count, 3, 'the product list, paged list and category facets must all exclude out-of-stock products');
-  assert.match(migration, /coalesce\\(m\\.stock_status, 'unknown'\\) <> 'out_of_stock'/);
-  assert.match(migration, /m\\.stock_expires_at IS NOT NULL AND m\\.stock_expires_at > now\\(\\)/);
+  assert.match(migration, /coalesce\(m\\.stock_status, 'unknown'\) <> 'out_of_stock'/);
+  assert.match(migration, /m\\.stock_expires_at IS NOT NULL AND m\\.stock_expires_at > now\(\)/);
   assert.match(migration, /FROM PUBLIC, anon, authenticated/);
   assert.match(migration, /TO service_role/);
   assert.equal((migration.match(/SECURITY INVOKER/g) || []).length, 3);
