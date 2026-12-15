@@ -1,21 +1,21 @@
 # Supabase migration reconciliation
 
-## Source of truth
+## Current verified state — 2026-12-15
 
-The live Supabase project records 23 applied migrations in `supabase_migrations.schema_migrations`. The active migration files have been rebuilt from the exact stored SQL statements and exact remote version/name pairs. This makes the repository's local migration versions comparable with the live history.
+The connected Supabase project currently records **34 applied migrations**, latest version `20261215151855` (`add_consumer_psychology_agent`). The Consumer Psychology Agent seed is additive and has been verified as enabled/ready.
 
-## Baseline and rollout
+**Important: do not run `supabase db push` yet.** The active repository migration filenames do not currently map one-to-one to every live migration version/name. For example, the live history contains versions `20261212134512`, `20261212135616`, and `20261213100851`, while the active directory contains differently versioned storefront RPC files. The local directory also contains a consumer-psychology seed migration that was applied remotely under the generated version `20261215151855`. This history must be reconciled against the exact SQL before any CLI push or migration replay.
 
-- `20261204161746_initial_schema_baseline.sql` supplies the UUID-based base tables and schema objects that existed before the first tracked remote migration. It uses `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, and `ON CONFLICT DO NOTHING`; it does not delete or update existing records.
-- The baseline also includes the existing `site_settings`, `agent_settings`, product network identity fields, and generated search vector. Those objects existed in the live schema but were not represented in the remote migration history.
-- The 23 applied migrations retain the exact versions and SQL stored by Supabase.
-- `20261212120000_restrict_storefront_rpc_to_service_role.sql` is a new pending migration from PR #136. Apply it only after the matching server-only storefront code is deployed to Production. Applying it before that code is live would break the old Production storefront API.
-- No Supabase schema or data changes are made by this repository-only reconciliation.
+## Safe operating rules
 
-## Legacy migration archive
+- Never rename or replay an applied migration merely to make filenames look aligned.
+- Never run archived SQL from `supabase/migrations_archive/`.
+- Never use a migration push as a shortcut to repair history.
+- Compare the complete remote migration history with the exact SQL source and repository files first.
+- Preserve the current production schema and data; use additive, reviewed migrations for future changes.
+- The baseline file is historical documentation of pre-history schema objects; do not rerun it against production without a separately reviewed plan.
+- Keep affiliate-only safeguards: products are drafts by default; no merchant-side order/payment collection; publication requires approved affiliate relationship, provider-issued tracking link and current country-specific availability evidence.
 
-The previous local migration files are retained under `supabase/migrations_archive/` for audit history. They are not active migrations. Several had duplicate timestamp prefixes, and the earliest legacy store migration described a bigint/open-write schema that does not match the live UUID/locked-down affiliate schema. Do not run archived SQL.
+## Release gate
 
-## Future changes
-
-Create every new migration with `supabase migration new <descriptive_name>`. Never edit a migration that has already been applied. Before a database release, compare `supabase migration list --remote`, inspect the SQL diff, and verify the target environment and rollout order.
+Before release, reconcile all 34 live migration versions and names with their exact SQL source, confirm no pending or duplicate migrations, and run the migration-integrity tests against that reconciled inventory. The current repository migration integrity test checks only a historical subset and must be expanded after the exact source mapping is recovered.
