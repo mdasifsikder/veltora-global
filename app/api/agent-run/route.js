@@ -810,7 +810,7 @@ export async function POST(req){
      db.from('site_settings').select('value').eq('key','adsense').maybeSingle(),
      db.from('ai_tasks').select('id,status').gte('created_at',since),
      db.from('ai_tasks').select('id,agent_name,title,status,result,created_at')
-      .in('agent_name',['market-research','product-research','catalog-ingestion-agent','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','analytics-agent'])
+      .in('agent_name',['market-research','product-research','catalog-ingestion-agent','product-quality-agent','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','analytics-agent'])
       .in('status',['completed','failed','needs_approval'])
       .gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString())
       .order('created_at',{ascending:true}).limit(20)
