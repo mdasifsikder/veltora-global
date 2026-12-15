@@ -7,7 +7,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const worker = fs.readFileSync(path.join(root, 'app/api/agent-run/route.js'), 'utf8');
 const normalizer = fs.readFileSync(path.join(root, 'lib/cj-stock-normalizer.cjs'), 'utf8');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261214225000_catalog_keyset_paging_and_stock_gate.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261215115900_catalog_keyset_paging_and_stock_gate.sql'), 'utf8');
 
 test('CJ feed sync requests provider stock and explicit serviceable-market fields', () => {
   assert.match(worker, /imageLink availability/);
