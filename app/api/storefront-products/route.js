@@ -102,7 +102,7 @@ export async function GET(req) {
 
     let categories = [];
     if (!cursor) {
-      const { data: categoryRows, error: categoryError } = await db.rpc('get_verified_storefront_categories', {
+      const { data: categoryRows, error: categoryError } = await db.rpc('get_verified_storefront_categories_v2', {
         p_country_code: marketCode
       });
       if (categoryError) {
