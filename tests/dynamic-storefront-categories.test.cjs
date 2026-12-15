@@ -33,3 +33,8 @@ test('complete market category facets come from the server, not only the loaded 
   assert.match(source, /setServerCategories\(Array\.isArray\(payload\.categories\)/);
   assert.match(catalogRoute, /get_verified_storefront_categories/);
 });
+
+
+test('server category state is declared inside the storefront state tuple', () => {
+  assert.match(source, /\[loadingMore,setLoadingMore\]=useState\(false\),\[serverCategories,setServerCategories\]=useState\(\[\]\)/);
+});
