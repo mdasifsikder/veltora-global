@@ -6,6 +6,7 @@ on:
       - main
       - fix/admin-login-single-load
       - audit/veltora-readonly-review
+      - release/netlify-readiness-candidate
       - feature/marketing-autopilot-ad-banner
 jobs:
   build:
