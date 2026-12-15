@@ -11,7 +11,8 @@ This runbook prepares the existing release candidate for publication. It does no
 - Hosting restriction: do not create a Preview or Production deploy until the owner confirms that Netlify deploy credits/usage are available.
 
 ## Verified pre-publication state — 2026-12-15
-- [x] Exact release-candidate commit `f0c1d341b0a9c52ccc5826e85a62a21a019a6232` passed GitHub CI run #787: `npm ci`, `npm test`, and `npm run build` all succeeded. This is a CI result only; no Netlify deploy was started.
+- [x] Latest release-candidate commit `6e9980f4d4af59e2172a7cb7895b1d529e6b15ac` passed GitHub CI run #789: `npm ci`, `npm test`, and `npm run build` all succeeded. This is a CI result only; no Netlify deploy was started.
+- [x] Earlier release-candidate commit `f0c1d341b0a9c52ccc5826e85a62a21a019a6232` also passed GitHub CI run #787.
 - [x] Supabase catalog keyset/stock-gate and Product Quality Agent migrations are present in live migration history.
 - [x] Consumer Psychology Agent seed was applied as additive migration `20261215151855_add_consumer_psychology_agent`; verified enabled and ready.
 - [x] Live Worker spot-check (latest 24-hour window, 2026-12-15): 266 of 267 `/api/agent-run` requests returned HTTP 200; one HTTP 502 occurred. The 502 request took about 31.3 seconds and returned a 543-byte plain-text response. Supabase task history around that period shows the scheduled agent tasks eventually completed without a recorded task-level error; the precise platform-side 502 cause is not yet established.
