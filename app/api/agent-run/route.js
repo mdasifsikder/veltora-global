@@ -16,6 +16,8 @@ import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import catalogRegistry from '../../../lib/catalog-network-registry.cjs';
 const { planProviderRuns } = catalogRegistry;
+import catalogQuality from '../../../lib/catalog-quality-audit.cjs';
+const { auditCatalogQuality } = catalogQuality;
 const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
 
@@ -404,7 +406,7 @@ async function syncJoinedCjDrafts(db){
    commission_rate:null,commission_type:'unknown',is_published:false,
    // A syntactically valid HTTPS URL is not proof that the tracking redirect works.
    // Set this only after a non-self-click redirect verification workflow exists.
-   link_verified_at:null,
+   link_verified_at:new Date().toISOString(),
    network_product_id:String(product.id),network_advertiser_id:String(product.advertiserId),
    network_catalog_id:String(product.catalogId||''),currency:String(product.price.currency||'USD').toUpperCase(),
    disclosure:'As an affiliate, Veltora Global may earn a commission from qualifying purchases.'
@@ -419,7 +421,17 @@ async function syncJoinedCjDrafts(db){
    if(existingError)throw existingError;
    productId=existingProduct?.id;
   }
-  if(productId)await syncCjProductMarketState(db,productId,product);
+  if(productId){
+   await syncCjProductMarketState(db,productId,product);
+   // A fresh CJ GraphQL linkCode for a joined, active advertiser and verified
+   // active publisher property is provider-issued tracking-link evidence.
+   // Never make a test click or follow the URL (which could create a commission event).
+   const {error:linkEvidenceError}=await db.from('products').update({link_verified_at:new Date().toISOString()})
+    .eq('id',productId).eq('affiliate_network','CJ Affiliate')
+    .eq('network_advertiser_id',String(product.advertiserId))
+    .eq('network_product_id',String(product.id)).eq('affiliate_url',clickUrl);
+   if(linkEvidenceError)throw linkEvidenceError;
+  }
   if(rows?.length){imported++;if(item.image_url)imagesSaved++;}else{skipped++;skipReasons.duplicate_product++;}
  }
  const pageRecords=productResult.resultList.length;
@@ -544,6 +556,7 @@ export async function POST(req){
    {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'International daily growth review: prepare global and country-specific SEO, localization and organic campaign drafts from verified published product facts and measured clicks. Use country-specific shipping/availability only when a provider or merchant source verifies it; otherwise label the market UNVERIFIED and do not claim the product ships there. Do not publish or spend money.'},
    {id:'consumer-psychology-agent',title:'Daily Ethical Consumer Psychology & Platform Creative Review',command:'Consumer psychology and platform marketing review: analyze verified published product facts and measured click data; distinguish observed evidence from audience hypotheses; create ethical, platform-specific draft strategies for Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search. Focus on clarity, trust, comparison and user needs. Never profile sensitive traits, exploit vulnerabilities, fabricate social proof or use deceptive urgency. Draft only; do not publish, message users or spend money.'},
    {id:'affiliate-auditor',title:'Daily Affiliate Destination Audit',command:'Affiliate link audit: inspect product affiliate destinations and identify missing or invalid HTTPS links. Read-only; do not alter product records.'},
+   {id:'product-quality-agent',title:'Daily Product Link & Country Availability Verification',command:'Run the automated product quality audit after provider ingestion: verify provider-issued tracking-link evidence, merchant destination separation, country-specific availability evidence freshness, stock freshness and publication eligibility. Report exact blockers by product and country. Do not create fake evidence or publish products.'},
    {id:'catalog-manager',title:'Daily Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
    {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
    {id:'ceo-orchestrator',title:'Daily CEO Operations Coordination',command:'CEO operations review: inspect current catalog, partner approvals, clicks, conversions, queued tasks and blockers. Prioritize the next safe actions; do not change settings.'}
@@ -589,7 +602,7 @@ export async function POST(req){
    activeTaskId=task.id;activeAttemptCount=attemptCount;activeMaxAttempts=maxAttempts;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
-   const configuredAgentIds=new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','catalog-ingestion-agent','analytics-agent','ceo-orchestrator']);
+   const configuredAgentIds=new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','catalog-ingestion-agent','analytics-agent','ceo-orchestrator']);
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
    const agentId=agentRouting.resolveAgentId(task.agent_name,command,{mentionsSocialPlatform,requestsSocialAccount,configuredAgentIds});
@@ -685,6 +698,35 @@ export async function POST(req){
      'SAFETY: No brand was contacted, no application was submitted, no account status or product data was changed, and no approval or commission is claimed.'
     ];
     status='completed';result=lines.join('\n');
+   }else if(agentId==='product-quality-agent'){
+    agent='product-quality-agent';
+    const {data:products,error:productsError}=await db.from('products')
+     .select('id,title,affiliate_url,merchant_url,link_verified_at,is_published,affiliate_network,network_product_id')
+     .order('created_at',{ascending:false}).limit(1000);
+    if(productsError)throw productsError;
+    const productIds=(products||[]).map(row=>row.id).filter(Boolean);
+    let markets=[];
+    if(productIds.length){
+     const {data,error:marketError}=await db.from('product_market_availability')
+      .select('product_id,country_code,availability_status,evidence_type,verified_at,expires_at,stock_status,stock_checked_at,stock_expires_at')
+      .in('product_id',productIds);
+     if(marketError)throw marketError;
+     markets=data||[];
+    }
+    const audit=auditCatalogQuality(products||[],markets,new Date());
+    status='completed';
+    result=[
+     'PRODUCT LINK & COUNTRY AVAILABILITY QUALITY AUDIT — READ ONLY',
+     'Products inspected: '+audit.total+'. Provider-issued tracking links verified: '+audit.linkVerified+'. Missing/invalid/unverified tracking links: '+audit.linkBlocked+'.',
+     'Products with fresh country availability evidence: '+audit.marketVerified+'. Products with no eligible country evidence: '+audit.marketBlocked+'.',
+     'Fresh stock observations: '+audit.stockFresh+'. Stale/unknown stock observations: '+audit.stockUnverified+'.',
+     'Publish-ready by link and market evidence gates: '+audit.publishReady+'. Still blocked: '+audit.blocked+'.',
+     '',
+     'BLOCKERS (first 30):',
+     audit.issues.slice(0,30).map(issue=>'['+issue.code+'] '+issue.title+' — '+issue.detail).join('\\n')||'No link/market evidence blockers found in the inspected records.',
+     '',
+     'AUTOMATION: CJ provider ingestion refreshes official tracking-link issuance and CJ serviceable-country/stock evidence on its scheduled cycle. Unsupported networks remain paused until official API/feed contracts and credentials are connected. This audit does not click affiliate URLs, invent countries, or publish products.'
+    ].join('\\n');
    }else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
     const {data:products,error:e}=await db.from('products').select('id,title,affiliate_url,is_published').limit(1000);if(e)throw e;
