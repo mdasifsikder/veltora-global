@@ -154,7 +154,7 @@ AS $function$
   LIMIT least(greatest(coalesce(p_limit, 25), 1), 100);
 $function$;
 
-CREATE OR REPLACE FUNCTION public.get_verified_storefront_categories(
+CREATE OR REPLACE FUNCTION public.get_verified_storefront_categories_v2(
   p_country_code text
 )
 RETURNS TABLE (category_path text, product_count bigint)
@@ -209,10 +209,10 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.get_verified_storefront_products(text, text, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid, text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_verified_storefront_categories(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_verified_storefront_categories_v2(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products(text, text, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_verified_storefront_categories(text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_verified_storefront_categories_v2(text) TO service_role;
 
 COMMENT ON FUNCTION public.get_verified_storefront_products_page(text, text, integer, timestamptz, uuid, text) IS
   'Keyset-paginated verified storefront catalog with exact category-segment filtering. Out-of-stock and stale positive stock are excluded.';
