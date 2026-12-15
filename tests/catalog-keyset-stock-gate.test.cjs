@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261214225000_catalog_keyset_paging_and_stock_gate.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261215115900_catalog_keyset_paging_and_stock_gate.sql'), 'utf8');
 const route = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
 
 test('large catalog RPC uses stable keyset pagination rather than a growing offset', () => {
