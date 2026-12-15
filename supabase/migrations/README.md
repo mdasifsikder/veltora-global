@@ -1,53 +1,52 @@
 # Supabase migration reconciliation
 
-## Live inventory audit — 2026-12-15
+## Production inventory — 2026-12-15
 
-The connected Supabase project `rchzdbjrzgqydlhiyywr` reports **34 applied migrations**. This inventory was retrieved directly from the project's migration-history API and compared against both repository directories on `release/netlify-readiness-candidate`.
+The connected Supabase project `rchzdbjrzgqydlhiyywr` reports **34 applied migrations** in `supabase_migrations.schema_migrations`. The exact version/name pairs and stored SQL statements were read directly from that table.
 
-Repository inventory at audit time:
-- Active `supabase/migrations/`: 30 SQL migrations (plus README).
-- Archived `supabase/migrations_archive/`: 29 SQL migrations (plus README).
-- Live applied history: 34 migrations.
+The active migration directory now contains an exact version/name filename for each of the 34 applied Production migrations. The five previously unmatched SQL sources were recovered directly from the Production migration-history records and restored as active files. No SQL was reconstructed from assumptions.
 
-### Filename reconciliation result
+## Five recovered Production migrations
 
-| Result | Count | Meaning |
-|---|---:|---|
-| Live version/name has a same-named active file | 24 | Filename aligns; this alone does **not** prove the file bytes equal the SQL originally applied. |
-| Active file has a different timestamp/name but same migration purpose | 5 | Candidate mapping only; not yet verified as the exact applied SQL. |
-| No matching active or archived filename candidate | 5 | Original SQL must be recovered from Git history/backups or another authoritative source. |
+These exact applied SQL sources were restored from `supabase_migrations.schema_migrations`:
 
-The five active renamed candidates are:
-- Live `20261212134512_restrict_storefront_rpc_to_service_role` → active file `20261212120000_restrict_storefront_rpc_to_service_role.sql`.
-- Live `20261214173913_20261215100000_catalog_ingestion_agent` → active file `20261214173913_catalog_ingestion_agent.sql`.
-- Live `20261214200858_20261215040000_affiliate_credential_key_vault` → active file `20261215040000_affiliate_credential_key_vault.sql`.
-- Live `20261215132542_20261215140000_product_quality_agent` → active file `20261215140000_product_quality_agent.sql`.
-- Live `20261215151855_add_consumer_psychology_agent` → active file `20261214100000_add_consumer_psychology_agent.sql`.
+| Production version | Production migration name | Active file |
+|---|---|---|
+| `20261212135616` | `restore_public_verified_storefront_rpc_compatibility` | `20261212135616_restore_public_verified_storefront_rpc_compatibility.sql` |
+| `20261213100851` | `resecure_storefront_rpc_server_only_20261213` | `20261213100851_resecure_storefront_rpc_server_only_20261213.sql` |
+| `20261214150230` | `add_verified_catalog_keyset_pagination` | `20261214150230_add_verified_catalog_keyset_pagination.sql` |
+| `20261214161734` | `catalog_stock_tracking_and_dynamic_categories` | `20261214161734_catalog_stock_tracking_and_dynamic_categories.sql` |
+| `20261214162500` | `catalog_keyset_ordering_index` | `20261214162500_catalog_keyset_ordering_index.sql` |
 
-The five live migrations with no matching active or archived filename candidate are:
-- `20261212135616_restore_public_verified_storefront_rpc_compatibility`
-- `20261213100851_resecure_storefront_rpc_server_only_20261213`
-- `20261214150230_add_verified_catalog_keyset_pagination`
-- `20261214161734_catalog_stock_tracking_and_dynamic_categories`
-- `20261214162500_catalog_keyset_ordering_index`
+## Five previously renamed candidates
 
-There are also archived files whose migration purpose matches a live migration but whose timestamp differs. Archived SQL is historical evidence only and must not be executed or moved back into the active directory.
+The live version/name pairs were reconciled to the exact Production filenames:
 
-## Important safety conclusion
+| Production version/name | Exact active file | Result |
+|---|---|---|
+| `20261212134512_restrict_storefront_rpc_to_service_role` | `20261212134512_restrict_storefront_rpc_to_service_role.sql` | Restored from Production SQL; prior `20261212120000_...` candidate archived |
+| `20261214173913_20261215100000_catalog_ingestion_agent` | `20261214173913_catalog_ingestion_agent.sql` | Existing file byte-matched the stored SQL |
+| `20261214200858_20261215040000_affiliate_credential_key_vault` | `20261215040000_affiliate_credential_key_vault.sql` | Existing file byte-matched the stored SQL |
+| `20261215132542_20261215140000_product_quality_agent` | `20261215132542_20261215140000_product_quality_agent.sql` | Restored from Production SQL; prior `20261215140000_...` candidate archived |
+| `20261215151855_add_consumer_psychology_agent` | `20261215151855_add_consumer_psychology_agent.sql` | Restored from Production SQL; prior `20261214100000_...` candidate archived |
 
-**Do not run `supabase db push`, replay migrations, rename migration files, or edit remote migration history to force alignment.** The migration-history API returns version/name metadata, not the SQL bytes or a checksum of the SQL that was applied. A matching filename or purpose is therefore insufficient proof of exact SQL identity.
+The three replaced candidate files were copied into `supabase/migrations_archive/` as historical references and removed from the active migration directory. Archive files are not runnable migrations.
 
-## Recovery plan
+## Verification limits
 
-1. Recover the exact five unmatched SQL sources from Git commit/tree history, CI artifacts, trusted backups, or Supabase migration deployment records.
-2. For the five renamed candidates and the 24 same-named files, compare the recovered applied SQL against the repository SQL; record hashes and provenance.
-3. Confirm whether archived variants were superseded, and identify which exact version was applied when multiple historical variants exist.
-4. Produce a complete 34-row manifest with source path, source commit, content hash, and verification status.
-5. Only after every row is verified, expand migration-integrity tests and approve any CLI workflow. No production schema or migration-history mutation is part of this audit.
+- The five recovered files above were created from the exact SQL statements returned by Production migration history.
+- Two of the five renamed candidates were independently byte-compared with the stored Production SQL and matched exactly.
+- The remaining 24 same-filename migrations have not yet all undergone byte-for-byte comparison. Filename alignment is not proof of SQL identity.
+- The migration-history table does not expose a checksum column; a full integrity manifest still needs to compare every remaining active file with its stored SQL statements.
 
-## Preserved release safeguards
+## Critical safety safeguards
 
-- Products remain drafts unless independently verified for an approved affiliate relationship, provider-issued tracking link, and current country-specific availability evidence.
-- No customer merchant checkout or payment collection is enabled by this project.
-- The legacy orders endpoint remains disabled.
-- The existing production schema and data must be preserved.
+**Do not run `supabase db push`, replay migrations, edit remote migration history, or apply any migration as part of this reconciliation.** Production schema and data remain unchanged by this repository-only work.
+
+Before any database release:
+1. Byte-compare all 34 active files with the SQL stored in Production migration history.
+2. Record source path, source commit, content hash, and verification result for every row.
+3. Review any local-only pending migration separately and confirm rollout order.
+4. Verify the matching application code and release checks before any schema change.
+
+Products remain unpublished until provider-issued affiliate tracking links and current country-specific availability evidence are verified. Customer merchant checkout/payment collection remains disabled.
