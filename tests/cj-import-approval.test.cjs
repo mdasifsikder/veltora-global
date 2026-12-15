@@ -41,12 +41,15 @@ test('CJ feed fallback never infers an accepted relationship from feed presence 
 });
 
 
-test('CJ imports do not label URL-shape validation as a verified tracking link', () => {
+test('scheduled CJ sync only timestamps a tracking link freshly issued for an active joined advertiser', () => {
   const scheduled = read('app/api/agent-run/route.js');
   const manual = read('app/api/admin/networks/cj/import/route.js');
-  assert.match(scheduled, /link_verified_at:null/);
+  assert.match(scheduled, /link_verified_at:new Date\(\)\.toISOString\(\)/);
+  assert.match(scheduled, /const clickUrl=String\(linkCode\?\.clickUrl\|\|''\)\.trim\(\)/);
+  assert.match(scheduled, /relationship==='joined'&&row\.accountStatus==='active'/);
+  assert.match(scheduled, /\.eq\('affiliate_url',clickUrl\)/);
+  assert.match(scheduled, /Never make a test click or follow the URL/);
   assert.match(manual, /link_verified_at: null/);
-  assert.doesNotMatch(scheduled, /link_verified_at:\s*new Date\s*\(/);
   assert.doesNotMatch(manual, /link_verified_at:\s*new Date\s*\(/);
 });
 
