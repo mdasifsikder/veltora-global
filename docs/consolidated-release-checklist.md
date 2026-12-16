@@ -73,3 +73,25 @@ Target: `https://deploy-preview-146--veltora-global.netlify.app/`
 
 ## Release status
 The PR #146 candidate has passed CI and the listed unauthenticated Preview smoke tests, including global country-code coverage and the complete 249-entry country selector. It is **not** yet a completed Production release or fully authenticated release candidate. The remaining owner-authentication, runtime-secret, provider, affiliate-network, distributed-rate-limit, hosting-credit, and final approval gates are real blockers. Once the release checklist is green, stop feature development and move directly to the single coordinated Production release after hosting credits are available and the owner approves.
+
+## Revalidation — 2026-12-16 (supersedes stale 2026-12-14 observations)
+
+### Repository and deployment state
+- Production remains on `main` at `51ed8bb67e0ae71a64e9be49297ba16b0a9c95c7`; this release candidate has not been merged or deployed.
+- PR #146 head `6ad5d6c166cdb8dfcf5ef118190ced021eb3b3ee` is still Draft. Its recorded GitHub Actions run #49285834222 passed `npm ci`, `npm test`, and `npm run build`.
+- PR #148 (catalog keyset pagination) and PR #147 (storefront visual refresh) remain separate Draft PRs against `main`. Their recorded CI runs #49331600887 and #49290008855 respectively passed all three build/test steps. They are not yet consolidated into PR #146; do not merge them independently or assume their changes are in the release candidate.
+- Current re-check of the Netlify Deploy Preview URLs for PR #146 and #148 returned HTTP 503. The Vercel PR #146 Preview is protected by Vercel login and could not be independently smoke-tested. Historical Preview pass results above are not a substitute for a fresh exact-candidate test.
+- Current Production checks for `/api/storefront-products?country=BD` and `?country=US` return empty product arrays with matching market codes. Do not reuse the stale 2026-12-14 claim that those two live endpoints currently return 503. GB, DE and JP were not rechecked in this pass.
+
+### Current live database facts (read-only)
+- Products: 53 total, 0 published; product-market availability rows: 0.
+- Affiliate partners: 0; affiliate clicks: 0; affiliate conversions: 0.
+- The only saved affiliate credential row has `connection_status=error` and the decryption error `Unsupported state or unable to authenticate data`. Do not rotate the encryption key blindly; recover the original key or re-enter the provider credentials through the secured Admin interface.
+- Ads/AdSense setting is disabled and has no client or slot ID.
+- Agent worker cron remains active every five minutes. Five AI tasks are still `needs_approval`; 18 approval-request rows are `approved`. Reconcile task/request linkage before enabling autonomous execution.
+
+### Release gate decisions
+- PR #146, #148 and #147 remain Draft. No Production merge, deploy, schema change, credential change, product publication, or ad activation was performed in this revalidation.
+- The release is not ready until the three code branches are reviewed and consolidated in a single tested release candidate, the final Preview is reachable and passes smoke tests, Admin sign-in and authenticated APIs are verified using the owner's secure session, credentials are repaired safely, and hosting credits/runtime secrets are confirmed.
+- Affiliate products must remain unpublished until real approved partner relationships, working tracking URLs, and current country-specific merchant/network evidence are available. Empty catalog is safer than fabricated listings.
+- Keep paid AI disabled, do not expose or request secrets in chat, and keep seller-owned checkout/payment as the only checkout model.
