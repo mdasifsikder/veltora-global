@@ -80,7 +80,7 @@ test('migration documentation records verified Production history and pending re
   const readme = fs.readFileSync(path.join(migrationsDir, 'README.md'), 'utf8');
   assert.match(readme, /34 applied migrations/);
   assert.match(readme, /20261212135616/);
-  assert.match(readme, /20261214100000_add_consumer_psychology_agent\.sql/);
+  assert.match(readme, /legacy-unapplied-20261214100000_add_consumer_psychology_agent\.sql/);
   assert.match(readme, /20261214120000_enforce_affiliate_only_product_mode\.sql/);
   assert.match(readme, /53 total rows, 53 affiliate mode/);
   assert.match(readme, /Do not run migrations or deploy Production/i);
