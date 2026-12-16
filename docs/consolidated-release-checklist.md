@@ -16,7 +16,7 @@
 - All 35 migrations recorded in Production Supabase history are restored to the active repository migration directory with exact version/name pairs and SQL recovered from `supabase_migrations.schema_migrations`.
 - The duplicate pending Consumer Psychology seed was archived because the equivalent seed is already applied in Production.
 - One reviewed migration remains pending: `20261214120000_enforce_affiliate_only_product_mode.sql`. It is intentionally not applied during preparation.
-- The public storefront uses the bounded keyset RPC through server-only `adminDb()`; the RPC is executable only by `service_role`. Catalog requests are capped at 100 rows (48 by default) and successful public results use a 60-second CDN cache to reduce database load; errors and missing-market responses are not cached.
+- The public storefront uses the bounded keyset RPC through server-only `adminDb()`; the RPC is executable only by `service_role`. Catalog requests are capped at 100 rows (48 by default); shared caching stays disabled because responses vary by country and must not leak between markets.
 - Vercel's `NEXT_PUBLIC_SITE_URL` is set to `https://veltora-global.vercel.app`. Netlify is retained only for optional PR Deploy Previews and GeoIP preview testing.
 - Affiliate credential encryption now obtains the AES-256-GCM key from Supabase Vault through the restricted service-role RPC. The key was verified to exist; its value was never printed or copied into the repository. The old environment-variable key is not used by the release code.
 
