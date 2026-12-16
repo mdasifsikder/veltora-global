@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..');
 const worker = fs.readFileSync(path.join(root, 'app/api/agent-run/route.js'), 'utf8');
 const admin = fs.readFileSync(path.join(root, 'app/api/admin/route.js'), 'utf8');
 const routing = fs.readFileSync(path.join(root, 'lib/agent-routing.cjs'), 'utf8');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261214100000_add_consumer_psychology_agent.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261215151855_add_consumer_psychology_agent.sql'), 'utf8');
 
 test('consumer psychology agent is seeded as a draft-only ready specialist', () => {
   assert.match(migration, /consumer-psychology-agent/);

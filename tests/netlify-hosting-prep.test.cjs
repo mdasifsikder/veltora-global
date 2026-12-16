@@ -25,8 +25,9 @@ test('Netlify config uses Next.js build and Node 22 with the storefront GeoIP ed
   assert.ok(config.includes('function = "storefront-market"'));
 });
 
-test('hosting operations describe the active Netlify site and protect production secrets', () => {
-  assert.ok(docs.includes('canonical host is `https://veltora-global.netlify.app`'));
+test('hosting operations distinguish Vercel Production from Netlify previews and protect secrets', () => {
+  assert.ok(docs.includes('Vercel is the canonical Production host: `https://veltora-global.vercel.app`'));
+  assert.ok(docs.includes('Netlify is used only for pull-request Deploy Previews'));
   assert.ok(docs.includes('never paste them into GitHub, this chat, or source files'));
   assert.ok(docs.includes('AFFILIATE_CREDENTIALS_ENCRYPTION_KEY'));
   assert.ok(docs.includes('SUPABASE_CRON_SECRET'));
@@ -36,8 +37,8 @@ test('hosting operations describe the active Netlify site and protect production
 });
 
 
-test('agent outreach drafts use the live Netlify website URL', () => {
+test('agent outreach drafts use the live Vercel Production URL', () => {
   const agentRoute = fs.readFileSync(path.join(root, 'app/api/agent-run/route.js'), 'utf8');
-  assert.ok(agentRoute.includes('https://veltora-global.netlify.app/'));
-  assert.ok(!agentRoute.includes('https://veltora-global.vercel.app/'));
+  assert.ok(agentRoute.includes('https://veltora-global.vercel.app/'));
+  assert.ok(!agentRoute.includes('https://veltora-global.netlify.app/'));
 });

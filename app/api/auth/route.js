@@ -22,7 +22,6 @@ function sameOrigin(req) {
 }
 
 function clientAddress(req) {
-  // Vercel supplies x-real-ip; x-forwarded-for is retained as a fallback.
   return req.headers.get('x-real-ip') ||
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     'unknown';

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
+import { decryptAffiliateCredentials } from '../../../lib/server-affiliate-credentials';
 import { cookies } from 'next/headers';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
 import { discoverCjAdvertiserProspects, listCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
 import { buildCjProspectSummary } from '../../../lib/cj-prospect-report.cjs';
@@ -93,15 +93,6 @@ async function buildConsumerPsychologyDraft(products,clicks){
 }
 
 
-function decryptAffiliatePayload(value) {
- const [version,iv,tag,data]=String(value||'').split('.');
- if(version!=='v1'||!iv||!tag||!data)throw new Error('Stored CJ credentials have an unsupported format.');
- const raw=Buffer.from(process.env.AFFILIATE_CREDENTIALS_ENCRYPTION_KEY||'','base64');
- if(raw.length!==32)throw new Error('Affiliate credential encryption is not configured.');
- const decipher=createDecipheriv('aes-256-gcm',raw,Buffer.from(iv,'base64'));
- decipher.setAuthTag(Buffer.from(tag,'base64'));
- return JSON.parse(Buffer.concat([decipher.update(Buffer.from(data,'base64')),decipher.final()]).toString('utf8'));
-}
 function cjXmlValue(block,tag){
  const match=block.match(new RegExp('<'+tag+'>([\\s\\S]*?)</'+tag+'>','i'));
  if(!match)return '';
@@ -121,7 +112,7 @@ async function syncJoinedCjDrafts(db){
  if(savedError)throw savedError;
  if(!saved?.encrypted_payload||saved.connection_status!=='connected')
   return {status:'not_connected',message:'CJ credentials are not connected in the secure vault.'};
- const credentials=decryptAffiliatePayload(saved.encrypted_payload);
+ const credentials=await decryptAffiliateCredentials(saved.encrypted_payload, db);
  const pat=String(credentials.api_token||'').trim();
  const cid=String(credentials.company_id||'').trim();
  const pid=String(credentials.promotional_property_id||'').trim();
@@ -244,7 +235,7 @@ async function syncJoinedCjDrafts(db){
    supplier_price:price,selling_price:price,image_url:imageUrl,
    supplier_url:merchantUrl,affiliate_link:clickUrl,affiliate_url:clickUrl,
    partner_name:advertiser.name,merchant_url:merchantUrl,affiliate_network:'CJ Affiliate',
-   commission_rate:null,commission_type:'unknown',is_published:false,
+   commission_rate:null,commission_type:'unknown',mode:'affiliate',is_published:false,
    // A syntactically valid HTTPS URL is not proof that the tracking redirect works.
    // Set this only after a non-self-click redirect verification workflow exists.
    link_verified_at:null,
@@ -288,7 +279,12 @@ function makeFallback(products,clicks){
  return lines.join('\n');
 }
 
-export async function GET(req){return POST(req);}
+export async function GET(){
+ return NextResponse.json(
+  { error: 'Method not allowed. Use the authenticated POST worker endpoint.' },
+  { status: 405, headers: { Allow: 'POST', 'Cache-Control': 'no-store, private, max-age=0' } }
+ );
+}
 
 export async function POST(req){
  if(!await authorized(req))return NextResponse.json({error:'Unauthorized'},{status:401});
@@ -351,7 +347,7 @@ export async function POST(req){
    if(insertError)throw insertError;
   }
   const dueNow=new Date().toISOString();
-  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').neq('agent_name','browser-agent').or('next_retry_at.is.null,next_retry_at.lte.'+dueNow).order('created_at',{ascending:true}).limit(20);
+  const {data:tasks,error}=await db.from('ai_tasks').select('*').eq('status','queued').neq('agent_name','browser-agent').or('next_retry_at.is.null,next_retry_at.lte.'+dueNow).order('created_at',{ascending:true}).limit(1);
   if(error)throw error;
   const results=[];
   for(const task of tasks||[]){
@@ -460,7 +456,7 @@ export async function POST(req){
      'Subject: Publisher partnership enquiry — Veltora Global',
      'Hello Partnerships Team,',
      'Veltora Global is an affiliate product-discovery website. We are interested in applying to your publisher or affiliate programme. Could you please share the official publisher application link and the requirements for publishers based in Bangladesh?',
-     'Website: https://veltora-global.netlify.app/',
+     'Website: https://veltora-global.vercel.app/',
      'Publisher: Asif Sikder',
      'Thank you,',
      'Veltora Global Partnerships',
@@ -602,7 +598,7 @@ export async function POST(req){
     const missingDescription=published.filter(p=>String(p.description||'').trim().length<80);
     const missingImage=published.filter(p=>!/^https:\/\//.test(p.image_url||''));
     const missingLink=published.filter(p=>!/^https:\/\//.test(p.affiliate_url||''));
-    const siteUrl=process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.netlify.app';
+    const siteUrl=process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app';
     const technical=await runTechnicalSeoAudit(siteUrl);
     status='completed';
     result=[

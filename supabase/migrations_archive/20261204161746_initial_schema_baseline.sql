@@ -1,3 +1,7 @@
+-- ARCHIVED LOCAL RECONSTRUCTION BASELINE.
+-- This version was never applied in Production. It is outside supabase/migrations/
+-- so the Supabase CLI will not mistake it for an unapplied Production migration.
+-- Do not run against Production or an existing database.
 -- Reproducible baseline for Veltora's existing UUID-based schema.
 -- All objects are created idempotently so this migration can be safely applied
 -- to the current live database, where these objects already exist.
@@ -10,7 +14,7 @@ CREATE TABLE IF NOT EXISTS public.products (
   selling_price numeric NOT NULL,
   image_url text,
   supplier_url text,
-  mode text DEFAULT 'dropshipping',
+  mode text NOT NULL DEFAULT 'affiliate',
   affiliate_link text,
   created_at timestamptz DEFAULT now(),
   affiliate_url text,

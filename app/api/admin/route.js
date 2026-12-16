@@ -26,13 +26,31 @@ export async function GET(req) {
     if (error) return fail(error.message, 500);
     return NextResponse.json({ ads: data?.value || { enabled:false, client_id:'', slot_id:'' } });
   }
+  if (type === 'partners') {
+    const page = Math.max(1, Math.min(100000, Number.parseInt(new URL(req.url).searchParams.get('page') || '1', 10) || 1));
+    const pageSize = Math.max(1, Math.min(200, Number.parseInt(new URL(req.url).searchParams.get('page_size') || '200', 10) || 200));
+    const from = (page - 1) * pageSize;
+    const { data, error, count } = await db.from('affiliate_partners')
+      .select('*', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) return fail(error.message, 500);
+    return NextResponse.json({
+      partners: data || [],
+      total: Number(count || 0),
+      page,
+      page_size: pageSize,
+      has_more: from + (data || []).length < Number(count || 0)
+    });
+  }
   const { data: automationRow, error: automationError } = await db.from('site_settings').select('value').eq('key','automation_control').maybeSingle();
   if (automationError) return fail(automationError.message, 500);
   const automation_control = automationRow?.value || { emergency_stop: false, auto_business_enabled: true };
   const queries = {
     products: db.from('products').select('*').order('created_at', { ascending: false }).limit(500),
     markets: db.from('product_market_availability').select('*').order('updated_at', { ascending: false }).limit(1000),
-    partners: db.from('affiliate_partners').select('*').order('created_at', { ascending: false }).limit(200),
+    partners: db.from('affiliate_partners').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: true }).limit(200),
     tasks: db.from('ai_tasks').select('*').order('created_at', { ascending: false }).limit(100),
     logs: db.from('agent_logs').select('*').order('created_at', { ascending: false }).limit(50),
     clicks: db.from('affiliate_clicks').select('*').order('clicked_at', { ascending: false }).limit(100),
@@ -46,7 +64,7 @@ export async function GET(req) {
   const data = Object.fromEntries(entries.map(([key, result]) => [key, result.data || []]));
   const error = entries.find(([, result]) => result.error)?.[1].error;
   if (error) return fail(error.message, 500);
-  return NextResponse.json({ ...data, automation_control });
+  return NextResponse.json({ ...data, partner_count: type === 'overview' ? Number(entries.find(([key]) => key === 'partners')?.[1].count || 0) : undefined, automation_control });
 }
 
 export async function POST(req) {
@@ -149,6 +167,7 @@ export async function POST(req) {
         affiliate_network: p.affiliate_network || '',
         commission_rate: p.commission_rate === '' || p.commission_rate == null ? null : Number(p.commission_rate),
         commission_type: p.commission_type || 'unknown', is_published: p.is_published === true,
+        mode: 'affiliate',
         link_verified_at: linkVerifiedAt,
         disclosure: 'As an affiliate, Veltora Global may earn a commission from qualifying purchases.',
         // Legacy columns are required by the existing database but are not used for affiliate income.

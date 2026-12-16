@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const baseline = fs.readFileSync(path.join(root, 'supabase/migrations/20261204161746_initial_schema_baseline.sql'), 'utf8');
+const baseline = fs.readFileSync(path.join(root, 'supabase/migrations_archive/20261204161746_initial_schema_baseline.sql'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261210071933_require_verified_tracking_links.sql'), 'utf8');
 const storefront = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
 const catalogRoute = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
@@ -15,8 +15,10 @@ test('storefront reads country availability and products through one bounded dat
   assert.match(storefront, /\/api\/storefront-products\?country=/);
   assert.doesNotMatch(storefront, /from\('product_market_availability'\)/);
   assert.doesNotMatch(storefront, /from\('products'\)/);
-  assert.match(catalogRoute, /get_verified_storefront_products/);
-  assert.match(catalogRoute, /p_limit:\s*1000/);
+  assert.match(catalogRoute, /get_verified_storefront_products_page/);
+  assert.ok(catalogRoute.includes('p_limit: limit + 1'));
+  assert.match(catalogRoute, /DEFAULT_PAGE_SIZE = 48/);
+  assert.match(storefront, /loadMoreProducts/);
 });
 
 test('country-specific catalog responses disable shared caching to prevent cross-market leakage', () => {

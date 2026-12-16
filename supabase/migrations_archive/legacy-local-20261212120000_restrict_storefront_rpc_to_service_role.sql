@@ -1,3 +1,5 @@
+-- ARCHIVED: local timestamp did not match the exact applied Supabase migration version.
+-- Do not run this file; the exact remote-versioned migration is in supabase/migrations/.
 -- The storefront RPC is intentionally callable only by trusted server code.
 -- Both storefront API routes now use adminDb() with the server-only service role.
 -- SECURITY INVOKER avoids bypassing RLS if this function is ever granted more broadly.

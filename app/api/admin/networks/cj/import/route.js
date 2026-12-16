@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
+import { decryptAffiliateCredentials } from '../../../../../../lib/server-affiliate-credentials';
 import { cookies } from 'next/headers';
-import { createDecipheriv } from 'node:crypto';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
 import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
 import { verifyCjPromotionalProperty } from '../../../../../../lib/cj-promotional-property.cjs';
@@ -10,15 +10,6 @@ const { isAcceptableHttpsUrl } = safeUrl;
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
 
-function decrypt(value) {
-  const [version, iv, tag, data] = String(value || '').split('.');
-  if (version !== 'v1' || !iv || !tag || !data) throw new Error('Stored credentials have an unsupported format.');
-  const raw = Buffer.from(process.env.AFFILIATE_CREDENTIALS_ENCRYPTION_KEY || '', 'base64');
-  if (raw.length !== 32) throw new Error('Credential encryption is not configured correctly.');
-  const decipher = createDecipheriv('aes-256-gcm', raw, Buffer.from(iv, 'base64'));
-  decipher.setAuthTag(Buffer.from(tag, 'base64'));
-  return JSON.parse(Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8'));
-}
 
 function xmlText(block, tag) {
   const match = block.match(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>','i'));
@@ -69,7 +60,7 @@ export async function POST() {
     if (savedError || !saved?.encrypted_payload) return fail('Save CJ API credentials in Secure API / Feed Setup first.', 409);
     if (saved.connection_status !== 'connected') return fail('Run the CJ API connection test successfully before importing products.', 409);
 
-    const credentials = decrypt(saved.encrypted_payload);
+    const credentials = await decryptAffiliateCredentials(saved.encrypted_payload, db);
     const pat = String(credentials.api_token || '').trim();
     const cid = String(credentials.company_id || '').trim();
     const pid = String(credentials.promotional_property_id || '').trim();
@@ -199,6 +190,7 @@ export async function POST() {
         affiliate_network: 'CJ Affiliate',
         commission_rate: null,
         commission_type: 'unknown',
+        mode: 'affiliate',
         is_published: false,
         // URL syntax validation alone does not verify the affiliate redirect destination.
         link_verified_at: null,

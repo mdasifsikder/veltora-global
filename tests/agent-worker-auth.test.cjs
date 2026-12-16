@@ -10,3 +10,9 @@ test('agent worker accepts separate GitHub and Supabase cron bearer secrets', ()
   assert.match(source, /process\.env\.SUPABASE_CRON_SECRET/);
   assert.match(source, /secrets\.some\(secret=>safeEqual\(auth/);
 });
+
+
+test('agent worker GET requests cannot execute queued tasks', () => {
+  assert.match(source, /export async function GET\(\)\s*\{[\s\S]*?status:\s*405/);
+  assert.doesNotMatch(source, /export async function GET\(req\)\s*\{\s*return POST\(req\)/);
+});

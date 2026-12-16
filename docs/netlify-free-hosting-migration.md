@@ -1,40 +1,42 @@
-# Netlify hosting operations
+# Veltora Global — Hosting operations
 
-## Active hosting target
+## Active production host
 
-Veltora Global's canonical host is `https://veltora-global.netlify.app`. The Netlify site is connected to GitHub repository `mdasifsikder/veltora-global`; deploy previews are used to validate pull requests before any Production release.
+Vercel is the canonical Production host: `https://veltora-global.vercel.app`. The existing Vercel project remains connected to GitHub repository `mdasifsikder/veltora-global`.
 
-- Build command: `npm run build`
-- Publish directory: `.next`
-- Node.js runtime: 22
-- Next.js App Router is served through Netlify's maintained OpenNext adapter.
-- `netlify/edge-functions/storefront-market.js` passes Netlify's GeoIP country code to the storefront API as `x-market-country`.
-- Supabase remains the database and its existing `pg_cron` job is the recurring worker scheduler.
+Netlify is used only for pull-request Deploy Previews and its optional GeoIP preview edge function. Netlify is not the Production host, and this project is not being migrated away from Vercel.
+
+- Production build: `npm run build`
+- Framework: Next.js App Router
+- Runtime: Node.js 22
+- Production hosting: existing Vercel project
+- Preview fallback: Netlify Deploy Previews, when available
+- Supabase remains the database and its `pg_cron` job is the sole recurring worker scheduler. It calls the Vercel Production `/api/agent-run` endpoint every 15 minutes. Vercel Cron is disabled to prevent duplicate execution.
 
 ## Free-plan operating limits
 
-The Netlify Free plan has a monthly credit allowance and no production SLA. Check the team's Billing > Credit balance and billing-cycle reset date before scheduling a Production release. If the account has exhausted its credits, a Production deploy may be skipped; do not attempt repeated no-op deploys or purchase credits without the owner's explicit approval.
+The Vercel Hobby plan has deployment and usage limits. Do not purchase an upgrade or enable paid hosting without the owner's explicit approval. Netlify Free credits affect only the optional Netlify preview integration, not the Vercel Production host.
 
-Deploy Previews and GitHub CI are used to validate changes while Production publication is blocked. A successful Preview is not evidence that Production has been updated.
+A ready Deploy Preview does not bypass this limit: validate the exact release candidate, respect the current hosting plan, and do not repeatedly trigger builds or bypass deployment limits.
 
 ## Production release checklist
 
-1. Confirm the latest `main` commit has a successful GitHub CI run (`npm ci`, `npm test`, and `npm run build`).
-2. Confirm the matching Netlify Deploy Preview is ready and test the changed routes.
-3. Confirm the canonical Netlify production URL and environment variables are correct.
-4. Preserve the exact `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY` used by the existing encrypted Supabase credentials.
-5. Preserve the exact `SUPABASE_CRON_SECRET` value that matches Supabase Vault. The existing Supabase Cron job must continue to call the canonical Netlify `/api/agent-run` endpoint.
+1. Confirm the latest release-branch GitHub CI run passes `npm ci`, `npm test`, and `npm run build`.
+2. Confirm the exact Vercel Preview deployment is Ready. Vercel Deployment Protection may require the owner's signed-in session for authenticated smoke tests.
+3. Verify Vercel runtime configuration without exposing values in logs or chat.
+4. Affiliate credential encryption is retrieved from Supabase Vault through the service-role-only RPC; `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY` is not required as a runtime environment variable.
+5. Keep `SUPABASE_CRON_SECRET` synchronized with Supabase Vault. Supabase Cron calls the canonical Vercel `/api/agent-run` endpoint every 15 minutes; do not add a second Vercel Cron schedule.
 6. Verify Admin sign-in, protected Admin APIs, CJ API connectivity, country-specific storefront behavior, and affiliate click redirects.
-7. Publish one consolidated Production deploy after the owner-approved changes are ready and the free credit balance permits it.
-
-Do not migrate the project to Vercel. Do not change affiliate-network website verification or CJ promotional-property settings unless the owner explicitly approves the change.
+7. Apply only reviewed pending migrations during the coordinated release, then publish one Production deploy after the owner explicitly approves the exact tested candidate.
 
 ## Environment variables
 
-See `README.md` and `.env.example` for the current variable list. Copy secrets directly between provider dashboards; never paste them into GitHub, this chat, or source files.
+See `README.md`, `.env.example`, and `docs/production-runtime-configuration.md` for the current Vercel variable list. Copy secrets only between their secure provider dashboards; never paste them into GitHub, this chat, or source files.
 
 ## Known release blockers
 
-- Netlify Production publication is currently blocked when the account credit limit is exhausted. A ready Deploy Preview does not bypass this limit.
-- Supabase migration filenames and remote migration history must be reconciled before any future production schema migration. Never run `supabase db push` against the existing database until that audit is complete.
-- CJ credentials must be stored in the encrypted vault and the CJ connection test must pass before product import. Advertiser relationship approval, tracking-link verification, and country availability are separate gates.
+- The exact release candidate must pass CI and its Vercel Preview must be Ready. Owner-authenticated checks can be completed after the first Production release without exposing credentials in chat.
+- The Admin password and Gemini API key must be rotated if the previous values were temporary or exposed. Keep paid AI disabled.
+- The old CJ encrypted credential row is unreadable under its previous key. The owner-only Admin replacement flow now encrypts new credentials using the Supabase Vault key; the owner must re-enter the complete official CJ fields and pass the provider connection test.
+- CJ advertiser relationship approval, tracking-link verification, and country availability are separate publication gates.
+- Production currently has 53 affiliate-mode draft products, 0 published products, and 0 country-market availability rows. Do not fabricate listings or publish products without real evidence.

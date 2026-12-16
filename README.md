@@ -11,7 +11,7 @@ Veltora is an affiliate product-discovery website. Visitors browse selected prod
 
 ## Production configuration
 
-The canonical production host is Netlify: `https://veltora-global.netlify.app`. Set production variables in Netlify > Site configuration > Environment variables.
+The canonical production host is Netlify: `https://veltora-global.vercel.app`. Set production variables in Netlify > Site configuration > Environment variables.
 
 Required variables:
 - `NEXT_PUBLIC_SUPABASE_URL`: Supabase project URL.
@@ -21,7 +21,7 @@ Required variables:
 - `ADMIN_SESSION_SECRET`: at least 32 random characters for signing HttpOnly sessions.
 - `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY`: the existing 32-byte base64 key used to encrypt affiliate credentials; preserve it exactly.
 - `SUPABASE_CRON_SECRET`: must match the secret stored in Supabase Vault for the scheduled worker.
-- `NEXT_PUBLIC_SITE_URL`: `https://veltora-global.netlify.app`.
+- `NEXT_PUBLIC_SITE_URL`: `https://veltora-global.vercel.app`.
 
 Never commit real secrets to this repository or share them in public issues or chat. Changing the affiliate encryption key can make existing saved credentials unreadable.
 
