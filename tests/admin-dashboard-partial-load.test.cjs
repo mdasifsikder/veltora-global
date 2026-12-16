@@ -10,7 +10,7 @@ test('Admin dashboard loads core data and affiliate networks independently', () 
   assert.ok(source.includes("Promise.allSettled([api('/api/admin'),api('/api/admin/networks')])"));
   assert.ok(source.includes("results[0].status==='fulfilled'"));
   assert.ok(source.includes("results[1].status==='fulfilled'"));
-  assert.ok(source.includes("setData(results[0].value)"));
+  assert.ok(source.includes("setData({...dashboard,partners:allPartners})"));
   assert.ok(source.includes("setNetworkAccounts(results[1].value.networks||[])"));
   assert.ok(source.includes("if(failures.length)throw new Error"));
 });
