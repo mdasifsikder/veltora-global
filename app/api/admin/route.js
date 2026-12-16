@@ -10,6 +10,7 @@ const { isAcceptableHttpsUrl } = safeUrl;
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
+const PARTNER_PAGE_SIZE = 200;
 async function dbOrError() {
   const cookieStore = await cookies();
   const token = cookieStore.get(adminCookieName())?.value;
@@ -20,7 +21,11 @@ async function dbOrError() {
 export async function GET(req) {
   const { db, response } = await dbOrError();
   if (response) return response;
-  const type = new URL(req.url).searchParams.get('type') || 'overview';
+  const params = new URL(req.url).searchParams;
+  const type = params.get('type') || 'overview';
+  const requestedPage = type === 'partners' ? Number(params.get('page') || 0) : 0;
+  if (type === 'partners' && (!Number.isSafeInteger(requestedPage) || requestedPage < 0 || requestedPage > 1000)) return fail('Invalid affiliate partner page.', 400);
+  const partnerPage = type === 'partners' ? requestedPage : 0;
   if (type === 'ads') {
     const { data, error } = await db.from('site_settings').select('value').eq('key','adsense').maybeSingle();
     if (error) return fail(error.message, 500);
@@ -32,7 +37,7 @@ export async function GET(req) {
   const queries = {
     products: db.from('products').select('*').order('created_at', { ascending: false }).limit(500),
     markets: db.from('product_market_availability').select('*').order('updated_at', { ascending: false }).limit(1000),
-    partners: db.from('affiliate_partners').select('*').order('created_at', { ascending: false }).limit(200),
+    partners: db.from('affiliate_partners').select('*').order('created_at', { ascending: false }).range(partnerPage * PARTNER_PAGE_SIZE, partnerPage * PARTNER_PAGE_SIZE + PARTNER_PAGE_SIZE - 1),
     tasks: db.from('ai_tasks').select('*').order('created_at', { ascending: false }).limit(100),
     logs: db.from('agent_logs').select('*').order('created_at', { ascending: false }).limit(50),
     clicks: db.from('affiliate_clicks').select('*').order('clicked_at', { ascending: false }).limit(100),
@@ -46,7 +51,7 @@ export async function GET(req) {
   const data = Object.fromEntries(entries.map(([key, result]) => [key, result.data || []]));
   const error = entries.find(([, result]) => result.error)?.[1].error;
   if (error) return fail(error.message, 500);
-  return NextResponse.json({ ...data, automation_control });
+  return NextResponse.json({ ...data, automation_control, ...(type === 'partners' ? { page: partnerPage, page_size: PARTNER_PAGE_SIZE } : {}) });
 }
 
 export async function POST(req) {

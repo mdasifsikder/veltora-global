@@ -21,3 +21,14 @@ test('Admin dashboard isolates ads settings and ignores results after unmount', 
   assert.ok(source.includes("await api('/api/auth',{method:'POST'"));
   assert.ok(source.includes("setAuthenticated(true)"));
 });
+
+
+test('affiliate partner dashboard retrieves every page instead of silently stopping at 200 records', () => {
+  const api = fs.readFileSync(path.join(__dirname, '..', 'app/api/admin/route.js'), 'utf8');
+  assert.match(api, /PARTNER_PAGE_SIZE = 200/);
+  assert.match(api, /\.range\(partnerPage \* PARTNER_PAGE_SIZE, partnerPage \* PARTNER_PAGE_SIZE \+ PARTNER_PAGE_SIZE - 1\)/);
+  assert.match(api, /requestedPage < 0 \|\| requestedPage > 1000/);
+  assert.match(source, /const allPartners=\[\.\.\.\(dashboard\.partners\|\|\[\]\)\]/);
+  assert.match(source, /api\('\/api\/admin\?type=partners&page='\+page\)/);
+  assert.match(source, /if\(rows\.length<200\)break/);
+});
