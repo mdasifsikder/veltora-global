@@ -1,8 +1,8 @@
 # Supabase migration reconciliation
 
-## Verified Production migration history — 2026-12-14
+## Verified Production migration history — 2026-12-16
 
-The connected Production project reports **26 applied migrations**. Their exact version/name pairs were read from `supabase_migrations.schema_migrations`, and their stored SQL statements were retrieved for the three previously mismatched entries. The active migration directory now contains exact filename matches for all 26 applied versions plus only the two reviewed pending migrations.
+The connected Production project reports **34 applied migrations**. The exact version/name pairs and SQL statements were retrieved read-only from `supabase_migrations.schema_migrations`. The active migration directory must contain exact version/name matches for every applied migration.
 
 ```text
 20261204161747  secure_affiliate_platform
@@ -31,36 +31,42 @@ The connected Production project reports **26 applied migrations**. Their exact 
 20261212134512  restrict_storefront_rpc_to_service_role
 20261212135616  restore_public_verified_storefront_rpc_compatibility
 20261213100851  resecure_storefront_rpc_server_only_20261213
+20261214150230  add_verified_catalog_keyset_pagination
+20261214161734  catalog_stock_tracking_and_dynamic_categories
+20261214162500  catalog_keyset_ordering_index
+20261214173913  20261215100000_catalog_ingestion_agent
+20261214200858  20261215040000_affiliate_credential_key_vault
+20261215115900  catalog_keyset_paging_and_stock_gate
+20261215132542  20261215140000_product_quality_agent
+20261215151855  add_consumer_psychology_agent
 ```
 
-## Exact reconciliation
+## Reconciliation and safety
 
-- The three remote versions `20261212134512`, `20261212135616`, and `20261213100851` are now represented by active migration files using their exact Production version and name.
-- Their SQL was recovered directly from the Production migration history; it was not reconstructed from assumptions.
-- The two former local-only filenames `20261212120000_...` and `20261213150000_...` were moved to `supabase/migrations_archive/` as explicitly non-runnable historical copies. They were removed from the active migration directory so the CLI cannot mistake them for unapplied migrations.
-- `20261204161746_initial_schema_baseline.sql` is a repository-only reconstruction baseline for pre-history schema objects. Because its version is not present in Production history, it has been moved to `supabase/migrations_archive/` so the Supabase CLI cannot mistake it for an unapplied Production migration. It is not part of the active migration sequence and must never be run against Production or an existing database.
-- Two migrations are pending and intentionally not applied to Production:
-  - `20261214100000_add_consumer_psychology_agent.sql` — seeds the draft-only specialist from PR #145.
-  - `20261214120000_enforce_affiliate_only_product_mode.sql` — sets the database default to affiliate, makes mode non-null, and rejects non-affiliate mode values.
+- All 34 applied migrations are represented in the active repository migration directory using their exact remote version and name.
+- SQL for migrations added during this reconciliation was recovered from the stored Production migration statements, not reconstructed from assumptions.
+- The old local-only baseline and compatibility copies remain under `supabase/migrations_archive/`; never run archived SQL.
+- The former pending Consumer Psychology seed at `20261214100000` is archived because the equivalent seed was already applied in Production as `20261215151855_add_consumer_psychology_agent`.
+- One reviewed migration remains pending: `20261214120000_enforce_affiliate_only_product_mode.sql`. Production data was previously audited as 53 affiliate-mode rows, 0 dropshipping-mode rows, and 0 NULL mode rows. Do not apply the pending constraint until the exact release code is reviewed and the release rollout is authorized.
+- Do not run `supabase db push`, apply pending migrations, or deploy Production as part of this preparation pass.
 
 ## Affiliate-only catalog audit
 
-A data-only update changed all 53 existing product rows from legacy dropshipping mode to `affiliate`. A subsequent verification query confirmed: 53 total rows, 53 affiliate mode, 0 dropshipping mode, 0 NULL mode, 0 published products, and 0 verified tracking links. This was a data correction, not a schema migration.
+Production contains 53 product records and 0 published products. Product-market availability, affiliate partner, click and conversion tables were previously read-only audited. No product has been made public by this reconciliation. Products must remain unpublished until a real approved affiliate relationship, independently verified tracking URL, current merchant evidence, country eligibility, currency and availability are recorded.
 
-The pending `20261214120000` migration codifies the affiliate-only rule at the database level. The owner-save and both CJ import code paths on this branch also explicitly write `mode = 'affiliate'`; all CJ imports remain unpublished drafts. Do not publish products until the trusted tracking-link and country-specific availability evidence gates pass.
+## Credential vault
 
-## Storefront RPC security and release order
+The credential vault uses AES-256-GCM. A new encryption key was generated and stored inside Supabase Vault by the applied `20261214200858` migration. Never replace it with an unrelated key or commit it to source control. Existing unreadable credentials must be explicitly replaced through the owner-only secure Admin flow, then the provider connection test must pass.
 
-Both public product and search API routes use server-only `adminDb()` and the Supabase service role. Production currently runs an older published application commit, while the RPC permission boundary is service-role-only. Do not grant the RPC back to `anon` or `authenticated` to mask the stale Production application. Release the server-side application fix before relying on the updated storefront API.
+## Access control
 
-## Security audit note
+The storefront RPC functions are server-only and granted to `service_role`; public and authenticated roles must not receive execute permission. RLS is enabled on private operational tables. Tables intentionally lacking user-facing policies remain inaccessible to anon/authenticated roles; do not add broad policies to silence informational advisor findings.
 
-The Supabase security advisor reports informational `rls_enabled_no_policy` findings for tables with RLS enabled and no row policies. A direct privilege audit covered all 18 public/private tables: RLS is enabled on all 18, and none grants SELECT, INSERT, UPDATE or DELETE to `anon` or `authenticated`. Keep these objects server-only unless a reviewed access model explicitly requires otherwise. Do not add blanket public grants or policies just to silence informational findings.
+## Release verification still required
 
-## Legacy migration archive
-
-Files under `supabase/migrations_archive/` are historical reference only and are not active migrations. Do not run archived SQL.
-
-## Future changes and Production gate
-
-Create every genuinely new migration with `supabase migration new <descriptive_name>`. Never edit a migration that has already been applied. Before any database release, compare `supabase migration list --remote`, inspect exact SQL and schema differences, verify the target environment and rollout order, then apply only the two reviewed pending migrations. Do not run migrations or deploy Production until the coordinated Preview, Admin, API, and affiliate publication checks pass.
+- Run all GitHub CI checks on the consolidated release branch.
+- Reach and test the exact branch Preview, including the storefront, Admin sign-in, protected APIs and country-specific catalog pagination.
+- Verify the Supabase scheduled worker, credential vault recovery, approved CJ publisher identity and real advertiser relationships.
+- Keep paid AI disabled and ads disabled until the relevant provider accounts and IDs are approved.
+- Keep products unpublished until real market and tracking evidence is present.
+- Publish only after the owner explicitly approves the exact tested release.
