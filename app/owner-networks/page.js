@@ -53,7 +53,11 @@ export default function OwnerNetworksPage() {
   };
   const openCredentials = network => {
     setCredentialTarget(network);
-    setReplaceExistingCredentials(false);
+    const saved = credentialStatuses.find(item => item.network_account_id === network.id);
+    const needsCiphertextRecovery = network.network_key === 'cj'
+      && saved?.connection_status === 'error'
+      && /Unsupported state|authenticate data|decrypt/i.test(String(saved.last_error || ''));
+    setReplaceExistingCredentials(needsCiphertextRecovery);
     setCredentialDraft(network.network_key==='cj' ? { company_id:'8147498', promotional_property_id:'101951791' } : {});
     setError('');
     setNotice('');
@@ -212,6 +216,7 @@ export default function OwnerNetworksPage() {
       {!networks.length && <div className="rounded-xl border border-slate-800 bg-slate-900 p-6 text-center text-sm text-slate-400">No network records loaded. Apply the database migration and refresh.</div>}
       {credentialTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"><form onSubmit={saveCredentials} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5"><div><h2 className="text-lg font-bold">Secure API / Feed setup · {credentialTarget.display_name}</h2><p className="mt-1 text-xs leading-5 text-slate-400">Credentials are encrypted on the server before storage. They are never returned to this screen after saving. Enter only official provider-issued values. Never enter your account password, email OTP or bank details.</p></div>
         {(credentialFields[credentialTarget.network_key] || [['api_token','Provider API token','secret'],['product_feed_url','Official product feed URL','url']]).map(([key,label,type])=><label key={key} className="block text-xs font-semibold text-slate-300">{label}<input required={key==='api_token'||key==='client_id'||key==='campaign_id'||key==='company_id'||key==='promotional_property_id'} type={type==='secret'?'password':type==='url'?'url':'text'} autoComplete="off" value={credentialDraft[key]||''} onChange={e=>setCredentialDraft({...credentialDraft,[key]:e.target.value})} className="mt-1 w-full rounded-lg bg-slate-800 p-3 text-sm" placeholder={type==='secret'?'Paste provider-issued secret here':'Enter provider-issued value'}/></label>)}
+        {replaceExistingCredentials && credentialTarget.network_key==='cj' && <p className="rounded-lg border border-red-800/70 bg-red-950/40 p-3 text-[11px] leading-5 text-red-200"><strong>Credential recovery required:</strong> the old encrypted CJ credential cannot be decrypted with the current vault key. It cannot be recovered from Veltora. Enter a fresh CJ PAT and confirm the CID/PID below; this form will replace the unreadable encrypted record and then allow a new connection test.</p>}
         <p className="rounded-lg border border-amber-800/50 bg-amber-950/30 p-3 text-[11px] leading-5 text-amber-200">Saving encrypts the values. For CJ, after saving, close this window and use “Test CJ API connection” on the CJ account card. Never paste these values into chat or GitHub.</p>
         <label className="flex items-start gap-2 rounded-lg border border-red-900/70 bg-red-950/30 p-3 text-[11px] leading-5 text-red-200"><input type="checkbox" checked={replaceExistingCredentials} onChange={e=>setReplaceExistingCredentials(e.target.checked)} className="mt-1"/><span><strong>Replace old encrypted credentials</strong> — use only when the previous encryption key is unavailable or corrupted. Existing saved credential fields will not be preserved; enter every required field again.</span></label>
         <div className="flex gap-2"><button disabled={credentialBusy} className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950">{credentialBusy?'Encrypting…':'Encrypt and save'}</button><button type="button" onClick={()=>{setCredentialTarget(null);setCredentialDraft({});}} className="rounded-lg bg-slate-700 px-4 py-2 text-sm">Cancel</button></div>
