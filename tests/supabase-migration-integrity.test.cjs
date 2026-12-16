@@ -18,13 +18,12 @@ const productionAppliedVersions = [
   '20261208132431','20261208132653','20261210071933','20261212134512',
   '20261212135616','20261213100851','20261214150230','20261214161734',
   '20261214162500','20261214173913','20261214200858','20261215115900',
-  '20261215132542','20261215151855','20261216075738'
+  '20261215132542','20261215151855','20261216075738','20261216080338'
 ];
 
 test('active migration filenames exactly represent Production history plus reviewed pending migrations', () => {
   const expected = [
     ...productionAppliedVersions,
-    '20261214120000'  // pending affiliate-only product mode constraint
   ].sort();
   assert.deepEqual(versions, expected);
   assert.equal(new Set(versions).size, versions.length, 'migration timestamp versions must be unique');
@@ -68,8 +67,8 @@ test('legacy SQL archive is outside the active migration directory', () => {
   assert.ok(!files.some(name => name.includes('legacy-local-')));
 });
 
-test('affiliate-only database migration is pending, explicit, and does not publish products', () => {
-  const migration = fs.readFileSync(path.join(migrationsDir, '20261214120000_enforce_affiliate_only_product_mode.sql'), 'utf8');
+test('affiliate-only database constraint is applied, explicit, and does not publish products', () => {
+  const migration = fs.readFileSync(path.join(migrationsDir, '20261216080338_enforce_affiliate_only_product_mode.sql'), 'utf8');
   assert.match(migration, /ALTER COLUMN mode SET DEFAULT 'affiliate'/i);
   assert.match(migration, /ALTER COLUMN mode SET NOT NULL/i);
   assert.match(migration, /CHECK \(mode = 'affiliate'\)/i);
