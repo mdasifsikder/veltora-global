@@ -2,7 +2,7 @@
 
 ## Verified Production migration history — 2026-12-16
 
-The connected Production project reports **34 applied migrations**. The exact version/name pairs and SQL statements were retrieved read-only from `supabase_migrations.schema_migrations`. The active migration directory must contain exact version/name matches for every applied migration.
+The connected Production project reports **35 applied migrations**. The exact version/name pairs and SQL statements were retrieved read-only from `supabase_migrations.schema_migrations`. The active migration directory must contain exact version/name matches for every applied migration.
 
 ```text
 20261204161747  secure_affiliate_platform
@@ -39,16 +39,17 @@ The connected Production project reports **34 applied migrations**. The exact ve
 20261215115900  catalog_keyset_paging_and_stock_gate
 20261215132542  20261215140000_product_quality_agent
 20261215151855  add_consumer_psychology_agent
+20261216075738  route_agent_worker_to_vercel
 ```
 
 ## Reconciliation and safety
 
-- All 34 applied migrations are represented in the active repository migration directory using their exact remote version and name.
+- All 35 applied migrations are represented in the active repository migration directory using their exact remote version and name.
 - SQL for migrations added during this reconciliation was recovered from the stored Production migration statements, not reconstructed from assumptions.
 - The old local-only baseline and compatibility copies remain under `supabase/migrations_archive/`; never run archived SQL.
 - The former pending Consumer Psychology seed `supabase/migrations_archive/legacy-unapplied-20261214100000_add_consumer_psychology_agent.sql` is archived because the equivalent seed was already applied in Production as `20261215151855_add_consumer_psychology_agent`.
 - One reviewed migration remains pending: `20261214120000_enforce_affiliate_only_product_mode.sql`. Production data was previously audited as 53 affiliate-mode rows, 0 dropshipping-mode rows, and 0 NULL mode rows. Do not apply the pending constraint until the exact release code is reviewed and the release rollout is authorized.
-- Do not run migrations or deploy Production as part of this preparation pass. In particular, do not run `supabase db push` or apply the pending affiliate-only constraint before the coordinated release.
+- The worker scheduler migration `20261216075738_route_agent_worker_to_vercel.sql` has been applied and verified in Production. One reviewed migration remains pending: `20261214120000_enforce_affiliate_only_product_mode.sql`; do not apply it until the release code is approved.
 
 ## Affiliate-only catalog audit
 
@@ -66,7 +67,7 @@ The storefront RPC functions are server-only and granted to `service_role`; publ
 
 - Run all GitHub CI checks on the consolidated release branch.
 - Reach and test the exact branch Preview, including the storefront, Admin sign-in, protected APIs and country-specific catalog pagination.
-- Verify the Supabase scheduled worker, credential vault recovery, approved CJ publisher identity and real advertiser relationships.
+- Verify the Supabase scheduled worker after the next Vercel Production deployment, then complete credential vault recovery and approved CJ publisher/advertiser setup.
 - Keep paid AI disabled and ads disabled until the relevant provider accounts and IDs are approved.
 - Keep products unpublished until real market and tracking evidence is present.
 - Publish only after the owner explicitly approves the exact tested release.
