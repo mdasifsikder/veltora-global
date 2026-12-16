@@ -80,7 +80,7 @@ test('migration documentation records verified Production history and applied re
   assert.match(readme, /36 applied migrations/);
   assert.match(readme, /20261212135616/);
   assert.match(readme, /legacy-unapplied-20261214100000_add_consumer_psychology_agent\.sql/);
-  assert.match(readme, /20261216080338_enforce_affiliate_only_product_mode\.sql/);
+  assert.match(readme, /20261216080338\s+enforce_affiliate_only_product_mode/);
   assert.match(readme, /53 total rows, 53 affiliate mode/);
   assert.match(readme, /Do not run migrations or deploy Production/i);
 });
