@@ -279,10 +279,11 @@ function makeFallback(products,clicks){
  return lines.join('\n');
 }
 
-// Vercel Cron invokes GET and automatically sends Authorization: Bearer $CRON_SECRET.
-// Reuse the same authenticated worker so scheduled and manual runs share all safety gates.
-export async function GET(req){
- return POST(req);
+export async function GET(){
+ return NextResponse.json(
+  { error: 'Method not allowed. Use the authenticated POST worker endpoint.' },
+  { status: 405, headers: { Allow: 'POST', 'Cache-Control': 'no-store, private, max-age=0' } }
+ );
 }
 
 export async function POST(req){
@@ -333,13 +334,8 @@ export async function POST(req){
    {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
    {id:'ceo-orchestrator',title:'Daily CEO Operations Coordination',command:'CEO operations review: inspect current catalog, partner approvals, clicks, conversions, queued tasks and blockers. Prioritize the next safe actions; do not change settings.'}
   ];
-  // Vercel Hobby permits one scheduled invocation per day. Rotate three ready agents
-  // per day so the queue stays bounded and every enabled agent receives regular coverage.
-  const dailyBatchCount=Math.ceil(dailyJobs.length/3);
-  const dailyBatchIndex=Math.floor(Date.now()/86400000)%dailyBatchCount;
-  const scheduledDailyJobs=dailyJobs.slice(dailyBatchIndex*3,dailyBatchIndex*3+3);
   const dailyCutoff=new Date(Date.now()-23*60*60*1000).toISOString();
-  for(const job of scheduledDailyJobs){
+  for(const job of dailyJobs){
    const control=settings.get(job.id);
    if(!control?.enabled||control.integration_status!=='ready')continue;
    const {data:recent,error:recentError}=await db.from('ai_tasks')
