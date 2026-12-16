@@ -496,7 +496,7 @@ export async function POST(req){
      'Publication gate: do not recommend publication unless the provider-issued tracking link and destination are verified, product facts are complete, and country-specific merchant evidence is current.',
      'Important: this audit checks stored evidence and timestamps only. It does not claim a live merchant checkout, stock level or delivery promise was tested.',
      'No product, affiliate link, availability, publication or network records were changed.'
-    ].join('\\n');
+    ].join('\n');
    }else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
     const {data:products,error:e}=await db.from('products').select('id,title,affiliate_url,is_published').limit(1000);if(e)throw e;
