@@ -5,6 +5,8 @@ import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../
 import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
 import { verifyCjPromotionalProperty } from '../../../../../../lib/cj-promotional-property.cjs';
 import safeUrl from '../../../../../../lib/safe-public-url.cjs';
+import cjProductSync from '../../../../../../lib/cj-product-sync.cjs';
+const { normalizeCjAvailability } = cjProductSync;
 const { isAcceptableHttpsUrl } = safeUrl;
 
 export const runtime = 'nodejs';
@@ -156,14 +158,20 @@ export async function POST() {
       let validUrl = false;
       validUrl = isAcceptableHttpsUrl(clickUrl);
       const price = Number(product?.price?.amount);
-      return advertiser && product.id && product.title?.trim() && validUrl && Number.isFinite(price) && price > 0;
+      const inventory = normalizeCjAvailability(product?.availability, product?.isDeleted, product?.expirationDate);
+      return advertiser && inventory !== 'unavailable' && product.id && product.title?.trim() && validUrl && Number.isFinite(price) && price > 0;
     }).slice(0, 25);
 
     let imported = 0;
     let withImages = 0;
     let skipped = Math.max(0, productResult.resultList.length - candidates.length);
     const importedTitles = [];
+    let inventoryUnavailable = 0;
+    let inventoryUnverified = 0;
     for (const product of candidates) {
+      const inventory = normalizeCjAvailability(product?.availability, product?.isDeleted, product?.expirationDate);
+      if (inventory === 'unavailable') { inventoryUnavailable += 1; skipped += 1; continue; }
+      if (inventory === 'unknown') inventoryUnverified += 1;
       const advertiser = advertiserMap.get(String(product.advertiserId));
       const clickUrl = String(product.linkCode.clickUrl);
       const imageCandidate = String(product.imageLink || '');
@@ -225,6 +233,8 @@ export async function POST() {
       published: 0,
       drafts: imported,
       with_images: withImages,
+      inventory_unavailable_skipped: inventoryUnavailable,
+      inventory_unverified: inventoryUnverified,
       sample_titles: importedTitles.slice(0, 10),
       message: 'Only products returned for joined, active CJ advertiser relationships with HTTPS CJ-generated click URLs and valid prices were imported. Every imported product remains an unpublished draft until the owner reviews and explicitly publishes it. Commission rates are never invented.'
     });
