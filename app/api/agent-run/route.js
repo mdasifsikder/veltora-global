@@ -328,6 +328,7 @@ export async function POST(req){
    {id:'content-agent',title:'Daily Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
    {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'International daily growth review: prepare global and country-specific SEO, localization and organic campaign drafts from verified published product facts and measured clicks. Use country-specific shipping/availability only when a provider or merchant source verifies it; otherwise label the market UNVERIFIED and do not claim the product ships there. Do not publish or spend money.'},
    {id:'consumer-psychology-agent',title:'Daily Ethical Consumer Psychology & Platform Creative Review',command:'Consumer psychology and platform marketing review: analyze verified published product facts and measured click data; distinguish observed evidence from audience hypotheses; create ethical, platform-specific draft strategies for Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search. Focus on clarity, trust, comparison and user needs. Never profile sensitive traits, exploit vulnerabilities, fabricate social proof or use deceptive urgency. Draft only; do not publish, message users or spend money.'},
+   {id:'product-quality-agent',title:'Daily Product Link & Country Availability Verification',command:'Product quality audit: check every product for HTTPS affiliate link format, provider verification timestamp, required product facts, and country availability evidence freshness. Read-only; do not publish or alter records.'},
    {id:'affiliate-auditor',title:'Daily Affiliate Destination Audit',command:'Affiliate link audit: inspect product affiliate destinations and identify missing or invalid HTTPS links. Read-only; do not alter product records.'},
    {id:'catalog-manager',title:'Daily Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
    {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
@@ -368,7 +369,7 @@ export async function POST(req){
    activeTaskId=task.id;activeAttemptCount=attemptCount;activeMaxAttempts=maxAttempts;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
-   const configuredAgentIds=new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','analytics-agent','ceo-orchestrator']);
+   const configuredAgentIds=new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','ceo-orchestrator']);
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
    const agentId=agentRouting.resolveAgentId(task.agent_name,command,{mentionsSocialPlatform,requestsSocialAccount,configuredAgentIds});
@@ -464,6 +465,38 @@ export async function POST(req){
      'SAFETY: No brand was contacted, no application was submitted, no account status or product data was changed, and no approval or commission is claimed.'
     ];
     status='completed';result=lines.join('\n');
+   }else if(agentId==='product-quality-agent'){
+    agent='product-quality-agent';
+    const [productResult,marketResult]=await Promise.all([
+     db.from('products').select('id,title,description,category,image_url,affiliate_url,affiliate_network,link_verified_at,is_published').limit(2000),
+     db.from('product_market_availability').select('product_id,country_code,availability_status,evidence_url,evidence_type,verified_at,expires_at,stock_status,stock_checked_at,stock_expires_at').limit(5000)
+    ]);
+    if(productResult.error)throw productResult.error;
+    if(marketResult.error)throw marketResult.error;
+    const products=productResult.data||[],markets=marketResult.data||[];
+    const now=Date.now(),freshnessDays=30,cutoff=now-freshnessDays*24*60*60*1000;
+    const validHttps=p=>/^https:\/\//i.test(String(p.affiliate_url||''));
+    const missingLink=products.filter(p=>!validHttps(p));
+    const unverifiedLink=products.filter(p=>validHttps(p)&&!p.link_verified_at);
+    const missingFacts=products.filter(p=>!String(p.title||'').trim()||!String(p.description||'').trim()||!String(p.category||'').trim()||!/^https:\/\//i.test(String(p.image_url||'')));
+    const staleLink=products.filter(p=>p.link_verified_at&&new Date(p.link_verified_at).getTime()<cutoff);
+    const byProduct=new Map();
+    for(const row of markets){const list=byProduct.get(row.product_id)||[];list.push(row);byProduct.set(row.product_id,list);}
+    const verifiedMarket=row=>row.verified_at&&new Date(row.verified_at).getTime()>=cutoff&&(!row.expires_at||new Date(row.expires_at).getTime()>now)&&/^https:\/\//i.test(String(row.evidence_url||''));
+    const productsWithFreshMarket=products.filter(p=>(byProduct.get(p.id)||[]).some(verifiedMarket));
+    const staleMarketRows=markets.filter(row=>!verifiedMarket(row));
+    const published=products.filter(p=>p.is_published===true);
+    status='completed';
+    result=[
+     'PRODUCT LINK & COUNTRY AVAILABILITY QUALITY AUDIT — READ ONLY',
+     'Products checked: '+products.length+'. Published: '+published.length+'.',
+     'Missing/non-HTTPS affiliate destinations: '+missingLink.length+'. HTTPS destinations without provider verification timestamp: '+unverifiedLink.length+'. Link verification older than '+freshnessDays+' days: '+staleLink.length+'.',
+     'Incomplete product facts (title, description, category or HTTPS image): '+missingFacts.length+'.',
+     'Country availability rows checked: '+markets.length+'. Products with at least one fresh, unexpired HTTPS evidence record: '+productsWithFreshMarket.length+'. Missing/stale/expired/unsupported evidence rows: '+staleMarketRows.length+'.',
+     'Publication gate: do not recommend publication unless the provider-issued tracking link and destination are verified, product facts are complete, and country-specific merchant evidence is current.',
+     'Important: this audit checks stored evidence and timestamps only. It does not claim a live merchant checkout, stock level or delivery promise was tested.',
+     'No product, affiliate link, availability, publication or network records were changed.'
+    ].join('\\n');
    }else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
     const {data:products,error:e}=await db.from('products').select('id,title,affiliate_url,is_published').limit(1000);if(e)throw e;
@@ -513,7 +546,7 @@ export async function POST(req){
      db.from('site_settings').select('value').eq('key','adsense').maybeSingle(),
      db.from('ai_tasks').select('id,status').gte('created_at',since),
      db.from('ai_tasks').select('id,agent_name,title,status,result,created_at')
-      .in('agent_name',['market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','analytics-agent'])
+      .in('agent_name',['market-research','product-research','product-quality-agent','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','analytics-agent'])
       .in('status',['completed','failed','needs_approval'])
       .gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString())
       .order('created_at',{ascending:true}).limit(20)
