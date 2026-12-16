@@ -5,44 +5,52 @@ import { normalizeCountryCode } from '../../../lib/market-availability.cjs';
 export const runtime = 'nodejs';
 export const revalidate = 0;
 
+const DEFAULT_PAGE_SIZE = 48;
+const MAX_PAGE_SIZE = 100;
+
 function logCatalogFailure(stage, error, marketCode) {
-  // Keep operational diagnostics useful without logging credentials, SQL, URLs or product data.
   console.error('[storefront-products] catalog request failed', {
     stage,
     marketCode,
     errorCode: typeof error?.code === 'string' ? error.code : 'unknown',
     errorName: typeof error?.name === 'string' ? error.name : 'Error',
     hasSupabaseUrl: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL),
-    hasServiceRoleKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
-    safeError: (() => {
-      const message = String(error?.message || '');
-      const known = [
-        'Missing SUPABASE_SERVICE_ROLE_KEY or Supabase URL.',
-        'Invalid supabaseUrl: Must be a valid HTTP or HTTPS URL.',
-        'supabaseUrl is required.',
-        'Invalid API key'
-      ];
-      return known.find(item => message.includes(item)) || 'Unclassified server initialization failure.';
-    })()
+    hasServiceRoleKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)
   });
 }
 
 export async function GET(req) {
   const url = new URL(req.url);
-  const marketCode = normalizeCountryCode(url.searchParams.get('country')) || normalizeCountryCode(req.headers.get('x-vercel-ip-country')) || normalizeCountryCode(req.headers.get('x-market-country'));
+  const marketCode = normalizeCountryCode(url.searchParams.get('country'))
+    || normalizeCountryCode(req.headers.get('x-vercel-ip-country'))
+    || normalizeCountryCode(req.headers.get('x-market-country'));
   if (!marketCode) {
     return NextResponse.json({ products: [], market_required: true }, {
       headers: { 'Cache-Control': 'private, no-store, max-age=0' }
     });
   }
 
+  const rawLimit = Number(url.searchParams.get('limit') || DEFAULT_PAGE_SIZE);
+  const limit = Number.isInteger(rawLimit) ? Math.min(Math.max(rawLimit, 1), MAX_PAGE_SIZE) : DEFAULT_PAGE_SIZE;
+  const query = String(url.searchParams.get('q') || '').trim().slice(0, 100) || null;
+  const category = String(url.searchParams.get('category') || '').trim().slice(0, 80) || null;
+  const beforeCreatedAt = url.searchParams.get('before_created_at');
+  const beforeId = url.searchParams.get('before_id');
+  if (Boolean(beforeCreatedAt) !== Boolean(beforeId)
+    || (beforeCreatedAt && !Number.isFinite(Date.parse(beforeCreatedAt)))
+    || (beforeId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(beforeId))) {
+    return NextResponse.json({ error: 'Invalid catalog page cursor.' }, { status: 400 });
+  }
+
   try {
-    // Use the server-only service role. The storefront RPC is not a public Data API.
     const db = adminDb();
-    const { data, error } = await db.rpc('get_verified_storefront_products', {
+    const { data, error } = await db.rpc('get_verified_storefront_products_page', {
       p_country_code: marketCode,
-      p_query: null,
-      p_limit: 1000
+      p_query: query,
+      p_category: category,
+      p_before_created_at: beforeCreatedAt,
+      p_before_id: beforeId,
+      p_limit: limit + 1
     });
     if (error) {
       logCatalogFailure('rpc', error, marketCode);
@@ -51,10 +59,27 @@ export async function GET(req) {
         headers: { 'Cache-Control': 'private, no-store, max-age=0' }
       });
     }
-    // Product availability is market-specific. Disable shared caching so one country's
-    // catalog can never be served to another market by an intermediary cache.
-    return NextResponse.json({ products: Array.isArray(data) ? data : [], market_code: marketCode }, {
-      headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
+
+    const rows = Array.isArray(data) ? data : [];
+    const hasMore = rows.length > limit;
+    const products = rows.slice(0, limit);
+    const last = products[products.length - 1];
+    const nextCursor = hasMore && last ? {
+      created_at: last.created_at || '1970-01-01T00:00:00.000Z',
+      id: last.id
+    } : null;
+
+    return NextResponse.json({
+      products,
+      market_code: marketCode,
+      page_size: limit,
+      has_more: hasMore,
+      next_cursor: nextCursor
+    }, {
+      headers: {
+        'Cache-Control': 'private, no-store, max-age=0',
+        'Vary': 'x-vercel-ip-country, x-market-country'
+      }
     });
   } catch (error) {
     logCatalogFailure('initialization', error, marketCode);
