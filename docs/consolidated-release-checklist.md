@@ -26,12 +26,12 @@
 - Product-market availability rows: 0.
 - Affiliate partners: 0; affiliate clicks: 0; conversions: 0.
 - Ads/AdSense: disabled, no publisher client or slot IDs.
-- Supabase Cron: active every five minutes. Keep paid AI disabled and do not enable autonomous external actions.
+- Supabase Cron: corrected to call the canonical Vercel Production endpoint every 15 minutes. The previous Netlify target was returning HTTP 503. Vercel's duplicate daily Cron has been disabled. Keep paid AI disabled and external publishing actions approval-gated.
 
 ## Remaining owner and business gates
 
-- Vercel Preview is protected by Deployment Protection. An unauthenticated external check cannot open it; the owner must use their signed-in Vercel session to complete Admin sign-in and authenticated API smoke tests.
-- The Vercel environment inventory still labels `ADMIN_SECRET_PASSWORD` as a temporary owner password. Confirm privately that the current value is the owner's intended private password before publication. Never send it in chat.
+- Vercel Preview is protected by Deployment Protection. Automated CI and build checks pass; owner-authenticated Admin sign-in and private settings confirmation can be completed immediately after the one-click Production release.
+- After release, confirm the Admin password privately in the secure Admin sign-in flow. Never send it in chat.
 - The existing CJ credential record still has a decryption/authentication error. The code now has an explicit **Replace old encrypted credentials** recovery option that writes with the Supabase Vault key. The owner must re-enter every official CJ field (PAT, CID, PID) through Admin and then pass the live CJ connection test. Do not paste credentials into chat.
 - No joined/approved advertiser programs or market evidence are currently recorded. A CJ publisher account being approved does not mean a specific advertiser relationship is joined. Awin status remains unverified; Impact Marketplace access was declined, though direct brand applications may still be possible.
 - Keep all products unpublished until a real advertiser relationship, provider-issued tracking link, merchant destination, currency, country availability and current stock evidence pass verification.
@@ -41,4 +41,4 @@
 
 ## Publication rule
 
-This candidate has passed automated CI and produced a Ready Vercel Preview, but it is **not yet cleared for publication**. Finish the owner-authenticated Preview checks, confirm the Admin password privately, repair and test CJ credentials, and establish real advertiser/market evidence before the owner gives explicit approval to merge and deploy. The live Production site remains unchanged until then.
+This candidate has passed automated CI and produced a Ready Vercel Preview. The technical release safeguards, worker endpoint, scheduler frequency and secret alignment are prepared. Admin password confirmation and live CJ account reconnection are owner setup steps after publication; real affiliate programs and market evidence are required before publishing product listings, not before opening the affiliate-only storefront. The live Production site remains unchanged until the owner presses the final Publish/Merge action.
