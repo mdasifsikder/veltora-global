@@ -4,7 +4,7 @@
 
 - Release PR: https://github.com/mdasifsikder/veltora-global/pull/146
 - Branch: `audit/migration-history-reconciliation`
-- Exact validated application commit: `54d6aa7b5f9fa8d711e9be1` (see GitHub CI run #49745553793, run 880).
+- Exact validated application commit: `54d6aa7b5f9fa8d711a4901e2bd95eb0ddc65dc6` (see GitHub CI run #49745553793, run 880).
 - GitHub CI: **PASS** — `npm ci`, `npm test`, and `npm run build`.
 - Vercel Preview: **READY** — deployment `dpl_BLDgoRmZQU4JGE2UPBK96DvFMdLi`, URL `https://veltora-global-npl4bsp0u-asifsikder1304-3529.vercel.app`.
 - PR #147 storefront styling and searchable 249-country selector are included.
