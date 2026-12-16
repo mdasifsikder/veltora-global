@@ -27,7 +27,7 @@ The previous CJ credential row is still marked `error` because its ciphertext wa
 
 - Rotate the Admin password if the previous value was temporary or exposed; never send it in chat.
 - Rotate the Gemini key before any future use because it appeared in earlier diagnostic output. Keep paid AI disabled.
-- The scheduled worker secret must remain consistent with Supabase Vault. Do not rotate it independently.
+- The scheduled worker secret must remain consistent with Supabase Vault. Do not rotate it independently. The GitHub recovery workflow is manual-dispatch only; Supabase Cron is the sole recurring scheduler.
 - Keep browser automation blocked until DNS, redirect, rebinding and private-network egress controls are in place.
 - Do not enable a network or mark it connected until its official provider authentication, publisher/property identity, advertiser relationship and tracking behavior pass.
 
