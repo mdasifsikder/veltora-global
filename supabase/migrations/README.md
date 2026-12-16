@@ -49,7 +49,7 @@ The connected Production project reports **35 applied migrations**. The exact ve
 - The old local-only baseline and compatibility copies remain under `supabase/migrations_archive/`; never run archived SQL.
 - The former pending Consumer Psychology seed `supabase/migrations_archive/legacy-unapplied-20261214100000_add_consumer_psychology_agent.sql` is archived because the equivalent seed was already applied in Production as `20261215151855_add_consumer_psychology_agent`.
 - One reviewed migration remains pending: `20261214120000_enforce_affiliate_only_product_mode.sql`. Production data was previously audited as 53 affiliate-mode rows, 0 dropshipping-mode rows, and 0 NULL mode rows. Do not apply the pending constraint until the exact release code is reviewed and the release rollout is authorized.
-- The worker scheduler migration `20261216075738_route_agent_worker_to_vercel.sql` has been applied and verified in Production. One reviewed migration remains pending: `20261214120000_enforce_affiliate_only_product_mode.sql`; do not apply it until the release code is approved.
+- The worker scheduler migration `20261216075738_route_agent_worker_to_vercel.sql` has been applied and verified in Production. One reviewed migration remains pending: `20261214120000_enforce_affiliate_only_product_mode.sql`; do not apply it until the release code is approved. Do not run further migrations or deploy Production without the owner's explicit approval.
 
 ## Affiliate-only catalog audit
 
