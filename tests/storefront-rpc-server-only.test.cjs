@@ -25,4 +25,6 @@ test('storefront RPC is invoker-only and executable only by the server service r
   assert.match(migration, /SECURITY INVOKER/i);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.get_verified_storefront_products\(text, text, integer\)[\s\S]*FROM PUBLIC, anon, authenticated/i);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_verified_storefront_products\(text, text, integer\)[\s\S]*TO service_role/i);
+  assert.match(pageMigration, /REVOKE ALL ON FUNCTION public\.get_verified_storefront_products_page[\s\S]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(pageMigration, /GRANT EXECUTE ON FUNCTION public\.get_verified_storefront_products_page[\s\S]*TO service_role/i);
 });
