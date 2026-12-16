@@ -52,7 +52,7 @@ The connected Production project reports **34 applied migrations**. The exact ve
 
 ## Affiliate-only catalog audit
 
-Production contains 53 total product rows, 53 affiliate mode, 0 dropshipping mode, 0 NULL mode, and 0 published products. Product-market availability, affiliate partner, click and conversion tables were previously read-only audited. No product has been made public by this reconciliation. Products must remain unpublished until a real approved affiliate relationship, independently verified tracking URL, current merchant evidence, country eligibility, currency and availability are recorded.
+Production contains 53 total rows, 53 affiliate mode, 0 dropshipping mode, 0 NULL mode, and 0 published products. Product-market availability, affiliate partner, click and conversion tables were previously read-only audited. No product has been made public by this reconciliation. Products must remain unpublished until a real approved affiliate relationship, independently verified tracking URL, current merchant evidence, country eligibility, currency and availability are recorded.
 
 ## Credential vault
 
