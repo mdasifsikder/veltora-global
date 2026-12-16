@@ -13,7 +13,7 @@
 
 ## Source and database reconciliation
 
-- All 34 migrations recorded in Production Supabase history are restored to the active repository migration directory with exact version/name pairs and SQL recovered from `supabase_migrations.schema_migrations`.
+- All 35 migrations recorded in Production Supabase history are restored to the active repository migration directory with exact version/name pairs and SQL recovered from `supabase_migrations.schema_migrations`.
 - The duplicate pending Consumer Psychology seed was archived because the equivalent seed is already applied in Production.
 - One reviewed migration remains pending: `20261214120000_enforce_affiliate_only_product_mode.sql`. It is intentionally not applied during preparation.
 - The public storefront uses the bounded keyset RPC through server-only `adminDb()`; the RPC is executable only by `service_role`.
