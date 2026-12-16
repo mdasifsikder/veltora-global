@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..');
 const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
 const worker = fs.readFileSync(path.join(root, 'app/api/agent-run/route.js'), 'utf8');
 const runtime = fs.readFileSync(path.join(root, 'docs/production-runtime-configuration.md'), 'utf8');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261216100000_route_agent_worker_to_vercel.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261216075738_route_agent_worker_to_vercel.sql'), 'utf8');
 
 test('Supabase is the only recurring worker scheduler and duplicate Vercel Cron is disabled', () => {
   assert.equal(vercel.crons, undefined);
