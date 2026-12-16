@@ -2,9 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { encryptAffiliateCredentials, decryptAffiliateCredentials } = await import('../lib/server-affiliate-credentials.js');
-
 test('affiliate credentials use the service-role Supabase Vault key for AES-256-GCM', async () => {
+  const { encryptAffiliateCredentials, decryptAffiliateCredentials } = await import('../lib/server-affiliate-credentials.js');
   const key = Buffer.alloc(32, 7).toString('base64');
   const calls = [];
   const db = { rpc: async name => { calls.push(name); return { data: key, error: null }; } };
@@ -16,6 +15,7 @@ test('affiliate credentials use the service-role Supabase Vault key for AES-256-
 });
 
 test('affiliate credential encryption fails closed when Supabase Vault is unavailable', async () => {
+  const { encryptAffiliateCredentials, decryptAffiliateCredentials } = await import('../lib/server-affiliate-credentials.js');
   const db = { rpc: async () => ({ data: null, error: new Error('RPC unavailable') }) };
   await assert.rejects(encryptAffiliateCredentials({ api_token: 'x' }, db), /unavailable from Supabase Vault/);
   await assert.rejects(decryptAffiliateCredentials('v1.a.b.c', db), /unavailable from Supabase Vault/);
