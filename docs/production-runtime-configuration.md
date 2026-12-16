@@ -11,7 +11,7 @@ Required Vercel server-side configuration:
 - `NEXT_PUBLIC_SITE_URL=https://veltora-global.vercel.app`
 - `ADMIN_SECRET_PASSWORD`
 - `ADMIN_SESSION_SECRET` (at least 32 characters)
-- `SUPABASE_CRON_SECRET` (must match the secret stored in Supabase Vault)
+- `SUPABASE_CRON_SECRET` (synchronized with `veltora_agent_worker_cron_secret` in Supabase Vault)
 
 Keep `ALLOW_PAID_AI=false`. A provider API key is not permission to incur paid usage. Ads remain disabled until a publisher account, client ID, slot IDs, consent and policy checks are verified.
 
@@ -27,7 +27,7 @@ The previous CJ credential row is still marked `error` because its ciphertext wa
 
 - Rotate the Admin password if the previous value was temporary or exposed; never send it in chat.
 - Rotate the Gemini key before any future use because it appeared in earlier diagnostic output. Keep paid AI disabled.
-- The scheduled worker secret must remain consistent with Supabase Vault. Do not rotate it independently. The GitHub recovery workflow is manual-dispatch only; Supabase Cron is the sole recurring scheduler.
+- The scheduled worker secret is synchronized between Vercel Production and Supabase Vault. The only recurring scheduler is Supabase Cron: it calls `https://veltora-global.vercel.app/api/agent-run` every 15 minutes. Vercel Cron is intentionally disabled to prevent duplicate worker runs. The GitHub recovery workflow is manual-dispatch only.
 - Keep browser automation blocked until DNS, redirect, rebinding and private-network egress controls are in place.
 - Do not enable a network or mark it connected until its official provider authentication, publisher/property identity, advertiser relationship and tracking behavior pass.
 
@@ -44,6 +44,7 @@ An empty catalog is intentional until real approved affiliate programs, provider
 ## Release and deployment
 
 - The current release candidate is PR #146 on `audit/migration-history-reconciliation`; it has not been merged or deployed to Production.
+- The production worker's stale Netlify URL and mismatched cron bearer secret are corrected in the coordinated release configuration. The Supabase Cron job now targets the Vercel Production endpoint on a 15-minute schedule; the next Production deployment picks up the synchronized Vercel secret.
 - Vercel Preview deployments are separate from Production. Preview protection may require the owner's Vercel session for authenticated smoke tests.
 - No Production deployment, pending database migration, product publication, ad activation or external social posting is authorized by this preparation.
 - Keep the affiliate-only model: seller checkout, payment, fulfilment and returns remain with the merchant; Veltora does not collect customer payments.
