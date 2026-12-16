@@ -11,7 +11,7 @@ Netlify is used only for pull-request Deploy Previews and its optional GeoIP pre
 - Runtime: Node.js 22
 - Production hosting: existing Vercel project
 - Preview fallback: Netlify Deploy Previews, when available
-- Supabase remains the database and its existing `pg_cron` job is the sole recurring worker scheduler.
+- Supabase remains the database and its `pg_cron` job is the sole recurring worker scheduler. It calls the Vercel Production `/api/agent-run` endpoint every 15 minutes. Vercel Cron is disabled to prevent duplicate execution.
 
 ## Free-plan operating limits
 
@@ -25,7 +25,7 @@ A ready Deploy Preview does not bypass this limit: validate the exact release ca
 2. Confirm the exact Vercel Preview deployment is Ready. Vercel Deployment Protection may require the owner's signed-in session for authenticated smoke tests.
 3. Verify Vercel runtime configuration without exposing values in logs or chat.
 4. Affiliate credential encryption is retrieved from Supabase Vault through the service-role-only RPC; `AFFILIATE_CREDENTIALS_ENCRYPTION_KEY` is not required as a runtime environment variable.
-5. Preserve the exact `SUPABASE_CRON_SECRET` value that matches Supabase Vault. Supabase Cron must continue to call the canonical Vercel `/api/agent-run` endpoint.
+5. Keep `SUPABASE_CRON_SECRET` synchronized with Supabase Vault. Supabase Cron calls the canonical Vercel `/api/agent-run` endpoint every 15 minutes; do not add a second Vercel Cron schedule.
 6. Verify Admin sign-in, protected Admin APIs, CJ API connectivity, country-specific storefront behavior, and affiliate click redirects.
 7. Apply only reviewed pending migrations during the coordinated release, then publish one Production deploy after the owner explicitly approves the exact tested candidate.
 
@@ -35,7 +35,7 @@ See `README.md`, `.env.example`, and `docs/production-runtime-configuration.md` 
 
 ## Known release blockers
 
-- The exact release candidate must pass CI and its Vercel Preview must be tested.
+- The exact release candidate must pass CI and its Vercel Preview must be Ready. Owner-authenticated checks can be completed after the first Production release without exposing credentials in chat.
 - The Admin password and Gemini API key must be rotated if the previous values were temporary or exposed. Keep paid AI disabled.
 - The old CJ encrypted credential row is unreadable under its previous key. The owner-only Admin replacement flow now encrypts new credentials using the Supabase Vault key; the owner must re-enter the complete official CJ fields and pass the provider connection test.
 - CJ advertiser relationship approval, tracking-link verification, and country availability are separate publication gates.
