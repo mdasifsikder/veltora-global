@@ -79,7 +79,7 @@ The PR #146 candidate has passed CI and the listed unauthenticated Preview smoke
 ### Repository and deployment state
 - Production remains on `main` at `51ed8bb67e0ae71a64e9be49297ba16b0a9c95c7`; this release candidate has not been merged or deployed.
 - PR #146 head `6ad5d6c166cdb8dfcf5ef118190ced021eb3b3ee` is still Draft. Its recorded GitHub Actions run #49285834222 passed `npm ci`, `npm test`, and `npm run build`.
-- PR #148 (catalog keyset pagination) and PR #147 (storefront visual refresh) remain separate Draft PRs against `main`. Their recorded CI runs #49331600887 and #49290008855 respectively passed all three build/test steps. They are not yet consolidated into PR #146; do not merge them independently or assume their changes are in the release candidate.
+- PR #147 storefront visual refresh and searchable-country UI are now integrated into PR #146 by commit `6a11dee8f6f51025b5d84ed1fed5f4fd9c196819`. The integrated release candidate passed `npm ci`, `npm test`, and `npm run build` in CI run #49741592815. PR #147 remains open as a historical duplicate and must not be merged independently. PR #148 catalog keyset pagination remains separate and is not yet integrated.
 - Current re-check of the Netlify Deploy Preview URLs for PR #146 and #148 returned HTTP 503. The Vercel PR #146 Preview is protected by Vercel login and could not be independently smoke-tested. Historical Preview pass results above are not a substitute for a fresh exact-candidate test.
 - Current Production checks for `/api/storefront-products?country=BD` and `?country=US` return empty product arrays with matching market codes. Do not reuse the stale 2026-12-14 claim that those two live endpoints currently return 503. GB, DE and JP were not rechecked in this pass.
 
@@ -91,7 +91,7 @@ The PR #146 candidate has passed CI and the listed unauthenticated Preview smoke
 - Agent worker cron remains active every five minutes. Five AI tasks are still `needs_approval`; 18 approval-request rows are `approved`. Reconcile task/request linkage before enabling autonomous execution.
 
 ### Release gate decisions
-- PR #146, #148 and #147 remain Draft. No Production merge, deploy, schema change, credential change, product publication, or ad activation was performed in this revalidation.
-- The release is not ready until the three code branches are reviewed and consolidated in a single tested release candidate, the final Preview is reachable and passes smoke tests, Admin sign-in and authenticated APIs are verified using the owner's secure session, credentials are repaired safely, and hosting credits/runtime secrets are confirmed.
+- PR #146 and #148 remain Draft; PR #147 remains a separate Draft whose storefront UI changes are now included in PR #146. No Production merge, deploy, schema change, credential change, product publication, or ad activation was performed in this revalidation.
+- The release is not ready until PR #148's catalog pagination is safely reconciled with the updated storefront, the final Preview is reachable and passes smoke tests, Admin sign-in and authenticated APIs are verified using the owner's secure session, credentials are repaired safely, and hosting credits/runtime secrets are confirmed.
 - Affiliate products must remain unpublished until real approved partner relationships, working tracking URLs, and current country-specific merchant/network evidence are available. Empty catalog is safer than fabricated listings.
 - Keep paid AI disabled, do not expose or request secrets in chat, and keep seller-owned checkout/payment as the only checkout model.
