@@ -4,9 +4,9 @@
 
 - Release PR: https://github.com/mdasifsikder/veltora-global/pull/146
 - Branch: `audit/migration-history-reconciliation`
-- Exact validated application commit: `54d6aa7b5f9fa8d711a4901e2bd95eb0ddc65dc6` (see GitHub CI run #49745553793, run 880).
-- GitHub CI: **PASS** — `npm ci`, `npm test`, and `npm run build`.
-- Vercel Preview: **READY** — deployment `dpl_BLDgoRmZQU4JGE2UPBK96DvFMdLi`, URL `https://veltora-global-npl4bsp0u-asifsikder1304-3529.vercel.app`.
+- Exact candidate SHA is the current head of PR #146; use only the `Veltora CI` result attached to that exact head.
+- GitHub CI must pass `npm ci`, `npm test`, and `npm run build` on the exact PR head; an older commit's green check is not sufficient.
+- The Vercel Preview must be **READY** for the exact PR head. Older Preview URLs are not proof for a newer commit.
 - PR #147 storefront styling and searchable 249-country selector are included.
 - PR #148 bounded catalog keyset pagination is included, with a category-aware cursor request and pagination suppressed while full-text server search is active.
 - No Production merge, deployment, product publication, advertising activation, or external social posting has been performed.
@@ -41,4 +41,4 @@
 
 ## Publication rule
 
-This candidate has passed automated CI and produced a Ready Vercel Preview. The technical release safeguards, worker endpoint, scheduler frequency and secret alignment are prepared. Admin password confirmation and live CJ account reconnection are owner setup steps after publication; real affiliate programs and market evidence are required before publishing product listings, not before opening the affiliate-only storefront. The live Production site remains unchanged until the owner presses the final Publish/Merge action.
+The release candidate is validated only when its exact PR head has a successful CI run and a Ready Vercel Preview. The technical release safeguards, worker endpoint, scheduler frequency and secret alignment are prepared. Admin password confirmation and live CJ account reconnection are owner setup steps after publication; real affiliate programs and market evidence are required before publishing product listings, not before opening the affiliate-only storefront. The live Production site remains unchanged until the owner presses the final Publish/Merge action.
