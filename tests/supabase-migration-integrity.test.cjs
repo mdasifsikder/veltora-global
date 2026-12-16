@@ -21,7 +21,7 @@ const productionAppliedVersions = [
   '20261215132542','20261215151855','20261216075738','20261216080338'
 ];
 
-test('active migration filenames exactly represent Production history plus reviewed pending migrations', () => {
+test('active migration filenames exactly represent Production history', () => {
   const expected = [
     ...productionAppliedVersions,
   ].sort();
@@ -75,12 +75,12 @@ test('affiliate-only database constraint is applied, explicit, and does not publ
   assert.doesNotMatch(migration, /UPDATE public\.products/i);
 });
 
-test('migration documentation records verified Production history and pending release gates', () => {
+test('migration documentation records verified Production history and applied release gates', () => {
   const readme = fs.readFileSync(path.join(migrationsDir, 'README.md'), 'utf8');
-  assert.match(readme, /35 applied migrations/);
+  assert.match(readme, /36 applied migrations/);
   assert.match(readme, /20261212135616/);
   assert.match(readme, /legacy-unapplied-20261214100000_add_consumer_psychology_agent\.sql/);
-  assert.match(readme, /20261214120000_enforce_affiliate_only_product_mode\.sql/);
+  assert.match(readme, /20261216080338_enforce_affiliate_only_product_mode\.sql/);
   assert.match(readme, /53 total rows, 53 affiliate mode/);
   assert.match(readme, /Do not run migrations or deploy Production/i);
 });
