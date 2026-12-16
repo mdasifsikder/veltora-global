@@ -48,7 +48,7 @@ The connected Production project reports **34 applied migrations**. The exact ve
 - The old local-only baseline and compatibility copies remain under `supabase/migrations_archive/`; never run archived SQL.
 - The former pending Consumer Psychology seed `supabase/migrations_archive/legacy-unapplied-20261214100000_add_consumer_psychology_agent.sql` is archived because the equivalent seed was already applied in Production as `20261215151855_add_consumer_psychology_agent`.
 - One reviewed migration remains pending: `20261214120000_enforce_affiliate_only_product_mode.sql`. Production data was previously audited as 53 affiliate-mode rows, 0 dropshipping-mode rows, and 0 NULL mode rows. Do not apply the pending constraint until the exact release code is reviewed and the release rollout is authorized.
-- Do not run `supabase db push`, apply pending migrations, or deploy Production as part of this preparation pass.
+- Do not run migrations or deploy Production as part of this preparation pass. In particular, do not run `supabase db push` or apply the pending affiliate-only constraint before the coordinated release.
 
 ## Affiliate-only catalog audit
 
