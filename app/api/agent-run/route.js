@@ -456,7 +456,7 @@ export async function POST(req){
      'Subject: Publisher partnership enquiry — Veltora Global',
      'Hello Partnerships Team,',
      'Veltora Global is an affiliate product-discovery website. We are interested in applying to your publisher or affiliate programme. Could you please share the official publisher application link and the requirements for publishers based in Bangladesh?',
-     'Website: https://veltora-global.netlify.app/',
+     'Website: https://veltora-global.vercel.app/',
      'Publisher: Asif Sikder',
      'Thank you,',
      'Veltora Global Partnerships',
@@ -598,7 +598,7 @@ export async function POST(req){
     const missingDescription=published.filter(p=>String(p.description||'').trim().length<80);
     const missingImage=published.filter(p=>!/^https:\/\//.test(p.image_url||''));
     const missingLink=published.filter(p=>!/^https:\/\//.test(p.affiliate_url||''));
-    const siteUrl=process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.netlify.app';
+    const siteUrl=process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app';
     const technical=await runTechnicalSeoAudit(siteUrl);
     status='completed';
     result=[
