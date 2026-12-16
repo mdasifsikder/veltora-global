@@ -2,6 +2,13 @@
 
 Veltora is an affiliate product-discovery website. Visitors browse selected products and are sent to the merchant's own product page through a verified affiliate link. The merchant owns checkout, payment processing, fulfilment, shipping, returns and customer support. Veltora does not take customer payments or create customer orders.
 
+## Live website addresses
+
+- **Vercel:** https://veltora-global.vercel.app — current production release.
+- **Netlify:** https://veltora-global.netlify.app — secondary deployment / backup target.
+
+Both addresses belong to this project. They must be kept on the same approved release before they are described as synchronized; do not publish an unverified or incomplete release to either address.
+
 ## Local development
 
 1. Install Node.js 22 (the CI and Netlify build runtime).
