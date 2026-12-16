@@ -16,8 +16,8 @@ test('Supabase is the only recurring worker scheduler and duplicate Vercel Cron 
   assert.match(runtime, /every 15 minutes/);
 });
 
-test('agent worker processes at most one queued task per 15-minute run', () => {
-  assert.match(worker, /\.order\('created_at',\{ascending:true\}\)\.limit\(1\)/);
+test('agent worker processes up to three queued tasks per 15-minute run', () => {
+  assert.match(worker, /\.order\('created_at',\{ascending:true\}\)\.limit\(3\)/);
 });
 
 test('agent worker rejects unauthenticated requests before opening the database', () => {
