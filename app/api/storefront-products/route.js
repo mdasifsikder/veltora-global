@@ -77,7 +77,7 @@ export async function GET(req) {
       next_cursor: nextCursor
     }, {
       headers: {
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        'Cache-Control': 'private, no-store, max-age=0',
         'Vary': 'x-vercel-ip-country, x-market-country'
       }
     });
