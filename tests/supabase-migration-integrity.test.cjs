@@ -16,13 +16,14 @@ const productionAppliedVersions = [
   '20261208063648','20261208063932','20261208070107','20261208070937',
   '20261208073617','20261208073635','20261208090030','20261208132142',
   '20261208132431','20261208132653','20261210071933','20261212134512',
-  '20261212135616','20261213100851'
+  '20261212135616','20261213100851','20261214150230','20261214161734',
+  '20261214162500','20261214173913','20261214200858','20261215115900',
+  '20261215132542','20261215151855'
 ];
 
 test('active migration filenames exactly represent Production history plus reviewed pending migrations', () => {
   const expected = [
     ...productionAppliedVersions,
-    '20261214100000', // pending Consumer Psychology Agent seed
     '20261214120000'  // pending affiliate-only product mode constraint
   ].sort();
   assert.deepEqual(versions, expected);
@@ -77,7 +78,7 @@ test('affiliate-only database migration is pending, explicit, and does not publi
 
 test('migration documentation records verified Production history and pending release gates', () => {
   const readme = fs.readFileSync(path.join(migrationsDir, 'README.md'), 'utf8');
-  assert.match(readme, /26 applied migrations/);
+  assert.match(readme, /34 applied migrations/);
   assert.match(readme, /20261212135616/);
   assert.match(readme, /20261214100000_add_consumer_psychology_agent\.sql/);
   assert.match(readme, /20261214120000_enforce_affiliate_only_product_mode\.sql/);
