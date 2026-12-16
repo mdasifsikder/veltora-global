@@ -39,7 +39,7 @@ Read-only Production audit:
 - 0 affiliate partners, 0 clicks and 0 conversions.
 - AdSense remains disabled.
 
-The public catalog uses bounded keyset pagination (48 rows by default, 100 maximum) and a 60-second CDN cache with stale-while-revalidate to reduce Supabase reads under visitor traffic. Errors and market-required responses are never cached. An empty catalog is intentional until real approved affiliate programs, provider-issued tracking links, current country-specific availability evidence, price/currency and seller terms are verified. Do not invent products, approvals, stock or revenue.
+The public catalog uses bounded keyset pagination (48 rows by default, 100 maximum). Shared caching is intentionally disabled because results are country-specific; this prevents cross-market data leakage. Requests remain bounded to limit database work. An empty catalog is intentional until real approved affiliate programs, provider-issued tracking links, current country-specific availability evidence, price/currency and seller terms are verified. Do not invent products, approvals, stock or revenue.
 
 ## Release and deployment
 
