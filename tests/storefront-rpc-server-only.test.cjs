@@ -15,7 +15,6 @@ test('public storefront routes invoke the catalog RPC only with the server-side 
     assert.match(source, /import \{ adminDb \} from ['"]\.\.\/\.\.\/\.\.\/lib\/server-admin['"]/);
     assert.match(source, /const db = adminDb\(\)/);
     assert.doesNotMatch(source, /from ['"]\.\.\/\.\.\/\.\.\/lib\/supabase['"]/);
-    assert.doesNotMatch(source, /from ['"]\.\.\/\.\.\/\.\.\/lib\/supabase['"]/);
   }
   assert.match(storefront, /db\.rpc\(['"]get_verified_storefront_products_page['"]/);
   assert.match(search, /db\.rpc\(['"]get_verified_storefront_products['"]/);
