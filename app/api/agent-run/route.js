@@ -347,7 +347,7 @@ export async function POST(req){
    const control=settings.get(job.id);
    if(!control?.enabled||control.integration_status!=='ready')continue;
    const {data:recent,error:recentError}=await db.from('ai_tasks')
-    .select('id').eq('agent_name',job.id).in('status',['queued','running','completed']).gte('created_at',dailyCutoff).limit(1);
+    .select('id').eq('agent_name',job.id).in('status',['queued','running','completed','failed','needs_approval']).gte('created_at',dailyCutoff).limit(1);
    if(recentError)throw recentError;
    if(recent?.length)continue;
    const {error:insertError}=await db.from('ai_tasks').insert({
