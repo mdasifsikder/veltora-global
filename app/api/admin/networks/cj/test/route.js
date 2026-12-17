@@ -46,7 +46,7 @@ export async function POST() {
         connection_status: 'error', last_tested_at: testedAt, last_error: propertyCheck.message, updated_at: testedAt
       }).eq('network_account_id', accountId);
       if (statusError) return fail('CJ promotional property verification failed, and Veltora could not save the test status.', 500);
-      return fail(propertyCheck.message, propertyCheck.status === 'verification_failed' ? 502 : 409);
+      return fail(propertyCheck.message, propertyCheck.status === 'authentication_failed' ? 401 : (propertyCheck.status === 'verification_failed' ? 502 : 409));
     }
 
     // Publisher accounts must use productFeeds; shoppingProductFeeds is the advertiser-side query.
