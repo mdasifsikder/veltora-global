@@ -159,7 +159,7 @@ export async function POST() {
       validUrl = isAcceptableHttpsUrl(clickUrl);
       const price = Number(product?.price?.amount);
       return advertiser && product.id && product.title?.trim() && validUrl && Number.isFinite(price) && price > 0;
-    }).slice(0, 25);
+    });
 
     let imported = 0;
     let refreshed = 0;
