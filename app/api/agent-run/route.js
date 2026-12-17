@@ -15,6 +15,8 @@ const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
+import catalogUpsert from '../../../lib/catalog-upsert.cjs';
+const { upsertAffiliateProductDraft } = catalogUpsert;
 const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
 
@@ -217,7 +219,7 @@ async function syncJoinedCjDrafts(db){
   productResult.query_mode=productQueryMode;
  }
  const byId=new Map(selected.map(a=>[a.id,a]));
- let imported=0,skipped=0,imagesSaved=0;const skipReasons={advertiser_not_in_selected_joined_active:0,missing_product_id:0,missing_title:0,invalid_tracking_url:0,invalid_price:0,duplicate_product:0};const linkDiagnostics={link_code_null:0,click_url_missing:0,non_https_click_url:0,https_click_url:0};
+ let imported=0,skipped=0,imagesSaved=0,refreshed=0;const skipReasons={advertiser_not_in_selected_joined_active:0,missing_product_id:0,missing_title:0,invalid_tracking_url:0,invalid_price:0,duplicate_product:0};const linkDiagnostics={link_code_null:0,click_url_missing:0,non_https_click_url:0,https_click_url:0};
  for(const product of productResult.resultList.slice(0,100)){
   const advertiser=byId.get(String(product.advertiserId||''));
   const linkCode=product?.linkCode;
@@ -250,20 +252,20 @@ async function syncJoinedCjDrafts(db){
    network_catalog_id:String(product.catalogId||''),currency:String(product.price.currency||'USD').toUpperCase(),
    disclosure:'As an affiliate, Veltora Global may earn a commission from qualifying purchases.'
   };
-  const {data:rows,error:upsertError}=await db.from('products').upsert(item,{onConflict:'affiliate_network,network_advertiser_id,network_product_id',ignoreDuplicates:true}).select('id');
-  if(upsertError)throw new Error('CJ draft import failed safely: '+upsertError.message);
-  if(rows?.length){imported++;if(item.image_url)imagesSaved++;}else{skipped++;skipReasons.duplicate_product++;}
+  const write=await upsertAffiliateProductDraft(db,item);
+  if(write.inserted){imported++;if(item.image_url)imagesSaved++;}
+  else{refreshed++;skipped++;if(write.updated)skipReasons.duplicate_product++;}
  }
- return {status:imported>0?'synced':'no_valid_products_imported',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
+ return {status:imported>0?'synced':(refreshed>0?'refreshed':'no_valid_products_imported'),joined_advertisers:advertisers.length,advertisers_checked:selected.length,
    promotional_property:promotionalPropertySummary,advertiser_samples:selected.map(a=>({id:a.id,name:a.name,category:a.category,three_month_epc:a.epc})),product_query_mode:productResult.query_mode||'joined_partner_filter',
    tracking_link_diagnostics:linkDiagnostics,
    sample_tracking_link_states:productResult.resultList.slice(0,5).map(p=>({advertiser_id:String(p.advertiserId||''),title:String(p.title||'').slice(0,100),link_code_returned:p?.linkCode!=null,click_url_present:Boolean(String(p?.linkCode?.clickUrl||'').trim())})),
-  products_returned:productResult.resultList.length,imported,skipped,skip_reasons:skipReasons,
+  products_returned:productResult.resultList.length,imported,refreshed,skipped,skip_reasons:skipReasons,
   image_ready:productResult.resultList.filter(p=>isAcceptableHttpsUrl(String(p?.imageLink||''))).length,
   published:0,drafts:imported,images_saved:imagesSaved,
-  message:imported>0
-   ? 'Imported '+imported+' real product draft(s) from joined and active CJ programmes. Skipped '+skipped+' candidate(s); exact skip reasons are included. Drafts remain unpublished pending owner review.'
-   : 'IMPORT BLOCKED: CJ returned '+productResult.resultList.length+' candidate(s), but none passed validation or were newly inserted. Exact skip reasons are included. No products were published.'};
+  message:imported>0||refreshed>0
+   ? 'CJ catalog sync completed: '+imported+' new draft(s) inserted and '+refreshed+' existing product record(s) refreshed. '+skipped+' candidate(s) were already present or skipped; exact skip reasons are included. Existing publication and tracking-verification state was preserved; new drafts remain unpublished.'
+   : 'IMPORT BLOCKED: CJ returned '+productResult.resultList.length+' candidate(s), but none passed validation. Exact skip reasons are included. No products were published.'};
 }
 
 function makeFallback(products,clicks){

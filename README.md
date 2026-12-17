@@ -18,7 +18,7 @@ Both addresses belong to this project. They must be kept on the same approved re
 
 ## Production configuration
 
-The canonical production host is Netlify: `https://veltora-global.vercel.app`. Set production variables in Netlify > Site configuration > Environment variables.
+The canonical production host is Vercel: `https://veltora-global.vercel.app`. Set production variables in the Vercel project’s Environment Variables. Netlify is a secondary deployment target and must not be described as canonical unless the owner explicitly changes the production-domain decision.
 
 Required variables:
 - `NEXT_PUBLIC_SUPABASE_URL`: Supabase project URL.

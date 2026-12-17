@@ -5,6 +5,8 @@ import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../
 import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
 import { verifyCjPromotionalProperty } from '../../../../../../lib/cj-promotional-property.cjs';
 import safeUrl from '../../../../../../lib/safe-public-url.cjs';
+import catalogUpsert from '../../../../../../lib/catalog-upsert.cjs';
+const { upsertAffiliateProductDraft } = catalogUpsert;
 const { isAcceptableHttpsUrl } = safeUrl;
 
 export const runtime = 'nodejs';
@@ -160,6 +162,7 @@ export async function POST() {
     }).slice(0, 25);
 
     let imported = 0;
+    let refreshed = 0;
     let withImages = 0;
     let skipped = Math.max(0, productResult.resultList.length - candidates.length);
     const importedTitles = [];
@@ -200,16 +203,13 @@ export async function POST() {
         currency: String(product.price.currency || 'USD').toUpperCase(),
         disclosure: 'As an affiliate, Veltora Global may earn a commission from qualifying purchases.'
       };
-      const { data: insertedRows, error: insertError } = await db.from('products').upsert(payload, {
-        onConflict: 'affiliate_network,network_advertiser_id,network_product_id',
-        ignoreDuplicates: true
-      }).select('id');
-      if (insertError) throw new Error('Product import stopped safely: ' + insertError.message);
-      if (insertedRows?.length) {
+      const write = await upsertAffiliateProductDraft(db, payload);
+      if (write.inserted) {
         imported += 1;
         if (payload.image_url) withImages += 1;
         importedTitles.push(payload.title);
       } else {
+        refreshed += 1;
         skipped += 1;
       }
     }
@@ -221,12 +221,13 @@ export async function POST() {
       verification_method: 'CJ joined advertiser lookup',
       products_returned: productResult.resultList.length,
       imported,
+      refreshed,
       skipped,
       published: 0,
       drafts: imported,
       with_images: withImages,
       sample_titles: importedTitles.slice(0, 10),
-      message: 'Only products returned for joined, active CJ advertiser relationships with HTTPS CJ-generated click URLs and valid prices were imported. Every imported product remains an unpublished draft until the owner reviews and explicitly publishes it. Commission rates are never invented.'
+      message: 'CJ catalog sync completed. New drafts inserted: ' + imported + '; existing records refreshed: ' + refreshed + '. Existing publication state, tracking URL and verification status were preserved. New products remain unpublished. Commission rates are never invented.'
     });
   } catch (error) {
     const message = String(error?.message || 'CJ product import failed.');
