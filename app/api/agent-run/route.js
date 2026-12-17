@@ -264,7 +264,7 @@ async function syncJoinedCjDrafts(db){
   image_ready:productResult.resultList.filter(p=>isAcceptableHttpsUrl(String(p?.imageLink||''))).length,
   published:0,drafts:imported,images_saved:imagesSaved,
   message:imported>0||refreshed>0
-   ? 'CJ catalog sync completed: '+imported+' new draft(s) inserted and '+refreshed+' existing product record(s) refreshed. '+skipped+' candidate(s) were already present or skipped; exact skip reasons are included. Existing publication and tracking-verification state was preserved; new drafts remain unpublished.'
+   ? 'CJ catalog sync completed: '+imported+' new draft(s) inserted and '+refreshed+' existing product record(s) refreshed. '+skipped+' candidate(s) were already present or skipped; exact skip reasons are included. Existing publication and tracking-verification state was preserved; new drafts remain unpublished. Drafts remain unpublished pending owner review.'
    : 'IMPORT BLOCKED: CJ returned '+productResult.resultList.length+' candidate(s), but none passed validation. Exact skip reasons are included. No products were published.'};
 }
 
@@ -349,7 +349,7 @@ export async function POST(req){
    const control=settings.get(job.id);
    if(!control?.enabled||control.integration_status!=='ready')continue;
    const {data:recent,error:recentError}=await db.from('ai_tasks')
-    .select('id').eq('agent_name',job.id).in('status',['queued','running','completed','failed','needs_approval']).gte('created_at',dailyCutoff).limit(1);
+    .select('id').eq('agent_name',job.id).in('status',['queued','running','completed']).gte('created_at',dailyCutoff).limit(1);
    if(recentError)throw recentError;
    if(recent?.length)continue;
    const {error:insertError}=await db.from('ai_tasks').insert({

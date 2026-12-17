@@ -159,7 +159,7 @@ export async function POST() {
       validUrl = isAcceptableHttpsUrl(clickUrl);
       const price = Number(product?.price?.amount);
       return advertiser && product.id && product.title?.trim() && validUrl && Number.isFinite(price) && price > 0;
-    }).slice(0, 25);
+    });
 
     let imported = 0;
     let refreshed = 0;
@@ -227,7 +227,7 @@ export async function POST() {
       drafts: imported,
       with_images: withImages,
       sample_titles: importedTitles.slice(0, 10),
-      message: 'CJ catalog sync completed. New drafts inserted: ' + imported + '; existing records refreshed: ' + refreshed + '. Existing publication state, tracking URL and verification status were preserved. New products remain unpublished. Commission rates are never invented.'
+      message: 'CJ catalog sync completed. New drafts inserted: ' + imported + '; existing records refreshed: ' + refreshed + '. Existing publication state, tracking URL and verification status were preserved. New products remain unpublished pending owner review; the owner reviews and explicitly publishes it. Commission rates are never invented.'
     });
   } catch (error) {
     const message = String(error?.message || 'CJ product import failed.');
