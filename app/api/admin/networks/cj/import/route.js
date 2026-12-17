@@ -5,6 +5,8 @@ import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../
 import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
 import { verifyCjPromotionalProperty } from '../../../../../../lib/cj-promotional-property.cjs';
 import safeUrl from '../../../../../../lib/safe-public-url.cjs';
+import catalogUpsert from '../../../../../../lib/catalog-upsert.cjs';
+const { upsertAffiliateProductDraft } = catalogUpsert;
 const { isAcceptableHttpsUrl } = safeUrl;
 
 export const runtime = 'nodejs';
@@ -200,12 +202,8 @@ export async function POST() {
         currency: String(product.price.currency || 'USD').toUpperCase(),
         disclosure: 'As an affiliate, Veltora Global may earn a commission from qualifying purchases.'
       };
-      const { data: insertedRows, error: insertError } = await db.from('products').upsert(payload, {
-        onConflict: 'affiliate_network,network_advertiser_id,network_product_id',
-        ignoreDuplicates: true
-      }).select('id');
-      if (insertError) throw new Error('Product import stopped safely: ' + insertError.message);
-      if (insertedRows?.length) {
+      const write = await upsertAffiliateProductDraft(db, payload);
+      if (write.inserted) {
         imported += 1;
         if (payload.image_url) withImages += 1;
         importedTitles.push(payload.title);
