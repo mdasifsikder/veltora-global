@@ -16,7 +16,9 @@ import agentRouting from '../../../lib/agent-routing.cjs';
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import catalogUpsert from '../../../lib/catalog-upsert.cjs';
+import publicationGate from '../../../lib/product-publication-gate.cjs';
 const { upsertAffiliateProductDraft } = catalogUpsert;
+const { resolveVerifiedLinkTimestamp, hasCurrentMarketEvidence } = publicationGate;
 const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
 
@@ -338,7 +340,7 @@ export async function POST(req){
    {id:'content-agent',title:'Daily Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
    {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'International daily growth review: prepare global and country-specific SEO, localization and organic campaign drafts from verified published product facts and measured clicks. Use country-specific shipping/availability only when a provider or merchant source verifies it; otherwise label the market UNVERIFIED and do not claim the product ships there. Do not publish or spend money.'},
    {id:'consumer-psychology-agent',title:'Daily Ethical Consumer Psychology & Platform Creative Review',command:'Consumer psychology and platform marketing review: analyze verified published product facts and measured click data; distinguish observed evidence from audience hypotheses; create ethical, platform-specific draft strategies for Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search. Focus on clarity, trust, comparison and user needs. Never profile sensitive traits, exploit vulnerabilities, fabricate social proof or use deceptive urgency. Draft only; do not publish, message users or spend money.'},
-   {id:'product-quality-agent',title:'Daily Product Link & Country Availability Verification',command:'Product quality audit: check every product for HTTPS affiliate link format, provider verification timestamp, required product facts, and country availability evidence freshness. Read-only; do not publish or alter records.'},
+   {id:'product-quality-agent',title:'Daily Product Link & Country Availability Verification',command:'Automatic product publishing: review unpublished drafts and publish only those that pass every server-side gate: approved network source, exact provider-verified tracking URL with a current trusted verification timestamp, complete factual product details and image, affiliate disclosure, and fresh country-specific merchant availability evidence. Publish eligible products without waiting for owner approval; keep every ineligible product as draft and report exact blockers. Never invent evidence or weaken the gate.'},
    {id:'affiliate-auditor',title:'Daily Affiliate Destination Audit',command:'Affiliate link audit: inspect product affiliate destinations and identify missing or invalid HTTPS links. Read-only; do not alter product records.'},
    {id:'catalog-manager',title:'Daily Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
    {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
@@ -477,36 +479,59 @@ export async function POST(req){
     status='completed';result=lines.join('\n');
    }else if(agentId==='product-quality-agent'){
     agent='product-quality-agent';
-    const [productResult,marketResult]=await Promise.all([
-     db.from('products').select('id,title,description,category,image_url,affiliate_url,affiliate_network,link_verified_at,is_published').limit(2000),
-     db.from('product_market_availability').select('product_id,country_code,availability_status,evidence_url,evidence_type,verified_at,expires_at,stock_status,stock_checked_at,stock_expires_at').limit(5000)
+    const [productResult,marketResult,networkResult]=await Promise.all([
+     db.from('products').select('id,title,description,category,image_url,affiliate_url,affiliate_network,partner_name,disclosure,link_verified_at,is_published').limit(2000),
+     db.from('product_market_availability').select('product_id,country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,verified_at,expires_at').limit(5000),
+     db.from('affiliate_network_accounts').select('network_key,status,enabled')
     ]);
     if(productResult.error)throw productResult.error;
     if(marketResult.error)throw marketResult.error;
-    const products=productResult.data||[],markets=marketResult.data||[];
-    const now=Date.now(),freshnessDays=30,cutoff=now-freshnessDays*24*60*60*1000;
-    const validHttps=p=>/^https:\/\//i.test(String(p.affiliate_url||''));
-    const missingLink=products.filter(p=>!validHttps(p));
-    const unverifiedLink=products.filter(p=>validHttps(p)&&!p.link_verified_at);
-    const missingFacts=products.filter(p=>!String(p.title||'').trim()||!String(p.description||'').trim()||!String(p.category||'').trim()||!/^https:\/\//i.test(String(p.image_url||'')));
-    const staleLink=products.filter(p=>p.link_verified_at&&new Date(p.link_verified_at).getTime()<cutoff);
+    if(networkResult.error)throw networkResult.error;
+    const products=productResult.data||[],markets=marketResult.data||[],networks=networkResult.data||[];
+    const approvedNetworks=new Set(networks.filter(n=>n.status==='approved'&&n.enabled===true).map(n=>String(n.network_key||'').toLowerCase()));
     const byProduct=new Map();
     for(const row of markets){const list=byProduct.get(row.product_id)||[];list.push(row);byProduct.set(row.product_id,list);}
-    const verifiedMarket=row=>row.verified_at&&new Date(row.verified_at).getTime()>=cutoff&&(!row.expires_at||new Date(row.expires_at).getTime()>now)&&/^https:\/\//i.test(String(row.evidence_url||''));
-    const productsWithFreshMarket=products.filter(p=>(byProduct.get(p.id)||[]).some(verifiedMarket));
-    const staleMarketRows=markets.filter(row=>!verifiedMarket(row));
-    const published=products.filter(p=>p.is_published===true);
+    const drafts=products.filter(p=>p.is_published!==true);
+    const eligible=[];
+    const blockers={invalid_or_unapproved_network:0,invalid_tracking_url:0,unverified_or_stale_tracking_link:0,incomplete_product_facts:0,missing_affiliate_disclosure:0,missing_current_market_evidence:0};
+    for(const p of drafts){
+     const network=String(p.affiliate_network||'').toLowerCase();
+     const approved=approvedNetworks.has(network);
+     const validUrl=isAcceptableHttpsUrl(String(p.affiliate_url||''));
+     const verifiedAt=resolveVerifiedLinkTimestamp(p,p.affiliate_url);
+     const facts=Boolean(String(p.title||'').trim()&&String(p.description||'').trim().length>=40&&String(p.category||'').trim()&&isAcceptableHttpsUrl(String(p.image_url||''))&&String(p.partner_name||'').trim());
+     const disclosure=/affiliate|commission/i.test(String(p.disclosure||''));
+     const market=hasCurrentMarketEvidence(byProduct.get(p.id)||[]);
+     let pass=true;
+     if(!approved){blockers.invalid_or_unapproved_network++;pass=false;}
+     if(!validUrl){blockers.invalid_tracking_url++;pass=false;}
+     if(!verifiedAt){blockers.unverified_or_stale_tracking_link++;pass=false;}
+     if(!facts){blockers.incomplete_product_facts++;pass=false;}
+     if(!disclosure){blockers.missing_affiliate_disclosure++;pass=false;}
+     if(!market){blockers.missing_current_market_evidence++;pass=false;}
+     if(pass)eligible.push(p);
+    }
+    let autoPublished=0;
+    for(const p of eligible){
+     const {data,error}=await db.from('products').update({is_published:true})
+      .eq('id',p.id).eq('is_published',false)
+      .eq('affiliate_url',p.affiliate_url).eq('link_verified_at',p.link_verified_at)
+      .select('id').maybeSingle();
+     if(error)throw error;
+     if(data)autoPublished++;
+    }
+    const alreadyPublished=products.filter(p=>p.is_published===true).length;
     status='completed';
     result=[
-     'PRODUCT LINK & COUNTRY AVAILABILITY QUALITY AUDIT — READ ONLY',
-     'Products checked: '+products.length+'. Published: '+published.length+'.',
-     'Missing/non-HTTPS affiliate destinations: '+missingLink.length+'. HTTPS destinations without provider verification timestamp: '+unverifiedLink.length+'. Link verification older than '+freshnessDays+' days: '+staleLink.length+'.',
-     'Incomplete product facts (title, description, category or HTTPS image): '+missingFacts.length+'.',
-     'Country availability rows checked: '+markets.length+'. Products with at least one fresh, unexpired HTTPS evidence record: '+productsWithFreshMarket.length+'. Missing/stale/expired/unsupported evidence rows: '+staleMarketRows.length+'.',
-     'Publication gate: do not recommend publication unless the provider-issued tracking link and destination are verified, product facts are complete, and country-specific merchant evidence is current.',
-     'Important: this audit checks stored evidence and timestamps only. It does not claim a live merchant checkout, stock level or delivery promise was tested.',
-     'No product, affiliate link, availability, publication or network records were changed.'
-    ].join('\n');
+     'AUTOMATIC PRODUCT PUBLICATION AGENT — SERVER-SIDE VALIDATION',
+     'Drafts reviewed: '+drafts.length+'.',
+     'Automatically published after all checks passed: '+autoPublished+'.',
+     'Already published: '+alreadyPublished+'.',
+     'Drafts held back: '+Math.max(0,drafts.length-autoPublished)+'.',
+     'Blocker counts (a product may have more than one): '+JSON.stringify(blockers)+'.',
+     'Publication requires an enabled, approved affiliate network; acceptable HTTPS provider tracking URL; an existing trusted timestamp for that exact URL; complete product facts and HTTPS image; affiliate disclosure; and current country-specific merchant evidence.',
+     'No verification timestamp, market evidence, product fact or affiliate approval was fabricated. Ineligible products remain unpublished.'
+    ].join('\\n');
    }else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
     const {data:products,error:e}=await db.from('products').select('id,title,affiliate_url,is_published').limit(1000);if(e)throw e;
