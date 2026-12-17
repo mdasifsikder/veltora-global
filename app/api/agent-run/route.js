@@ -435,22 +435,39 @@ export async function POST(req){
     ]);
     const failed=[networkResult,productResult,clickResult].find(x=>x.error);
     if(failed)throw failed.error;
-    let cjProspectSnapshot=null;
-    let cjProspectReadError='';
-    try {
-     cjProspectSnapshot=await listCjAdvertiserProspects(db,500);
-    } catch(error) {
-     cjProspectReadError=String(error?.message||'CJ prospect data could not be read.').slice(0,220);
-    }
+    let cjProspectSnapshot=null,cjProspectReadError='';
+    try{cjProspectSnapshot=await listCjAdvertiserProspects(db,500);}
+    catch(error){cjProspectReadError=String(error?.message||'CJ prospect data could not be read.').slice(0,220);}
     const cjProspectLines=buildCjProspectSummary(cjProspectSnapshot,8);
     const networks=networkResult.data||[];
     const approved=networks.filter(n=>n.status==='approved'&&n.enabled===true);
     const pending=networks.filter(n=>n.status==='applied');
     const products=productResult.data||[];
     const published=products.filter(p=>p.is_published===true&&String(p.affiliate_url||'').startsWith('https://'));
+    // Official publisher/affiliate landing pages only. This is public research,
+    // not an application, login, or claim of publisher approval.
+    const officialPrograms=[
+     {name:'Awin',url:'https://www.awin.com/gb/faqs',signup:'https://ui.awin.com/publisher-signup/en/awin/',note:'Publisher signup is available; Awin says publishers can promote international programmes, but individual advertiser terms may restrict publisher location.'},
+     {name:'CJ Affiliate',url:'https://www.cj.com/support',signup:'https://www.cj.com/join',note:'CJ states publisher signup is free and requires an active website with a valid complete URL. Advertiser access follows account creation and programme approval.'},
+     {name:'impact.com',url:'https://impact.com/partners/affiliate-partners/',signup:'https://app.impact.com/signup/none/create-new-mediapartner-account-flow.ihtml',note:'impact.com states affiliate partner signup is free; publishers connect media properties and apply to individual brand programmes. Marketplace eligibility is not guaranteed.'},
+     {name:'Rakuten Advertising',url:'https://pubhelp.rakutenadvertising.com/hc/en-us/articles/360060314292-Requirements-for-New-Publishers',signup:'https://rakutenadvertising.com/',note:'Rakuten requires online-presence details, tax information, a valid mailing address, and acceptance of policies/disclosures; publisher account signup is free.'}
+    ];
+    const sourceChecks=await Promise.all(officialPrograms.map(async item=>{
+     try{
+      const response=await fetch(item.url,{method:'GET',redirect:'follow',signal:AbortSignal.timeout(12000),cache:'no-store',headers:{'user-agent':'VeltoraGlobalPartnerResearch/1.0','accept':'text/html,application/xhtml+xml'}});
+      const html=await response.text();
+      const title=String(html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]||'').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim().slice(0,160);
+      return {...item,http_status:response.status,reachable:response.ok,final_url:response.url,page_title:title||'Title unavailable'};
+     }catch(error){return {...item,reachable:false,http_status:null,page_title:'Fetch unavailable',fetch_error:String(error?.message||'request failed').slice(0,120)};}
+    }));
     const lines=[
-     'AFFILIATE PARTNER RECRUITMENT PLAN — LOCAL DATABASE REVIEW',
-     'Research sources: Veltora network records, tracked clicks, product catalogue and saved CJ Advertiser Lookup prospects. No advertiser applications are submitted by this report.',
+     'AFFILIATE NETWORK RESEARCH — LIVE OFFICIAL PUBLISHER SOURCES',
+     'This agent checked public official network pages at run time and compared them with Veltora account records. It does not log in, submit applications, accept terms, or claim approval.',
+     'Official programme pages checked: '+sourceChecks.length+'. Reachable now: '+sourceChecks.filter(x=>x.reachable).length+'.',
+     ...sourceChecks.map(x=>'\\n'+x.name+' — '+(x.reachable?'OFFICIAL PAGE REACHABLE (HTTP '+x.http_status+')':'PAGE CHECK UNAVAILABLE')+'\\nPublisher/signup entry: '+x.signup+'\\nOfficial source: '+x.url+'\\nPage title: '+x.page_title+'\\nRequirements/notes: '+x.note),
+     '',
+     'BANGLADESH ELIGIBILITY: Not confirmed by these public landing pages. Each network and each advertiser must confirm Bangladesh publisher residence, audience geography, tax/payment onboarding, and promotional-property acceptance before application or promotion.',
+     'Veltora website property to disclose: https://veltora-global.vercel.app/',
      'Network accounts recorded: '+networks.length+'. Approved and enabled: '+approved.length+'. Applications marked submitted: '+pending.length+'.',
      'Published products with HTTPS affiliate destinations: '+published.length+'. Total products: '+products.length+'.',
      'Tracked outbound clicks in the last 7 days: '+(clickResult.count||0)+'.',
@@ -458,25 +475,16 @@ export async function POST(req){
      ...cjProspectLines,
      cjProspectReadError?'CJ prospect read warning: '+cjProspectReadError:'CJ prospect data read: successful.',
      '',
-     'PRIORITY ACTIONS',
-     approved.length?'1. Verify provider credentials and tracking-link generation for: '+approved.map(n=>n.display_name).join(', ')+'.':'1. Secure at least one real affiliate approval through the network or an official merchant publisher portal; do not represent a prospect as approved.',
-     pending.length?'2. Follow up on submitted applications: '+pending.map(n=>n.display_name).join(', ')+'.':'2. Apply only through official network or brand publisher portals; record the actual submitted status after you submit.',
-     published.length?'3. Audit the existing published catalog and confirm every link is a valid network-issued tracking link.':'3. Do not publish products yet. First obtain a genuine approved partner relationship and a working tracking URL.',
-     '4. After approval, add the publisher ID and provider-issued API/feed credentials through Multi-Network Control. Never paste secrets into task commands.',
-     '5. Import only real products from the approved merchant feed/API, then manually review facts, pricing and destination before publishing.',
-     '',
-     'BRAND INTRODUCTION DRAFT — OWNER REVIEW REQUIRED',
-     'Subject: Publisher partnership enquiry — Veltora Global',
-     'Hello Partnerships Team,',
-     'Veltora Global is an affiliate product-discovery website. We are interested in applying to your publisher or affiliate programme. Could you please share the official publisher application link and the requirements for publishers based in Bangladesh?',
-     'Website: https://veltora-global.vercel.app/',
-     'Publisher: Asif Sikder',
-     'Thank you,',
-     'Veltora Global Partnerships',
+     'NEXT EXECUTION RULES',
+     '1. Prioritise official publisher account onboarding and direct brand programmes that accept the publisher’s actual country and promotional property.',
+     '2. Never submit an application, accept legal terms, provide tax/bank details, or represent a network as approved without the account owner and provider confirmation.',
+     '3. After genuine approval, connect provider-issued credentials in the secure Admin vault; then the matching network adapter must verify the exact promotional property and fetch paginated product data.',
+     '4. Import only provider-issued tracking URLs and sourced product facts. Keep products unpublished until the existing strict link, disclosure, and country-availability checks pass.',
+     '5. Do not describe a reachable signup page as an approval, an API integration, or a working product feed.',
      '',
      'SAFETY: No brand was contacted, no application was submitted, no account status or product data was changed, and no approval or commission is claimed.'
     ];
-    status='completed';result=lines.join('\n');
+    status='completed';result=lines.join('\\n');
    }else if(agentId==='product-quality-agent'){
     agent='product-quality-agent';
     const [productResult,marketResult,networkResult]=await Promise.all([
