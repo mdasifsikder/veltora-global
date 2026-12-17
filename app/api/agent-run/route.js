@@ -111,8 +111,8 @@ async function syncJoinedCjDrafts(db){
  const {data:saved,error:savedError}=await db.from('affiliate_network_credentials')
   .select('encrypted_payload,connection_status').eq('network_account_id',account.id).maybeSingle();
  if(savedError)throw savedError;
- if(!saved?.encrypted_payload||saved.connection_status!=='connected')
-  return {status:'not_connected',message:'CJ credentials are not connected in the secure vault.'};
+ if(!saved?.encrypted_payload)
+  return {status:'not_connected',message:'No encrypted CJ credentials are saved in the secure vault.'};
  const credentials=await decryptAffiliateCredentials(saved.encrypted_payload, db);
  const pat=String(credentials.api_token||'').trim();
  const cid=String(credentials.company_id||'').trim();
@@ -128,6 +128,11 @@ async function syncJoinedCjDrafts(db){
   if(credentialUpdateError)throw new Error('CJ confirmed Veltora website PID but encrypted credential correction failed.');
  }
  const effectivePid=String(propertyCheck.property.id);
+ const verifiedAt=new Date().toISOString();
+ const {error:verifiedStatusError}=await db.from('affiliate_network_credentials').update({
+  connection_status:'connected',last_tested_at:verifiedAt,last_error:'',updated_at:verifiedAt
+ }).eq('network_account_id',account.id);
+ if(verifiedStatusError)throw new Error('CJ API verified the publisher property, but Veltora could not save the connected status.');
  const promotionalPropertySummary={id:String(propertyCheck.property.id),name:String(propertyCheck.property.name||''),website_url:String(propertyCheck.property.website_url||'')};
  let advertisers=[];
  let productResult=null;
