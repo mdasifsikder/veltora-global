@@ -5,10 +5,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '..', 'app/api/agent-run/route.js'), 'utf8');
 
-test('CJ import verifies the active publisher PID before product link generation', () => {
-  assert.match(source, /promotionalProperties\(publisherId:/);
-  assert.match(source, /pid_not_active_for_publisher/);
-  assert.match(source, /No product tracking links were generated or imported/);
+test('scheduled CJ import verifies the active publisher PID before advertiser lookup or product link generation', () => {
+  assert.match(source, /import \{ verifyCjPromotionalProperty \} from ['"]\.\.\/\.\.\/\.\.\/lib\/cj-promotional-property\.cjs['"]/);
+  assert.match(source, /verifyCjPromotionalProperty\(\{publisherId:cid,propertyId:pid,token:pat\}\)/);
+  assert.match(source, /if\(!propertyCheck\.ok\)/);
+  const verifyAt = source.indexOf('verifyCjPromotionalProperty({');
+  const advertiserLookupAt = source.indexOf('advertiser-lookup');
+  const productQueryAt = source.indexOf('shoppingProducts(companyId:');
+  assert.ok(verifyAt >= 0 && advertiserLookupAt > verifyAt && productQueryAt > verifyAt);
 });
 
 test('CJ import reports whether the provider returned a usable PID click URL', () => {
