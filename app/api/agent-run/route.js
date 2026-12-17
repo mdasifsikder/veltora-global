@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { decryptAffiliateCredentials } from '../../../lib/server-affiliate-credentials';
+import { decryptAffiliateCredentials, encryptAffiliateCredentials } from '../../../lib/server-affiliate-credentials';
 import { cookies } from 'next/headers';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
@@ -8,6 +8,7 @@ import { buildCjProspectSummary } from '../../../lib/cj-prospect-report.cjs';
 import optionalProviderTask from '../../../lib/optional-provider-task.cjs';
 const { runOptionalProviderTask } = optionalProviderTask;
 import { syncCjCommissions } from '../../../lib/server-cj-commissions';
+import { verifyCjPromotionalProperty } from '../../../lib/cj-promotional-property.cjs';
 import retryPolicy from '../../../lib/agent-retry-policy.cjs';
 import geminiRouting from '../../../lib/gemini-model.cjs';
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
@@ -118,21 +119,16 @@ async function syncJoinedCjDrafts(db){
  const pid=String(credentials.promotional_property_id||'').trim();
  if(!pat||!/^\d+$/.test(cid)||!/^\d+$/.test(pid))
   return {status:'invalid_credentials',message:'CJ PAT, CID or PID is missing or invalid.'};
- const propertyQuery='{ promotionalProperties(publisherId: "'+cid+'", status: ACTIVE, limit: 100, offset: 0) { resultList { id publisherId name status propertyTypeDetails { type ... on PromotionalPropertyWebsiteDetails { websiteUrl } } } } }';
- const propertyResponse=await fetch('https://accounts.api.cj.com/graphql',{
-  method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/json',Accept:'application/json'},
-  body:JSON.stringify({query:propertyQuery}),signal:AbortSignal.timeout(20000),cache:'no-store'
- });
- const propertyPayload=await propertyResponse.json().catch(()=>({}));
- const propertyList=propertyPayload?.data?.promotionalProperties?.resultList||[];
- if(!propertyResponse.ok||propertyPayload.errors?.length||!Array.isArray(propertyPayload?.data?.promotionalProperties?.resultList))
-  return {status:'pid_verification_failed',message:'CJ could not verify the supplied promotional property ID against this publisher account. No products were imported.'};
- const promotionalProperty=propertyList.find(item=>String(item.id)===pid&&String(item.publisherId)===cid&&String(item.status||'').toUpperCase()==='ACTIVE');
- if(!promotionalProperty)
-  return {status:'pid_not_active_for_publisher',promotional_property_id:pid,
-   active_properties:propertyList.slice(0,20).map(item=>({id:String(item.id),publisher_id:String(item.publisherId||''),name:String(item.name||''),status:String(item.status||''),website_url:String(item.propertyTypeDetails?.websiteUrl||'')})),
-   message:'The supplied PID was not found among this publisher account’s active CJ promotional properties. No product tracking links were generated or imported. Select the active Veltora website property PID in Secure API / Feed Setup.'};
- const promotionalPropertySummary={id:String(promotionalProperty.id),name:String(promotionalProperty.name||''),website_url:String(promotionalProperty.propertyTypeDetails?.websiteUrl||'')};
+ const propertyCheck=await verifyCjPromotionalProperty({publisherId:cid,propertyId:pid,token:pat});
+ if(!propertyCheck.ok)return {status:propertyCheck.status,joined_advertisers:0,imported:0,skipped:0,active_properties:propertyCheck.active_properties||[],message:propertyCheck.message};
+ if(propertyCheck.auto_corrected&&propertyCheck.property?.id){
+  const corrected={...credentials,promotional_property_id:propertyCheck.property.id};
+  const encrypted=await encryptAffiliateCredentials(corrected,db);
+  const {error:credentialUpdateError}=await db.from('affiliate_network_credentials').update({encrypted_payload:encrypted,updated_at:new Date().toISOString()}).eq('network_account_id',account.id);
+  if(credentialUpdateError)throw new Error('CJ confirmed Veltora website PID but encrypted credential correction failed.');
+ }
+ const effectivePid=String(propertyCheck.property.id);
+ const promotionalPropertySummary={id:String(propertyCheck.property.id),name:String(propertyCheck.property.name||''),website_url:String(propertyCheck.property.website_url||'')};
  let advertisers=[];
  let productResult=null;
  try{
@@ -181,12 +177,12 @@ async function syncJoinedCjDrafts(db){
   // Prefer CJ's explicit Shopping product resolver. The generic products resolver
   // returned product metadata but a null linkCode for every candidate in the
   // previous production run. Keep the documented generic resolver as fallback.
-  const query='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink } } }';
+  const query='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }';
   let response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:query,signal:AbortSignal.timeout(25000),cache:'no-store'});
   let payload=await response.json().catch(()=>({}));
   let productQueryMode='joined_shopping_products';
   if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList)){
-   const genericQuery='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } ... on Shopping { imageLink } } } }';
+   const genericQuery='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } ... on Shopping { imageLink } } } }';
    response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:genericQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
    payload=await response.json().catch(()=>({}));
    productQueryMode='joined_products_fallback';
@@ -195,7 +191,7 @@ async function syncJoinedCjDrafts(db){
    throw new Error('CJ Product Feed API could not return joined advertiser products through Shopping or generic product search.');
   productResult=payload.data.products;
   if(productResult.resultList.length>0&&productResult.resultList.every(p=>!String(p?.linkCode?.clickUrl||'').trim())){
-   const fallbackQuery='{ products: shoppingProducts(companyId: "'+cid+'", limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+pid+'") { clickUrl } imageLink } } }';
+   const fallbackQuery='{ products: shoppingProducts(companyId: "'+cid+'", limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }';
    const fallbackResponse=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:fallbackQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
    const fallbackPayload=await fallbackResponse.json().catch(()=>({}));
    if(fallbackResponse.ok&&!fallbackPayload.errors&&Array.isArray(fallbackPayload.data?.products?.resultList)){
@@ -323,6 +319,7 @@ export async function POST(req){
   // The worker only executes capabilities implemented below; external account actions remain gated.
   const dailyJobs=[
    {id:'market-research',title:'Daily Partner & Network Readiness Review',command:'Affiliate partner recruitment planner: review global network account statuses, new advertiser prospects from all available markets, partner readiness and catalog opportunities. Prepare factual next-step recommendations and outreach drafts. Do not contact brands or submit applications.'},
+   {id:'catalog-ingestion-agent',title:'Daily Affiliate Network Product Ingestion',command:'Run the real provider catalog ingestion workflow: verify every saved network connection, import products only from approved and joined advertiser programs with provider-issued tracking links, deduplicate products, save source evidence and images, and create drafts only. Report exact provider errors and missing owner-only credentials; do not ask for values already saved. Never publish products automatically.'},
    {id:'product-research',title:'Daily Product Opportunity & Quality Review',command:'Execute the connected CJ workflow: discover new non-joined advertiser prospects across the worldwide CJ catalogue, sync joined and active advertiser product feeds, save provider-issued HTTPS tracking links and images, and create unpublished drafts only. Check whether country-by-country merchant delivery eligibility, local price/currency and destination evidence are available; mark missing evidence as UNVERIFIED. Never infer shipping eligibility from advertiser headquarters, advertiser country or feed currency. Report discoveries, imports, drafts, verified markets, unknown markets and skipped counts. Never publish automatically.'},
    {id:'seo-agent',title:'Daily SEO Catalog Audit',command:'SEO audit: review published product metadata, descriptions, images and affiliate destination readiness. Provide actionable recommendations; do not change records.'},
    {id:'content-agent',title:'Daily Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
@@ -369,7 +366,7 @@ export async function POST(req){
    activeTaskId=task.id;activeAttemptCount=attemptCount;activeMaxAttempts=maxAttempts;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
-   const configuredAgentIds=new Set(['market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','ceo-orchestrator']);
+   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','ceo-orchestrator']);
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
    const agentId=agentRouting.resolveAgentId(task.agent_name,command,{mentionsSocialPlatform,requestsSocialAccount,configuredAgentIds});
@@ -581,8 +578,8 @@ export async function POST(req){
      'Priority: obtain a genuine approved affiliate relationship, verify provider-issued tracking and country-specific availability, publish only eligible products, then grow qualified organic traffic.',
      'No records or settings were changed by this CEO summary.'
     ].join('\n');
-   }else if(agentId==='product-research'){
-    agent='product-research';
+   }else if(agentId==='product-research'||agentId==='catalog-ingestion-agent'){
+    agent=agentId;
     const cjAttempt=await runOptionalProviderTask(()=>syncJoinedCjDrafts(db));
     const cjSync=cjAttempt.ok
      ?cjAttempt.result
