@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { decryptAffiliateCredentials } from '../../../../../../lib/server-affiliate-credentials';
+import { decryptAffiliateCredentials, encryptAffiliateCredentials } from '../../../../../../lib/server-affiliate-credentials';
 import { cookies } from 'next/headers';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../../../lib/server-admin';
 import { syncAffiliateNetworkConnection } from '../../../../../../lib/server-affiliate-network';
