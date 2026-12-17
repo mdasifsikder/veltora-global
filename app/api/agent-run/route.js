@@ -532,7 +532,7 @@ export async function POST(req){
      'Blocker counts (a product may have more than one): '+JSON.stringify(blockers)+'.',
      'Publication requires an enabled, approved affiliate network; acceptable HTTPS provider tracking URL; an existing trusted timestamp for that exact URL; complete product facts and HTTPS image; affiliate disclosure; and current country-specific merchant evidence.',
      'No verification timestamp, market evidence, product fact or affiliate approval was fabricated. Ineligible products remain unpublished.'
-    ].join('\\n');
+    ].join('\n');
    }else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
     const {data:products,error:e}=await db.from('products').select('id,title,affiliate_url,is_published').limit(1000);if(e)throw e;
