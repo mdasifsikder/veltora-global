@@ -120,7 +120,13 @@ async function syncJoinedCjDrafts(db){
  if(!pat||!/^\d+$/.test(cid)||!/^\d+$/.test(pid))
   return {status:'invalid_credentials',message:'CJ PAT, CID or PID is missing or invalid.'};
  const propertyCheck=await verifyCjPromotionalProperty({publisherId:cid,propertyId:pid,token:pat});
- if(!propertyCheck.ok)return {status:propertyCheck.status,joined_advertisers:0,imported:0,skipped:0,active_properties:propertyCheck.active_properties||[],message:propertyCheck.message};
+ if(!propertyCheck.ok){
+  const failedAt=new Date().toISOString();
+  await db.from('affiliate_network_credentials').update({
+   connection_status:'error',last_tested_at:failedAt,last_error:String(propertyCheck.message||'CJ verification failed.').slice(0,240),updated_at:failedAt
+  }).eq('network_account_id',account.id);
+  return {status:propertyCheck.status,joined_advertisers:0,imported:0,skipped:0,active_properties:propertyCheck.active_properties||[],message:propertyCheck.message};
+ }
  if(propertyCheck.auto_corrected&&propertyCheck.property?.id){
   const corrected={...credentials,promotional_property_id:propertyCheck.property.id};
   const encrypted=await encryptAffiliateCredentials(corrected,db);
