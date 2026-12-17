@@ -37,9 +37,9 @@ test('duplicate refresh excludes publication and tracking verification state', (
   assert.equal(Object.hasOwn(refresh, 'link_verified_at'), false);
 });
 
-test('catalog identity rejects incomplete provider IDs', () => {
+test('catalog identity rejects incomplete provider IDs', async () => {
   const { upsertAffiliateProductDraft } = require('../lib/catalog-upsert.cjs');
-  assert.throws(() => upsertAffiliateProductDraft({}, {
+  await assert.rejects(() => upsertAffiliateProductDraft({}, {
     affiliate_network: 'CJ Affiliate',
     network_advertiser_id: '123',
     network_product_id: ''
