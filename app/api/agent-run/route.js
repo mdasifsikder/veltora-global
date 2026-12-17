@@ -456,7 +456,7 @@ export async function POST(req){
      try{
       const response=await fetch(item.url,{method:'GET',redirect:'follow',signal:AbortSignal.timeout(12000),cache:'no-store',headers:{'user-agent':'VeltoraGlobalPartnerResearch/1.0','accept':'text/html,application/xhtml+xml'}});
       const html=await response.text();
-      const title=String(html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]||'').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim().slice(0,160);
+      const title=String(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,160);
       return {...item,http_status:response.status,reachable:response.ok,final_url:response.url,page_title:title||'Title unavailable'};
      }catch(error){return {...item,reachable:false,http_status:null,page_title:'Fetch unavailable',fetch_error:String(error?.message||'request failed').slice(0,120)};}
     }));
@@ -464,7 +464,7 @@ export async function POST(req){
      'AFFILIATE NETWORK RESEARCH — LIVE OFFICIAL PUBLISHER SOURCES',
      'This agent checked public official network pages at run time and compared them with Veltora account records. It does not log in, submit applications, accept terms, or claim approval.',
      'Official programme pages checked: '+sourceChecks.length+'. Reachable now: '+sourceChecks.filter(x=>x.reachable).length+'.',
-     ...sourceChecks.map(x=>'\\n'+x.name+' — '+(x.reachable?'OFFICIAL PAGE REACHABLE (HTTP '+x.http_status+')':'PAGE CHECK UNAVAILABLE')+'\\nPublisher/signup entry: '+x.signup+'\\nOfficial source: '+x.url+'\\nPage title: '+x.page_title+'\\nRequirements/notes: '+x.note),
+     ...sourceChecks.map(x=>'\n'+x.name+' — '+(x.reachable?'OFFICIAL PAGE REACHABLE (HTTP '+x.http_status+')':'PAGE CHECK UNAVAILABLE')+'\nPublisher/signup entry: '+x.signup+'\nOfficial source: '+x.url+'\nPage title: '+x.page_title+'\nRequirements/notes: '+x.note),
      '',
      'BANGLADESH ELIGIBILITY: Not confirmed by these public landing pages. Each network and each advertiser must confirm Bangladesh publisher residence, audience geography, tax/payment onboarding, and promotional-property acceptance before application or promotion.',
      'Veltora website property to disclose: https://veltora-global.vercel.app/',
@@ -484,7 +484,7 @@ export async function POST(req){
      '',
      'SAFETY: No brand was contacted, no application was submitted, no account status or product data was changed, and no approval or commission is claimed.'
     ];
-    status='completed';result=lines.join('\\n');
+    status='completed';result=lines.join('\n');
    }else if(agentId==='product-quality-agent'){
     agent='product-quality-agent';
     const [productResult,marketResult,networkResult]=await Promise.all([
