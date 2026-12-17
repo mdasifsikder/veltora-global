@@ -105,6 +105,35 @@ function cjXmlValue(block,tag){
   .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
   .replace(/&quot;/g,'"').replace(/&apos;/g,"'").trim();
 }
+async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100}){
+ const all=[],seen=new Set();let totalCount=0,pages=0,offset=1;
+ for(let page=0;page<maxPages;page++){
+  const response=await fetch('https://ads.api.cj.com/query',{
+   method:'POST',
+   headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},
+   body:buildQuery(offset,pageSize),
+   signal:AbortSignal.timeout(25000),cache:'no-store'
+  });
+  const payload=await response.json().catch(()=>({}));
+  const result=payload?.data?.products;
+  if(!response.ok||payload.errors?.length||!Array.isArray(result?.resultList)){
+   const detail=(payload.errors||[]).map(x=>String(x.message||'')).filter(Boolean).join('; ').slice(0,220);
+   return {ok:false,error:'CJ product search failed'+(detail?': '+detail: ' (HTTP '+response.status+').'),products:[],totalCount,pages};
+  }
+  const rows=result.resultList;
+  totalCount=Math.max(totalCount,Number(result.totalCount||0));
+  pages++;
+  for(const row of rows){
+   const key=[row.advertiserId,row.id].map(x=>String(x||'')).join(':');
+   if(!row.id||seen.has(key))continue;
+   seen.add(key);all.push(row);
+  }
+  if(rows.length<pageSize||all.length>=totalCount)break;
+  offset+=pageSize;
+ }
+ return {ok:true,products:all,totalCount,pages,truncated:totalCount>all.length};
+}
+
 async function syncJoinedCjDrafts(db){
  const {data:account,error:accountError}=await db.from('affiliate_network_accounts')
   .select('id,status,enabled').eq('network_key','cj').maybeSingle();
@@ -192,28 +221,23 @@ async function syncJoinedCjDrafts(db){
   // Prefer CJ's explicit Shopping product resolver. The generic products resolver
   // returned product metadata but a null linkCode for every candidate in the
   // previous production run. Keep the documented generic resolver as fallback.
-  const query='{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }';
-  let response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:query,signal:AbortSignal.timeout(25000),cache:'no-store'});
-  let payload=await response.json().catch(()=>({}));
+  const shoppingPages=await fetchCjProductPages({pat,buildQuery:(offset,limit)=>'{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], offset: '+offset+', limit: '+limit+') { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }'});
   let productQueryMode='joined_shopping_products';
-  if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList)){
-   const genericQuery='{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } ... on Shopping { imageLink } } } }';
-   response=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:genericQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
-   payload=await response.json().catch(()=>({}));
-   productQueryMode='joined_products_fallback';
+  let selectedPageResult=shoppingPages;
+  if(!shoppingPages.ok){
+   const genericPages=await fetchCjProductPages({pat,buildQuery:(offset,limit)=>'{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], offset: '+offset+', limit: '+limit+') { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } ... on Shopping { imageLink } } } }'});
+   selectedPageResult=genericPages;productQueryMode='joined_products_fallback';
   }
-  if(!response.ok||payload.errors?.length||!Array.isArray(payload.data?.products?.resultList))
-   throw new Error('CJ Product Feed API could not return joined advertiser products through Shopping or generic product search.');
-  productResult=payload.data.products;
+  if(!selectedPageResult.ok)
+   throw new Error('CJ Product Feed API could not return joined advertiser products through Shopping or generic product search. '+String(selectedPageResult.error||''));
+  productResult={totalCount:selectedPageResult.totalCount,count:selectedPageResult.products.length,resultList:selectedPageResult.products,pages_fetched:selectedPageResult.pages,truncated:selectedPageResult.truncated};
   if(productResult.resultList.length>0&&productResult.resultList.every(p=>!String(p?.linkCode?.clickUrl||'').trim())){
-   const fallbackQuery='{ products: shoppingProducts(companyId: "'+cid+'", limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }';
-   const fallbackResponse=await fetch('https://ads.api.cj.com/query',{method:'POST',headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},body:fallbackQuery,signal:AbortSignal.timeout(25000),cache:'no-store'});
-   const fallbackPayload=await fallbackResponse.json().catch(()=>({}));
-   if(fallbackResponse.ok&&!fallbackPayload.errors&&Array.isArray(fallbackPayload.data?.products?.resultList)){
+   const fallbackPages=await fetchCjProductPages({pat,buildQuery:(offset,limit)=>'{ products: shoppingProducts(companyId: "'+cid+'", offset: '+offset+', limit: '+limit+') { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }'});
+   if(fallbackPages.ok){
     const joinedIds=new Set(selected.map(a=>a.id));
-    const joinedFallback=(fallbackPayload.data.products.resultList||[]).filter(p=>joinedIds.has(String(p.advertiserId||'')));
+    const joinedFallback=fallbackPages.products.filter(p=>joinedIds.has(String(p.advertiserId||'')));
     if(joinedFallback.some(p=>String(p?.linkCode?.clickUrl||'').trim())){
-     productResult={...fallbackPayload.data.products,resultList:joinedFallback};
+     productResult={totalCount:fallbackPages.totalCount,count:joinedFallback.length,resultList:joinedFallback,pages_fetched:fallbackPages.pages,truncated:fallbackPages.truncated};
      productQueryMode='company_id_fallback_with_joined_filter';
     }
    }
@@ -222,7 +246,7 @@ async function syncJoinedCjDrafts(db){
  }
  const byId=new Map(selected.map(a=>[a.id,a]));
  let imported=0,skipped=0,imagesSaved=0,refreshed=0;const skipReasons={advertiser_not_in_selected_joined_active:0,missing_product_id:0,missing_title:0,invalid_tracking_url:0,invalid_price:0,duplicate_product:0};const linkDiagnostics={link_code_null:0,click_url_missing:0,non_https_click_url:0,https_click_url:0};
- for(const product of productResult.resultList.slice(0,100)){
+ for(const product of productResult.resultList){
   const advertiser=byId.get(String(product.advertiserId||''));
   const linkCode=product?.linkCode;
    const clickUrl=String(linkCode?.clickUrl||'').trim();
@@ -262,11 +286,11 @@ async function syncJoinedCjDrafts(db){
    promotional_property:promotionalPropertySummary,advertiser_samples:selected.map(a=>({id:a.id,name:a.name,category:a.category,three_month_epc:a.epc})),product_query_mode:productResult.query_mode||'joined_partner_filter',
    tracking_link_diagnostics:linkDiagnostics,
    sample_tracking_link_states:productResult.resultList.slice(0,5).map(p=>({advertiser_id:String(p.advertiserId||''),title:String(p.title||'').slice(0,100),link_code_returned:p?.linkCode!=null,click_url_present:Boolean(String(p?.linkCode?.clickUrl||'').trim())})),
-  products_returned:productResult.resultList.length,imported,refreshed,skipped,skip_reasons:skipReasons,
+  products_returned:productResult.resultList.length,total_products_reported:Number(productResult.totalCount||productResult.resultList.length),pages_fetched:Number(productResult.pages_fetched||1),pagination_truncated:productResult.truncated===true,imported,refreshed,skipped,skip_reasons:skipReasons,
   image_ready:productResult.resultList.filter(p=>isAcceptableHttpsUrl(String(p?.imageLink||''))).length,
   published:0,drafts:imported,images_saved:imagesSaved,
   message:imported>0||refreshed>0
-   ? 'CJ catalog sync completed: '+imported+' new draft(s) inserted and '+refreshed+' existing product record(s) refreshed. '+skipped+' candidate(s) were already present or skipped; exact skip reasons are included. Existing publication and tracking-verification state was preserved; new drafts remain unpublished. Drafts remain unpublished pending owner review.'
+   ? 'CJ catalog sync completed: '+imported+' new draft(s) inserted and '+refreshed+' existing product record(s) refreshed across '+Number(productResult.pages_fetched||1)+' page(s). '+(productResult.truncated?'The safe per-run page cap was reached; additional records remain for the next scheduled sync. ':'')+skipped+' candidate(s) were already present or skipped; exact skip reasons are included. Existing publication and tracking-verification state was preserved; new drafts remain unpublished.'
    : 'IMPORT BLOCKED: CJ returned '+productResult.resultList.length+' candidate(s), but none passed validation. Exact skip reasons are included. No products were published.'};
 }
 
