@@ -608,7 +608,7 @@ export async function POST(req){
     const approved=networks.filter(n=>n.status==='approved'&&n.enabled===true);
     const published=products.filter(p=>p.is_published===true);
     const gaps=products.filter(p=>!p.description||!p.image_url||!p.category||!/^https:\/\//.test(p.affiliate_url||''));
-    status='completed';
+    status=['authentication_failed','verification_failed','invalid_credentials','error','unavailable'].includes(cjSync.status)?'failed':'completed';
     result=[
      'PRODUCT RESEARCH REPORT — EXISTING VELTORA DATA ONLY',
      'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
