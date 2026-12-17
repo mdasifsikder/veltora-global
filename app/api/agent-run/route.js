@@ -488,14 +488,15 @@ export async function POST(req){
     if(marketResult.error)throw marketResult.error;
     if(networkResult.error)throw networkResult.error;
     const products=productResult.data||[],markets=marketResult.data||[],networks=networkResult.data||[];
-    const approvedNetworks=new Set(networks.filter(n=>n.status==='approved'&&n.enabled===true).map(n=>String(n.network_key||'').toLowerCase()));
+    const normalizeNetworkKey=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/affiliate$/,'');
+    const approvedNetworks=new Set(networks.filter(n=>n.status==='approved'&&n.enabled===true).map(n=>normalizeNetworkKey(n.network_key)));
     const byProduct=new Map();
     for(const row of markets){const list=byProduct.get(row.product_id)||[];list.push(row);byProduct.set(row.product_id,list);}
     const drafts=products.filter(p=>p.is_published!==true);
     const eligible=[];
     const blockers={invalid_or_unapproved_network:0,invalid_tracking_url:0,unverified_or_stale_tracking_link:0,incomplete_product_facts:0,missing_affiliate_disclosure:0,missing_current_market_evidence:0};
     for(const p of drafts){
-     const network=String(p.affiliate_network||'').toLowerCase();
+     const network=normalizeNetworkKey(p.affiliate_network);
      const approved=approvedNetworks.has(network);
      const validUrl=isAcceptableHttpsUrl(String(p.affiliate_url||''));
      const verifiedAt=resolveVerifiedLinkTimestamp(p,p.affiliate_url);
