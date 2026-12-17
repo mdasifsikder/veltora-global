@@ -15,6 +15,8 @@ const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
+import catalogUpsert from '../../../lib/catalog-upsert.cjs';
+const { upsertAffiliateProductDraft } = catalogUpsert;
 const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
 
@@ -250,9 +252,9 @@ async function syncJoinedCjDrafts(db){
    network_catalog_id:String(product.catalogId||''),currency:String(product.price.currency||'USD').toUpperCase(),
    disclosure:'As an affiliate, Veltora Global may earn a commission from qualifying purchases.'
   };
-  const {data:rows,error:upsertError}=await db.from('products').upsert(item,{onConflict:'affiliate_network,network_advertiser_id,network_product_id',ignoreDuplicates:true}).select('id');
-  if(upsertError)throw new Error('CJ draft import failed safely: '+upsertError.message);
-  if(rows?.length){imported++;if(item.image_url)imagesSaved++;}else{skipped++;skipReasons.duplicate_product++;}
+  const write=await upsertAffiliateProductDraft(db,item);
+  if(write.inserted){imported++;if(item.image_url)imagesSaved++;}
+  else{skipped++;if(write.updated)skipReasons.duplicate_product++;}
  }
  return {status:imported>0?'synced':'no_valid_products_imported',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
    promotional_property:promotionalPropertySummary,advertiser_samples:selected.map(a=>({id:a.id,name:a.name,category:a.category,three_month_epc:a.epc})),product_query_mode:productResult.query_mode||'joined_partner_filter',
