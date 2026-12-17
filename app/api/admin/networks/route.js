@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { adminCookieName, verifyAdminSession, adminDb } from '../../../../lib/server-admin';
+import networkRegistry from '../../../../lib/affiliate-network-registry.cjs';
+const { getNetworkRuntime } = networkRegistry;
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -16,10 +18,18 @@ async function getDb() {
 export async function GET() {
   const { db, response } = await getDb();
   if (response) return response;
-  const { data, error } = await db.from('affiliate_network_accounts')
-    .select('*').order('display_name', { ascending: true });
+  const [{ data, error }, { data: credentials, error: credentialError }] = await Promise.all([
+    db.from('affiliate_network_accounts').select('*').order('display_name', { ascending: true }),
+    db.from('affiliate_network_credentials').select('network_account_id,connection_status')
+  ]);
   if (error) return fail(error.message, 500);
-  return NextResponse.json({ networks: data || [] });
+  if (credentialError) return fail(credentialError.message, 500);
+  const credentialByAccount = new Map((credentials || []).map(row => [row.network_account_id, row]));
+  const networks = (data || []).map(account => ({
+    ...account,
+    adapter_runtime: getNetworkRuntime(account, credentialByAccount.get(account.id))
+  }));
+  return NextResponse.json({ networks });
 }
 
 export async function POST(req) {
