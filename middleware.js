@@ -6,11 +6,13 @@ function normalizePanelPath(value) {
   return '/' + segment;
 }
 
-function hardenPrivateResponse(response) {
+function hardenPrivateResponse(response, { sameOriginFrame = false } = {}) {
   response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
   response.headers.set('Cache-Control', 'private, no-store, max-age=0');
   response.headers.set('X-Content-Type-Options', 'nosniff');
-  response.headers.set('X-Frame-Options', 'DENY');
+  // The owner dashboard embeds the network manager from this same origin.
+  // SAMEORIGIN permits that trusted embed while blocking every external frame.
+  response.headers.set('X-Frame-Options', sameOriginFrame ? 'SAMEORIGIN' : 'DENY');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
   return response;
@@ -42,7 +44,7 @@ export function middleware(request) {
   // private data, and every data operation is enforced again by protected APIs.
   // Keep these routes hardened, but do not block the Admin dashboard's links.
   if (pathname === '/owner-networks' || pathname.startsWith('/owner-networks/')) {
-    return hardenPrivateResponse(NextResponse.next());
+    return hardenPrivateResponse(NextResponse.next(), { sameOriginFrame: true });
   }
 
   if (
