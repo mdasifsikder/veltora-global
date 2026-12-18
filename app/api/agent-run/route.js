@@ -167,14 +167,17 @@ async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
   const query='{ products: shoppingProducts(companyId: '+JSON.stringify(String(cid))
    +', partnerIds: ['+JSON.stringify(String(controlAdvertiserId))+']'
    +', productIds: ['+productIdList+'], limit: '+controlBatch.length
-   +') { totalCount count resultList { id advertiserId title price { amount currency } } } }';
+   +') { totalCount count resultList { id advertiserId title serviceableAreas targetCountry advertiserCountry price { amount currency } } } }';
   const controlResult=await fetchCjProductPages({pat,maxPages:1,pageSize:controlBatch.length,buildQuery:()=>query});
   if(controlResult.ok){
    const matched=extractCountryMatchedProducts(
     {data:{products:{resultList:controlResult.products||[]}}},
     {advertiserId:controlAdvertiserId,productIds:controlIds}
    );
-   unfilteredControl={status:'completed',checked:controlIds.length,returned:(controlResult.products||[]).length,matched:matched.length,error:''};
+   const areaValues=(controlResult.products||[]).map(row=>String(row.serviceableAreas||'').trim()).filter(Boolean);
+   const areaCountries=[...new Set(areaValues.flatMap(value=>value.split(/[;,\\s]+/).map(code=>code.trim().toUpperCase()).filter(code=>/^[A-Z]{2}$/.test(code))))].sort();
+   const targetCountries=[...new Set((controlResult.products||[]).map(row=>String(row.targetCountry||'').trim().toUpperCase()).filter(code=>/^[A-Z]{2}$/.test(code)))].sort();
+   unfilteredControl={status:'completed',checked:controlIds.length,returned:(controlResult.products||[]).length,matched:matched.length,serviceable_areas_present:areaValues.length,serviceable_area_country_codes:areaCountries,serviceable_area_sample:areaValues.slice(0,10),target_country_codes:targetCountries,advertiser_country_codes:[...new Set((controlResult.products||[]).map(row=>String(row.advertiserCountry||'').trim().toUpperCase()).filter(code=>/^[A-Z]{2}$/.test(code)))].sort(),error:''};
   }else{
    unfilteredControl={status:'error',checked:controlIds.length,returned:0,matched:0,error:String(controlResult.error||'CJ unfiltered control query failed.').slice(0,220)};
   }
