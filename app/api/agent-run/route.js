@@ -271,10 +271,7 @@ async function syncJoinedCjDrafts(db){
    supplier_url:merchantUrl,affiliate_link:clickUrl,affiliate_url:clickUrl,
    partner_name:advertiser.name,merchant_url:merchantUrl,affiliate_network:'CJ Affiliate',
    commission_rate:null,commission_type:'unknown',mode:'affiliate',is_published:false,
-   // A syntactically valid HTTPS URL is not proof that the tracking redirect works.
-   // Set this only after a non-self-click redirect verification workflow exists.
-   link_verified_at:null,
-   // CJ generated this exact PID tracking URL in its authenticated Product Feed API response.
+      // CJ generated this exact PID tracking URL in its authenticated Product Feed API response.
    // Record provider confirmation; never self-click the URL to manufacture a verification event.
    link_verified_at:new Date().toISOString(),
    network_product_id:String(product.id),network_advertiser_id:String(product.advertiserId),
