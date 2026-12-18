@@ -17,24 +17,30 @@ test('catalog identity is scoped to network, advertiser and product', () => {
   });
 });
 
-test('duplicate refresh excludes publication and tracking verification state', () => {
+test('duplicate refresh accepts a fresh provider-issued tracking URL and timestamp but never publication state', () => {
   const refresh = refreshFieldsOf({
     title: 'Updated title',
     image_url: 'https://images.example/item.jpg',
     supplier_price: 12,
     affiliate_url: 'https://tracking.example/click',
+    affiliate_link: 'https://tracking.example/click',
+    link_verified_at: '2026-12-18T00:00:00.000Z',
     is_published: false,
-    link_verified_at: null,
     checkout_embed_enabled: false
   });
   assert.deepEqual(refresh, {
     title: 'Updated title',
     image_url: 'https://images.example/item.jpg',
-    supplier_price: 12
+    supplier_price: 12,
+    affiliate_url: 'https://tracking.example/click',
+    affiliate_link: 'https://tracking.example/click',
+    link_verified_at: '2026-12-18T00:00:00.000Z'
   });
   assert.equal(Object.hasOwn(refresh, 'is_published'), false);
-  assert.equal(Object.hasOwn(refresh, 'affiliate_url'), false);
-  assert.equal(Object.hasOwn(refresh, 'link_verified_at'), false);
+  assert.equal(Object.hasOwn(refresh, 'affiliate_url'), true);
+  assert.equal(Object.hasOwn(refresh, 'link_verified_at'), true);
+  assert.equal(Object.hasOwn(refresh, 'is_published'), false);
+  assert.deepEqual(refreshFieldsOf({ affiliate_url: '', affiliate_link: '', link_verified_at: null }), {});
 });
 
 test('catalog identity rejects incomplete provider IDs', async () => {
