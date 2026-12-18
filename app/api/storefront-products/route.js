@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '../../../lib/server-admin';
 import { normalizeCountryCode } from '../../../lib/market-availability.cjs';
-import { getSampleCatalog } from '../../../lib/sample-catalog.cjs';
 
 export const runtime = 'nodejs';
 export const revalidate = 0;
@@ -26,7 +25,7 @@ export async function GET(req) {
     || normalizeCountryCode(req.headers.get('x-vercel-ip-country'))
     || normalizeCountryCode(req.headers.get('x-market-country'));
   if (!marketCode) {
-    return NextResponse.json({ products: getSampleCatalog(), sample_mode: true, market_required: true, catalog_message: 'Showing sample previews until a country is selected and verified products are available.' }, {
+    return NextResponse.json({ products: [], market_required: true, catalog_empty: true, catalog_message: 'Select a country to see verified seller offers. No sample products are displayed.' }, {
       headers: { 'Cache-Control': 'private, no-store, max-age=0' }
     });
   }
@@ -55,7 +54,7 @@ export async function GET(req) {
     });
     if (error) {
       logCatalogFailure('rpc', error, marketCode);
-      return NextResponse.json({ products: getSampleCatalog(), market_code: marketCode, sample_mode: true, catalog_degraded: true, has_more: false, next_cursor: null, catalog_message: 'Live product data is temporarily unavailable. Sample previews are shown instead.' }, {
+      return NextResponse.json({ products: [], market_code: marketCode, catalog_degraded: true, has_more: false, next_cursor: null, catalog_message: 'Verified seller offers could not be loaded. No unverified products are displayed.' }, {
         status: 200,
         headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
       });
@@ -63,7 +62,7 @@ export async function GET(req) {
 
     const rows = Array.isArray(data) ? data : [];
     if (rows.length === 0) {
-      return NextResponse.json({ products: getSampleCatalog(), market_code: marketCode, sample_mode: true, has_more: false, next_cursor: null, catalog_message: 'No verified products are available for this market yet. Sample previews are shown instead.' }, {
+      return NextResponse.json({ products: [], market_code: marketCode, catalog_empty: true, has_more: false, next_cursor: null, catalog_message: 'No verified affiliate offers are available for this country yet.' }, {
         headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
       });
     }
@@ -89,7 +88,7 @@ export async function GET(req) {
     });
   } catch (error) {
     logCatalogFailure('initialization', error, marketCode);
-    return NextResponse.json({ products: getSampleCatalog(), market_code: marketCode, sample_mode: true, catalog_degraded: true, has_more: false, next_cursor: null, catalog_message: 'Product data could not be reached. Sample previews are shown instead.' }, {
+    return NextResponse.json({ products: [], market_code: marketCode, catalog_degraded: true, has_more: false, next_cursor: null, catalog_message: 'The verified product database is temporarily unreachable. No unverified products are displayed.' }, {
       status: 200,
       headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
     });
