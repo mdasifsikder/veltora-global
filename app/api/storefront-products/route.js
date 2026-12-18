@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '../../../lib/server-admin';
 import { normalizeCountryCode } from '../../../lib/market-availability.cjs';
+import { getSampleCatalog } from '../../../lib/sample-catalog.cjs';
 
 export const runtime = 'nodejs';
 export const revalidate = 0;
@@ -25,7 +26,7 @@ export async function GET(req) {
     || normalizeCountryCode(req.headers.get('x-vercel-ip-country'))
     || normalizeCountryCode(req.headers.get('x-market-country'));
   if (!marketCode) {
-    return NextResponse.json({ products: [], market_required: true }, {
+    return NextResponse.json({ products: getSampleCatalog(), sample_mode: true, market_required: true, catalog_message: 'Showing sample previews until a country is selected and verified products are available.' }, {
       headers: { 'Cache-Control': 'private, no-store, max-age=0' }
     });
   }
@@ -61,6 +62,11 @@ export async function GET(req) {
     }
 
     const rows = Array.isArray(data) ? data : [];
+    if (rows.length === 0) {
+      return NextResponse.json({ products: getSampleCatalog(), market_code: marketCode, sample_mode: true, has_more: false, next_cursor: null, catalog_message: 'No verified products are available for this market yet. Sample previews are shown instead.' }, {
+        headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
+      });
+    }
     const hasMore = rows.length > limit;
     const products = rows.slice(0, limit);
     const last = products[products.length - 1];
