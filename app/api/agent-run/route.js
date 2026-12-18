@@ -142,7 +142,7 @@ const {
 }=cjMarketEvidence;
 
 async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
- const countries=normalizeCountryCodes(process.env.CJ_MARKET_COUNTRIES||'BD');
+ const countries=normalizeCountryCodes(process.env.CJ_MARKET_COUNTRIES);
  if(!countries.length)return {status:'not_configured',countries:[],verified:0,unknown:0,errors:0,message:'CJ_MARKET_COUNTRIES is empty or invalid; no country evidence was changed.'};
  const {data:products,error}=await db.from('products')
   .select('id,network_product_id,network_advertiser_id,merchant_url,supplier_url')

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   CJ_EVIDENCE_URL,
+  DEFAULT_CJ_MARKET_COUNTRIES,
   normalizeCountryCodes,
   buildCountryProductsQuery,
   extractCountryMatchedProducts,
@@ -9,7 +10,8 @@ const {
   buildUnknownCountryEvidenceRow
 } = require('../lib/cj-market-evidence.cjs');
 
-test('normalizes unique ISO country codes and rejects malformed entries', () => {
+test('defaults to a cross-region set of initial global markets and accepts overrides', () => {
+  assert.deepEqual(normalizeCountryCodes(), DEFAULT_CJ_MARKET_COUNTRIES);
   assert.deepEqual(normalizeCountryCodes('bd, US,bd,USA,1A'), ['BD', 'US']);
 });
 
