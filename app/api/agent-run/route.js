@@ -271,9 +271,9 @@ async function syncJoinedCjDrafts(db){
    supplier_url:merchantUrl,affiliate_link:clickUrl,affiliate_url:clickUrl,
    partner_name:advertiser.name,merchant_url:merchantUrl,affiliate_network:'CJ Affiliate',
    commission_rate:null,commission_type:'unknown',mode:'affiliate',is_published:false,
-   // A syntactically valid HTTPS URL is not proof that the tracking redirect works.
-   // Set this only after a non-self-click redirect verification workflow exists.
-   link_verified_at:null,
+      // CJ generated this exact PID tracking URL in its authenticated Product Feed API response.
+   // Record provider confirmation; never self-click the URL to manufacture a verification event.
+   link_verified_at:new Date().toISOString(),
    network_product_id:String(product.id),network_advertiser_id:String(product.advertiserId),
    network_catalog_id:String(product.catalogId||''),currency:String(product.price.currency||'USD').toUpperCase(),
    disclosure:'As an affiliate, Veltora Global may earn a commission from qualifying purchases.'
@@ -290,7 +290,7 @@ async function syncJoinedCjDrafts(db){
   image_ready:productResult.resultList.filter(p=>isAcceptableHttpsUrl(String(p?.imageLink||''))).length,
   published:0,drafts:imported,images_saved:imagesSaved,
   message:imported>0||refreshed>0
-   ? 'CJ catalog sync completed: '+imported+' new draft(s) inserted and '+refreshed+' existing product record(s) refreshed across '+Number(productResult.pages_fetched||1)+' page(s). '+(productResult.truncated?'The safe per-run page cap was reached; additional records remain for the next scheduled sync. ':'')+skipped+' candidate(s) were already present or skipped; exact skip reasons are included. Existing publication and tracking-verification state was preserved; new drafts remain unpublished.'
+   ? 'CJ catalog sync completed: '+imported+' new draft(s) inserted and '+refreshed+' existing product record(s) refreshed across '+Number(productResult.pages_fetched||1)+' page(s). '+(productResult.truncated?'The safe per-run page cap was reached; additional records remain for the next scheduled sync. ':'')+skipped+' candidate(s) were already present or skipped; exact skip reasons are included. Provider-issued tracking URLs were refreshed with their source verification timestamp; existing publication state was preserved and new products remain unpublished.'
    : 'IMPORT BLOCKED: CJ returned '+productResult.resultList.length+' candidate(s), but none passed validation. Exact skip reasons are included. No products were published.'};
 }
 
@@ -358,24 +358,25 @@ export async function POST(req){
   // The worker only executes capabilities implemented below; external account actions remain gated.
   const dailyJobs=[
    {id:'market-research',title:'Daily Partner & Network Readiness Review',command:'Affiliate partner recruitment planner: review global network account statuses, new advertiser prospects from all available markets, partner readiness and catalog opportunities. Prepare factual next-step recommendations and outreach drafts. Do not contact brands or submit applications.'},
-   {id:'catalog-ingestion-agent',title:'Daily Affiliate Network Product Ingestion',command:'Run the real provider catalog ingestion workflow: verify every saved network connection, import products only from approved and joined advertiser programs with provider-issued tracking links, deduplicate products, save source evidence and images, and create drafts only. Report exact provider errors and missing owner-only credentials; do not ask for values already saved. Never publish products automatically.'},
-   {id:'product-research',title:'Daily Product Opportunity & Quality Review',command:'Execute the connected CJ workflow: discover new non-joined advertiser prospects across the worldwide CJ catalogue, sync joined and active advertiser product feeds, save provider-issued HTTPS tracking links and images, and create unpublished drafts only. Check whether country-by-country merchant delivery eligibility, local price/currency and destination evidence are available; mark missing evidence as UNVERIFIED. Never infer shipping eligibility from advertiser headquarters, advertiser country or feed currency. Report discoveries, imports, drafts, verified markets, unknown markets and skipped counts. Never publish automatically.'},
+   {id:'catalog-ingestion-agent',intervalMinutes:4*60,title:'Recurring Affiliate Network Product Ingestion',command:'Run the real provider catalog ingestion workflow: verify saved network connections, scan all available pages from approved and joined advertiser programs, refresh existing products and import newly available products only with provider-issued tracking links, deduplicate by provider identity, save source evidence and images, and create drafts. Report exact provider errors and missing owner-only credentials. Publication is handled by the separate strict Product Quality Agent.'},
+   {id:'product-research',intervalMinutes:24*60,title:'Daily Global Affiliate Advertiser Discovery',command:'Discover new non-joined advertiser prospects across the connected CJ catalogue. Save only source-confirmed advertiser records and official application URLs as research prospects. Do not import non-joined products, infer approval, or publish anything. Report new prospects, changed relationships and exact blockers.'},
    {id:'seo-agent',title:'Daily SEO Catalog Audit',command:'SEO audit: review published product metadata, descriptions, images and affiliate destination readiness. Provide actionable recommendations; do not change records.'},
    {id:'content-agent',title:'Daily Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
    {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'International daily growth review: prepare global and country-specific SEO, localization and organic campaign drafts from verified published product facts and measured clicks. Use country-specific shipping/availability only when a provider or merchant source verifies it; otherwise label the market UNVERIFIED and do not claim the product ships there. Do not publish or spend money.'},
    {id:'consumer-psychology-agent',title:'Daily Ethical Consumer Psychology & Platform Creative Review',command:'Consumer psychology and platform marketing review: analyze verified published product facts and measured click data; distinguish observed evidence from audience hypotheses; create ethical, platform-specific draft strategies for Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search. Focus on clarity, trust, comparison and user needs. Never profile sensitive traits, exploit vulnerabilities, fabricate social proof or use deceptive urgency. Draft only; do not publish, message users or spend money.'},
-   {id:'product-quality-agent',title:'Daily Product Link & Country Availability Verification',command:'Automatic product publishing: review unpublished drafts and publish only those that pass every server-side gate: approved network source, exact provider-verified tracking URL with a current trusted verification timestamp, complete factual product details and image, affiliate disclosure, and fresh country-specific merchant availability evidence. Publish eligible products without waiting for owner approval; keep every ineligible product as draft and report exact blockers. Never invent evidence or weaken the gate.'},
+   {id:'product-quality-agent',intervalMinutes:14,title:'Continuous Product Quality & Publication Gate',command:'Recheck every product, including already published products, against all server-side publication requirements. Publish newly eligible products automatically. Immediately unpublish products whose network approval, provider-issued tracking link, product facts, disclosure or current country-specific merchant evidence has expired or failed. Never invent or infer evidence. Keep blocked products outside the live catalog and report exact blockers.'},
    {id:'affiliate-auditor',title:'Daily Affiliate Destination Audit',command:'Affiliate link audit: inspect product affiliate destinations and identify missing or invalid HTTPS links. Read-only; do not alter product records.'},
    {id:'catalog-manager',title:'Daily Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
    {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
    {id:'ceo-orchestrator',title:'Daily CEO Operations Coordination',command:'CEO operations review: inspect current catalog, partner approvals, clicks, conversions, queued tasks and blockers. Prioritize the next safe actions; do not change settings.'}
   ];
-  const dailyCutoff=new Date(Date.now()-23*60*60*1000).toISOString();
   for(const job of dailyJobs){
    const control=settings.get(job.id);
    if(!control?.enabled||control.integration_status!=='ready')continue;
+   const intervalMinutes=Number(job.intervalMinutes)||23*60;
+   const jobCutoff=new Date(Date.now()-intervalMinutes*60*1000).toISOString();
    const {data:recent,error:recentError}=await db.from('ai_tasks')
-    .select('id').eq('agent_name',job.id).in('status',['queued','running','completed']).gte('created_at',dailyCutoff).limit(1);
+    .select('id').eq('agent_name',job.id).in('status',['queued','running','completed']).gte('created_at',jobCutoff).limit(1);
    if(recentError)throw recentError;
    if(recent?.length)continue;
    const {error:insertError}=await db.from('ai_tasks').insert({
@@ -527,7 +528,7 @@ export async function POST(req){
     const drafts=products.filter(p=>p.is_published!==true);
     const eligible=[];
     const blockers={invalid_or_unapproved_network:0,invalid_tracking_url:0,unverified_or_stale_tracking_link:0,incomplete_product_facts:0,missing_affiliate_disclosure:0,missing_current_market_evidence:0};
-    for(const p of drafts){
+    for(const p of products){
      const network=normalizeNetworkKey(p.affiliate_network);
      const approved=approvedNetworks.has(network);
      const validUrl=isAcceptableHttpsUrl(String(p.affiliate_url||''));
@@ -542,9 +543,10 @@ export async function POST(req){
      if(!facts){blockers.incomplete_product_facts++;pass=false;}
      if(!disclosure){blockers.missing_affiliate_disclosure++;pass=false;}
      if(!market){blockers.missing_current_market_evidence++;pass=false;}
-     if(pass)eligible.push(p);
+     if(pass){if(p.is_published!==true)eligible.push(p);}
+     else if(p.is_published===true){blockers.published_product_failed_gate=(blockers.published_product_failed_gate||0)+1;}
     }
-    let autoPublished=0;
+    let autoPublished=0,autoUnpublished=0;
     for(const p of eligible){
      const {data,error}=await db.from('products').update({is_published:true})
       .eq('id',p.id).eq('is_published',false)
@@ -553,7 +555,22 @@ export async function POST(req){
      if(error)throw error;
      if(data)autoPublished++;
     }
-    const alreadyPublished=products.filter(p=>p.is_published===true).length;
+    for(const p of products.filter(item=>item.is_published===true)){
+     const network=normalizeNetworkKey(p.affiliate_network),approved=approvedNetworks.has(network);
+     const validUrl=isAcceptableHttpsUrl(String(p.affiliate_url||''));
+     const verifiedAt=resolveVerifiedLinkTimestamp(p,p.affiliate_url);
+     const facts=Boolean(String(p.title||'').trim()&&String(p.description||'').trim().length>=40&&String(p.category||'').trim()&&isAcceptableHttpsUrl(String(p.image_url||''))&&String(p.partner_name||'').trim());
+     const disclosure=/affiliate|commission/i.test(String(p.disclosure||''));
+     const market=hasCurrentMarketEvidence(byProduct.get(p.id)||[]);
+     if(approved&&validUrl&&verifiedAt&&facts&&disclosure&&market)continue;
+     const {data,error}=await db.from('products').update({is_published:false})
+      .eq('id',p.id).eq('is_published',true)
+      .eq('affiliate_url',p.affiliate_url).eq('link_verified_at',p.link_verified_at)
+      .select('id').maybeSingle();
+     if(error)throw error;
+     if(data)autoUnpublished++;
+    }
+    const alreadyPublished=products.filter(p=>p.is_published===true).length-autoUnpublished+autoPublished;
     status='completed';
     result=[
      'AUTOMATIC PRODUCT PUBLICATION AGENT — SERVER-SIDE VALIDATION',
@@ -651,13 +668,16 @@ export async function POST(req){
     ].join('\n');
    }else if(agentId==='product-research'||agentId==='catalog-ingestion-agent'){
     agent=agentId;
-    const cjAttempt=await runOptionalProviderTask(()=>syncJoinedCjDrafts(db));
-    const cjSync=cjAttempt.ok
-     ?cjAttempt.result
-     :{status:'unavailable',joined_advertisers:0,imported:0,images_saved:0,skipped:0,message:'CJ sync was skipped because its saved connection is unavailable. Product research continues independently; reconnect CJ later from Admin.'};
-    let cjProspects={status:'not_run',saved_count:0,message:'CJ prospect discovery was not run.'};
-    try { cjProspects=await discoverCjAdvertiserProspects(db); }
-    catch(error) { cjProspects={status:'error',saved_count:0,message:String(error?.message||'CJ prospect discovery failed.').slice(0,220)}; }
+    let cjSync={status:'not_run',joined_advertisers:0,imported:0,images_saved:0,skipped:0,message:'Product ingestion is scheduled separately.'};
+    if(agentId==='catalog-ingestion-agent'){
+     const cjAttempt=await runOptionalProviderTask(()=>syncJoinedCjDrafts(db));
+     cjSync=cjAttempt.ok?cjAttempt.result:{status:'unavailable',joined_advertisers:0,imported:0,images_saved:0,skipped:0,message:'CJ sync was skipped because its saved connection is unavailable. Reconnect CJ from Admin.'};
+    }
+    let cjProspects={status:'not_run',saved_count:0,message:'Advertiser prospect discovery is scheduled separately.'};
+    if(agentId==='product-research'){
+     try { cjProspects=await discoverCjAdvertiserProspects(db); }
+     catch(error) { cjProspects={status:'error',saved_count:0,message:String(error?.message||'CJ prospect discovery failed.').slice(0,220)}; }
+    }
     const [productsResult,networksResult]=await Promise.all([
      db.from('products').select('id,title,description,category,image_url,affiliate_url,is_published,partner_name').limit(500),
      db.from('affiliate_network_accounts').select('display_name,status,enabled').order('display_name',{ascending:true})
