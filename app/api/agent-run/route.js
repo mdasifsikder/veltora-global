@@ -155,6 +155,30 @@ async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
   const key=String(product.network_advertiser_id);
   const list=groups.get(key)||[];list.push(product);groups.set(key,list);
  }
+ // Read-only control query: determine whether existing product IDs still resolve
+ // when CJ's serviceableAreas filter is omitted. This separates stale product IDs
+ // from a genuine no-match for a requested market; it never creates availability.
+ const [controlAdvertiserId,controlGroup]=groups.entries().next().value||[];
+ let unfilteredControl={status:'not_run',checked:0,returned:0,matched:0,error:''};
+ if(controlAdvertiserId&&controlGroup?.length){
+  const controlBatch=controlGroup.slice(0,50);
+  const controlIds=controlBatch.map(p=>String(p.network_product_id));
+  const productIdList=controlIds.map(value=>JSON.stringify(value)).join(', ');
+  const query='{ products: shoppingProducts(companyId: '+JSON.stringify(String(cid))
+   +', partnerIds: ['+JSON.stringify(String(controlAdvertiserId))+']'
+   +', productIds: ['+productIdList+'], limit: '+controlBatch.length
+   +') { totalCount count resultList { id advertiserId title price { amount currency } } } }';
+  const controlResult=await fetchCjProductPages({pat,maxPages:1,pageSize:controlBatch.length,buildQuery:()=>query});
+  if(controlResult.ok){
+   const matched=extractCountryMatchedProducts(
+    {data:{products:{resultList:controlResult.products||[]}}},
+    {advertiserId:controlAdvertiserId,productIds:controlIds}
+   );
+   unfilteredControl={status:'completed',checked:controlIds.length,returned:(controlResult.products||[]).length,matched:matched.length,error:''};
+  }else{
+   unfilteredControl={status:'error',checked:controlIds.length,returned:0,matched:0,error:String(controlResult.error||'CJ unfiltered control query failed.').slice(0,220)};
+  }
+ }
  let verified=0,unknown=0,errors=0,requests=0;
  const countryResults=[];
  for(const countryCode of countries){
@@ -209,6 +233,7 @@ async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
  }
  return {
   status:errors?'partial':'completed',countries,verified,unknown,errors,requests,
+  unfiltered_control:unfilteredControl,
   country_results:countryResults,
   message:'CJ country-filtered Product Feed checks completed. Positive evidence means the exact product was returned for a joined advertiser filtered by serviceableAreas. This is advertiser market eligibility, not postal-code delivery, item-level stock, shipping cost or delivery-time confirmation. Stock remains unknown.'
 };
