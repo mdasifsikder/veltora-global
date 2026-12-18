@@ -53,7 +53,7 @@ export async function GET(req) {
     partners: db.from('affiliate_partners').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: true }).limit(200),
     tasks: db.from('ai_tasks').select('*').order('created_at', { ascending: false }).limit(100),
     logs: db.from('agent_logs').select('*').order('created_at', { ascending: false }).limit(50),
-    clicks: db.from('affiliate_clicks').select('*').order('clicked_at', { ascending: false }).limit(100),
+    clicks: db.from('affiliate_clicks').select('*', { count: 'exact' }).order('clicked_at', { ascending: false }).limit(100),
     conversions: db.from('affiliate_conversions').select('*').order('created_at', { ascending: false }).limit(200),
     agents: db.from('agent_settings').select('*').order('display_name', { ascending: true }),
     approvals: db.from('agent_approval_requests').select('*').order('requested_at', { ascending: false }).limit(100)
@@ -64,7 +64,7 @@ export async function GET(req) {
   const data = Object.fromEntries(entries.map(([key, result]) => [key, result.data || []]));
   const error = entries.find(([, result]) => result.error)?.[1].error;
   if (error) return fail(error.message, 500);
-  return NextResponse.json({ ...data, partner_count: type === 'overview' ? Number(entries.find(([key]) => key === 'partners')?.[1].count || 0) : undefined, automation_control });
+  return NextResponse.json({ ...data, partner_count: type === 'overview' ? Number(entries.find(([key]) => key === 'partners')?.[1].count || 0) : undefined, click_total: type === 'overview' ? Number(entries.find(([key]) => key === 'clicks')?.[1].count || 0) : undefined, automation_control });
 }
 
 export async function POST(req) {
