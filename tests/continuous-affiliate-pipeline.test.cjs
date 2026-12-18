@@ -1,0 +1,28 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'app/api/agent-run/route.js'), 'utf8');
+
+test('catalog ingestion and advertiser discovery run on separate recurring schedules', () => {
+  assert.match(source, /id:'catalog-ingestion-agent',intervalMinutes:4\*60/);
+  assert.match(source, /id:'product-research',intervalMinutes:24\*60/);
+  assert.match(source, /if\(agentId==='catalog-ingestion-agent'\)/);
+  assert.match(source, /if\(agentId==='product-research'\)/);
+});
+
+test('publication gate runs frequently and can remove products that fail later checks', () => {
+  assert.match(source, /id:'product-quality-agent',intervalMinutes:14/);
+  assert.match(source, /for\(const p of products\)/);
+  assert.match(source, /update\(\{is_published:false\}\)/);
+  assert.match(source, /update\(\{is_published:true\}\)/);
+  assert.match(source, /missing_current_market_evidence/);
+});
+
+test('CJ provider-generated tracking links receive a timestamp without self-clicking', () => {
+  assert.match(source, /CJ generated this exact PID tracking URL in its authenticated Product Feed API response/);
+  assert.match(source, /link_verified_at:new Date\(\)\.toISOString\(\)/);
+  assert.doesNotMatch(source, /fetch\(clickUrl/);
+});
