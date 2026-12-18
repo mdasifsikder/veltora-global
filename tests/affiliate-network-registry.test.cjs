@@ -25,6 +25,20 @@ test('planned networks remain blocked even when owner credentials are saved and 
   assert.equal(runtime.blocked_reason, 'provider_adapter_not_implemented');
 });
 
+test('Daraz Bangladesh database key resolves to the planned Daraz adapter without enabling it', () => {
+  const adapter = getNetworkAdapter('daraz_bd');
+  assert.equal(adapter.key, 'daraz_bd');
+  assert.equal(adapter.name, 'Daraz Affiliate');
+  assert.equal(adapter.implementation, 'planned');
+  const runtime = getNetworkRuntime(
+    { network_key: 'daraz_bd', status: 'approved', enabled: true },
+    { connection_status: 'connected' }
+  );
+  assert.equal(runtime.adapter_implementation, 'planned');
+  assert.equal(runtime.can_run, false);
+  assert.equal(runtime.blocked_reason, 'provider_adapter_not_implemented');
+});
+
 test('provider credentials cannot override publisher program approval', () => {
   const runtime = getNetworkRuntime(
     { network_key: 'cj', status: 'applied', enabled: false },
