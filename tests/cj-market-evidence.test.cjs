@@ -10,7 +10,9 @@ const {
   buildUnknownCountryEvidenceRow
 } = require('../lib/cj-market-evidence.cjs');
 
-test('defaults to a cross-region set of initial global markets and accepts overrides', () => {
+test('defaults to all 249 ISO 3166-1 countries and territories and accepts explicit overrides', () => {
+  assert.equal(DEFAULT_CJ_MARKET_COUNTRIES.length, 249);
+  assert.equal(new Set(DEFAULT_CJ_MARKET_COUNTRIES).size, 249);
   assert.deepEqual(normalizeCountryCodes(), DEFAULT_CJ_MARKET_COUNTRIES);
   assert.deepEqual(normalizeCountryCodes('bd, US,bd,USA,1A'), ['BD', 'US']);
 });
