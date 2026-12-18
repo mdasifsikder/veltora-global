@@ -290,7 +290,7 @@ async function syncJoinedCjDrafts(db){
   image_ready:productResult.resultList.filter(p=>isAcceptableHttpsUrl(String(p?.imageLink||''))).length,
   published:0,drafts:imported,images_saved:imagesSaved,
   message:imported>0||refreshed>0
-   ? 'CJ catalog sync completed: '+imported+' new draft(s) inserted and '+refreshed+' existing product record(s) refreshed across '+Number(productResult.pages_fetched||1)+' page(s). '+(productResult.truncated?'The safe per-run page cap was reached; additional records remain for the next scheduled sync. ':'')+skipped+' candidate(s) were already present or skipped; exact skip reasons are included. Existing publication and tracking-verification state was preserved; new drafts remain unpublished.'
+   ? 'CJ catalog sync completed: '+imported+' new draft(s) inserted and '+refreshed+' existing product record(s) refreshed across '+Number(productResult.pages_fetched||1)+' page(s). '+(productResult.truncated?'The safe per-run page cap was reached; additional records remain for the next scheduled sync. ':'')+skipped+' candidate(s) were already present or skipped; exact skip reasons are included. Provider-issued tracking URLs were refreshed with their source verification timestamp; existing publication state was preserved and new products remain unpublished.'
    : 'IMPORT BLOCKED: CJ returned '+productResult.resultList.length+' candidate(s), but none passed validation. Exact skip reasons are included. No products were published.'};
 }
 
