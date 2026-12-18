@@ -41,12 +41,13 @@ test('CJ feed fallback never infers an accepted relationship from feed presence 
 });
 
 
-test('CJ imports do not label URL-shape validation as a verified tracking link', () => {
+test('scheduled CJ sync timestamps only provider-generated PID tracking URLs', () => {
   const scheduled = read('app/api/agent-run/route.js');
   const manual = read('app/api/admin/networks/cj/import/route.js');
-  assert.match(scheduled, /link_verified_at:null/);
+  assert.match(scheduled, /CJ generated this exact PID tracking URL in its authenticated Product Feed API response/);
+  assert.match(scheduled, /link_verified_at:new Date\(\)\.toISOString\(\)/);
   assert.match(manual, /link_verified_at: null/);
-  assert.doesNotMatch(scheduled, /link_verified_at:\s*new Date\s*\(/);
+  assert.doesNotMatch(scheduled, /link_verified_at:null/);
   assert.doesNotMatch(manual, /link_verified_at:\s*new Date\s*\(/);
 });
 
