@@ -1,0 +1,72 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  CJ_EVIDENCE_URL,
+  normalizeCountryCodes,
+  buildCountryProductsQuery,
+  extractCountryMatchedProducts,
+  buildCountryEvidenceRow,
+  buildUnknownCountryEvidenceRow
+} = require('../lib/cj-market-evidence.cjs');
+
+test('normalizes unique ISO country codes and rejects malformed entries', () => {
+  assert.deepEqual(normalizeCountryCodes('bd, US,bd,USA,1A'), ['BD', 'US']);
+});
+
+test('builds an exact CJ query constrained to joined advertiser, product IDs and serviceable area', () => {
+  const query = buildCountryProductsQuery({
+    companyId: '12345', advertiserId: '67890', productIds: ['sku-1', 'sku-2'],
+    countryCode: 'BD', limit: 2
+  });
+  assert.match(query, /partnerIds: \["67890"\]/);
+  assert.match(query, /productIds: \["sku-1", "sku-2"\]/);
+  assert.match(query, /serviceableAreas: \["BD"\]/);
+  assert.throws(() => buildCountryProductsQuery({
+    companyId: 'abc', advertiserId: '67890', productIds: ['sku-1'], countryCode: 'BD'
+  }));
+});
+
+test('accepts only exact product and advertiser matches from the authenticated CJ response', () => {
+  const rows = extractCountryMatchedProducts({ data: { products: { resultList: [
+    { id: 'p1', advertiserId: 'a1', title: 'Item 1', price: { currency: 'USD' } },
+    { id: 'p2', advertiserId: 'a2', title: 'Wrong advertiser', price: { currency: 'USD' } },
+    { id: 'p3', advertiserId: 'a1', title: 'Wrong product', price: { currency: 'USD' } },
+    { id: 'p4', advertiserId: 'a1', title: 'Bad currency', price: { currency: 'US' } }
+  ] } } }, { advertiserId: 'a1', productIds: ['p1', 'p4'] });
+  assert.deepEqual(rows.map(row => row.id), ['p1']);
+});
+
+test('creates expiring network evidence without claiming local price or stock', () => {
+  const row = buildCountryEvidenceRow({
+    product: { id: 'db-id', merchant_url: 'https://merchant.example/item' },
+    countryProduct: { id: 'p1', advertiserId: 'a1', price: { currency: 'USD', amount: '12.00' } },
+    countryCode: 'BD',
+    now: new Date('2026-12-18T00:00:00.000Z')
+  });
+  assert.equal(row.availability_status, 'available');
+  assert.equal(row.evidence_type, 'network_api');
+  assert.equal(row.currency, 'USD');
+  assert.equal(row.local_price, null);
+  assert.equal(row.stock_status, 'unknown');
+  assert.equal(row.expires_at, '2026-12-19T00:00:00.000Z');
+  assert.equal(row.evidence_url, CJ_EVIDENCE_URL);
+  assert.match(row.delivery_note, /does not guarantee postal-code delivery/);
+});
+
+test('does not create evidence without a safe merchant destination', () => {
+  assert.equal(buildCountryEvidenceRow({
+    product: { id: 'db-id', merchant_url: 'http://merchant.example/item' },
+    countryProduct: { price: { currency: 'USD' } },
+    countryCode: 'BD'
+  }), null);
+});
+
+test('removes a stale positive market claim when a successful country query does not match', () => {
+  const row = buildUnknownCountryEvidenceRow({
+    productId: 'db-id', countryCode: 'BD', now: new Date('2026-12-18T00:00:00.000Z')
+  });
+  assert.equal(row.availability_status, 'unknown');
+  assert.equal(row.evidence_type, 'unknown');
+  assert.equal(row.verified_at, null);
+  assert.equal(row.expires_at, '2026-12-18T00:00:00.000Z');
+});
