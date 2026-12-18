@@ -9,9 +9,15 @@ test('scheduled CJ import verifies the active publisher PID before advertiser lo
   assert.match(source, /import \{ verifyCjPromotionalProperty \} from ['"]\.\.\/\.\.\/\.\.\/lib\/cj-promotional-property\.cjs['"]/);
   assert.match(source, /verifyCjPromotionalProperty\(\{publisherId:cid,propertyId:pid,token:pat\}\)/);
   assert.match(source, /if\(!propertyCheck\.ok\)/);
-  const verifyAt = source.indexOf('verifyCjPromotionalProperty({');
-  const advertiserLookupAt = source.indexOf('advertiser-lookup');
-  const productQueryAt = source.indexOf('shoppingProducts(companyId:');
+  // Scope ordering checks to the scheduled import function. The route also has
+  // a separate read-only market-evidence diagnostic before this function; that
+  // diagnostic is not advertiser lookup or product-link generation.
+  const importStart = source.indexOf('async function syncJoinedCjDrafts');
+  assert.ok(importStart >= 0);
+  const importSource = source.slice(importStart);
+  const verifyAt = importSource.indexOf('verifyCjPromotionalProperty({');
+  const advertiserLookupAt = importSource.indexOf('advertiser-lookup');
+  const productQueryAt = importSource.indexOf('shoppingProducts(companyId:');
   assert.ok(verifyAt >= 0 && advertiserLookupAt > verifyAt && productQueryAt > verifyAt);
 });
 
