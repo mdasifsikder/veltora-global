@@ -25,6 +25,8 @@ test('link verification is retained only for the exact unchanged affiliate URL',
   assert.equal(gate.resolveVerifiedLinkTimestamp(existing, 'https://tracking.example/click?id=456'), null);
   assert.equal(gate.resolveVerifiedLinkTimestamp(null, existing.affiliate_url), null);
   assert.equal(gate.resolveVerifiedLinkTimestamp({ ...existing, link_verified_at: null }, existing.affiliate_url), null);
+  assert.equal(gate.resolveVerifiedLinkTimestamp(existing, existing.affiliate_url, now + 31 * 86400000), null);
+  assert.equal(gate.resolveVerifiedLinkTimestamp(existing, existing.affiliate_url, now - 1), null);
 });
 
 test('publication requires current country-specific merchant evidence', () => {
