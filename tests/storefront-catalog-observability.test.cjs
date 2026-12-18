@@ -17,11 +17,19 @@ test('storefront catalog failures emit safe operational diagnostics', () => {
   assert.ok(!route.includes('service_role'));
 });
 
-test('storefront catalog failures return safe uncached sample previews instead of a stuck error state', () => {
+test('storefront catalog failures return empty verified results instead of fabricated sample products', () => {
   assert.ok(route.includes('catalog_degraded: true'));
-  assert.ok(route.includes('products: getSampleCatalog()'));
-  assert.ok(route.includes('Live product data is temporarily unavailable. Sample previews are shown instead.'));
-  assert.ok(route.includes('Product data could not be reached. Sample previews are shown instead.'));
+  assert.ok(route.includes('products: []'));
+  assert.ok(route.includes('No unverified products are displayed.'));
+  assert.ok(route.includes('The verified product database is temporarily unreachable.'));
   assert.ok(route.includes("'Cache-Control': 'private, no-store, max-age=0'"));
+  assert.ok(!route.includes('getSampleCatalog'));
+  assert.ok(!route.includes('sample_mode'));
   assert.ok(!route.includes('status: 503'));
+});
+
+test('empty country catalogs never return sample products', () => {
+  assert.ok(route.includes('No verified affiliate offers are available for this country yet.'));
+  assert.ok(route.includes('Select a country to see verified seller offers.'));
+  assert.ok(!route.includes('sample-catalog'));
 });
