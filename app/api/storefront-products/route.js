@@ -55,9 +55,9 @@ export async function GET(req) {
     });
     if (error) {
       logCatalogFailure('rpc', error, marketCode);
-      return NextResponse.json({ error: 'Country-specific product availability is temporarily unavailable.' }, {
-        status: 503,
-        headers: { 'Cache-Control': 'private, no-store, max-age=0' }
+      return NextResponse.json({ products: getSampleCatalog(), market_code: marketCode, sample_mode: true, catalog_degraded: true, has_more: false, next_cursor: null, catalog_message: 'Live product data is temporarily unavailable. Sample previews are shown instead.' }, {
+        status: 200,
+        headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
       });
     }
 
@@ -89,9 +89,9 @@ export async function GET(req) {
     });
   } catch (error) {
     logCatalogFailure('initialization', error, marketCode);
-    return NextResponse.json({ error: 'Product catalog is temporarily unavailable.' }, {
-      status: 503,
-      headers: { 'Cache-Control': 'private, no-store, max-age=0' }
+    return NextResponse.json({ products: getSampleCatalog(), market_code: marketCode, sample_mode: true, catalog_degraded: true, has_more: false, next_cursor: null, catalog_message: 'Product data could not be reached. Sample previews are shown instead.' }, {
+      status: 200,
+      headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
     });
   }
 }
