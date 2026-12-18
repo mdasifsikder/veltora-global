@@ -4,8 +4,8 @@ Veltora is an affiliate product-discovery website. Visitors browse selected prod
 
 ## Live website addresses
 
-- **Vercel:** https://veltora-global.vercel.app — current production release.
-- **Netlify:** https://veltora-global.netlify.app — secondary deployment / backup target.
+- **Vercel:** https://veltora-global.vercel.app — canonical Production deployment.
+- **Netlify:** https://veltora-global.netlify.app — secondary deployment target; verify its release before describing it as synchronized with Production.
 
 Both addresses belong to this project. They must be kept on the same approved release before they are described as synchronized; do not publish an unverified or incomplete release to either address.
 
@@ -18,7 +18,7 @@ Both addresses belong to this project. They must be kept on the same approved re
 
 ## Production configuration
 
-The canonical production host is Vercel: `https://veltora-global.vercel.app`. Set production variables in the Vercel project’s Environment Variables. Netlify is a secondary deployment target and must not be described as canonical unless the owner explicitly changes the production-domain decision.
+The canonical production host is Vercel: `https://veltora-global.vercel.app`. Set production variables in the Vercel project's Environment Variables. Netlify is a secondary deployment target and must not be described as canonical unless the owner explicitly changes the production-domain decision.
 
 Required variables:
 - `NEXT_PUBLIC_SUPABASE_URL`: Supabase project URL.
@@ -53,13 +53,13 @@ For a new environment, first prepare and review a clean, ordered baseline from t
 
 ## Scheduled worker
 
-Supabase Cron is the sole recurring scheduler. It calls the canonical Netlify `/api/agent-run` endpoint every five minutes and authenticates with the Vault-backed `SUPABASE_CRON_SECRET`. The GitHub Actions workflow `.github/workflows/daily_autonomous_bot.yml` is manual-dispatch only; it is not a second recurring scheduler.
+Supabase Cron is the sole recurring scheduler. The live production job runs every 15 minutes and calls the canonical Vercel `https://veltora-global.vercel.app/api/agent-run` endpoint. It authenticates with the Vault-backed `SUPABASE_CRON_SECRET`. The GitHub Actions workflow `.github/workflows/daily_autonomous_bot.yml` is manual-dispatch only; it is not a second recurring scheduler. The worker processes up to three queued tasks per run.
 
 The worker obeys the persistent owner Emergency Stop, discovers CJ advertiser prospects, syncs only joined/active CJ product feeds, applies a strict product publication gate, and syncs CJ commission records. Marketing/content tasks remain drafts until a supported social publishing integration is connected. External advertiser approval, social-account verification and withdrawals remain provider/owner-controlled.
 
 ## Validation
 
-GitHub Actions runs `npm ci`, `npm test` (the repository's Node.js regression and contract tests), and `npm run build` on pull requests and main-branch pushes. Database migration reconciliation, environment secrets, authenticated live-provider tests and Netlify production publication are verified separately.
+GitHub Actions runs `npm ci`, `npm test` (the repository's Node.js regression and contract tests), and `npm run build` on pull requests and main-branch pushes. Database migration reconciliation, environment secrets, authenticated live-provider tests and Netlify secondary publication are verified separately.
 
 ## Embedded seller checkout
 

@@ -43,7 +43,8 @@ test('approval and agent controls are handled by protected PATCH routes', () => 
 });
 
 test('affiliate network pages are reachable but retain session and API protection', () => {
-  assert.match(middleware, /pathname === '\/owner-networks' \|\| pathname\.startsWith\('\/owner-networks\/'\)[\s\S]*?hardenPrivateResponse\(NextResponse\.next\(\)\)/);
+  assert.match(middleware, /pathname === '\/owner-networks' \|\| pathname\.startsWith\('\/owner-networks\/'\)[\s\S]*?hardenPrivateResponse\(NextResponse\.next\(\), \{ sameOriginFrame: true \}\)/);
+  assert.match(middleware, /response\.headers\.set\('X-Frame-Options', sameOriginFrame \? 'SAMEORIGIN' : 'DENY'\)/);
   assert.match(networkPage, /request\('\/api\/auth'\)/);
   assert.match(cjPage, /fetch\('\/api\/auth'\)/);
   assert.match(networkApi, /verifyAdminSession\(token\)/);
