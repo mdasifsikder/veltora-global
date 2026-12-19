@@ -148,7 +148,7 @@ async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
   .select('id,network_product_id,network_advertiser_id,merchant_url,supplier_url')
   .eq('affiliate_network','CJ Affiliate').limit(2000);
  if(error)throw error;
- const rows=(products||[]).filter(p=>String(p.network_product_id||'').trim()&&/^\\d+$/.test(String(p.network_advertiser_id||'')));
+ const rows=(products||[]).filter(p=>String(p.network_product_id||'').trim()&&/^\d+$/.test(String(p.network_advertiser_id||'')));
  if(!rows.length)return {status:'no_products',countries,verified:0,unknown:0,errors:0,requests:0,message:'No CJ product rows with provider product and advertiser IDs were available for country verification.'};
  const groups=new Map();
  for(const product of rows){
