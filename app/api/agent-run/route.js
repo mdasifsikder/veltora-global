@@ -176,7 +176,7 @@ async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
    const result=await fetchCjProductPages({pat,maxPages:1,pageSize:batch.length,buildQuery:()=>query});
    requests++;
    if(!result.ok){errors++;groupDiagnostics.push({advertiser_id:advertiserId,checked:ids.length,status:'error'});continue;}
-   for(const id of ids)successfullyChecked.add(id);
+   for(const id of ids)successfullyChecked.add(advertiserId+':'+id);
    const matched=extractCountryMatchedProducts(
     {data:{products:{resultList:result.products||[]}}},
     {advertiserId,productIds:ids}
@@ -204,7 +204,7 @@ async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
    const evidence=buildCountryEvidenceRow({product,countryProduct:providerProduct,countryCode,now});
    if(!evidence)continue;
    evidenceRows.push(evidence);
-   confirmed.add(String(providerProduct.id));
+   confirmed.add(key);
   }
   if(evidenceRows.length){
    const {error:writeError}=await db.from('product_market_availability')
@@ -215,7 +215,8 @@ async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
   const unknownRows=[];
   for(const product of rows){
    const networkId=String(product.network_product_id);
-   if(!successfullyChecked.has(networkId)||confirmed.has(networkId))continue;
+   const networkKey=String(product.network_advertiser_id)+':'+networkId;
+   if(!successfullyChecked.has(networkKey)||confirmed.has(networkKey))continue;
    unknownRows.push(buildUnknownCountryEvidenceRow({
     productId:product.id,countryCode,now,
     reason:providerByKey.has(String(product.network_advertiser_id)+':'+networkId)
