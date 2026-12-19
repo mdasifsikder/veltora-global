@@ -31,3 +31,5 @@ test('routes social account creation to social agent', () => {
 test('routes vague commands to the CEO orchestrator instead of guessing', () => {
   assert.equal(resolveAgentId('ceo','Please do the needful'), 'ceo-orchestrator');
 });
+
+test('routes explicit multi-agent delegation requests through CEO before specialist keyword matching', () => {\n  assert.equal(resolveAgentId('ceo','Coordinate SEO traffic and affiliate partner research; delegate tasks to specialists',{configuredAgentIds:configured}),'ceo-orchestrator');\n});\n
