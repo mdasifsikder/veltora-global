@@ -27,6 +27,9 @@ test('parses CJ serviceableAreas from provider product rows and ignores non-ISO 
   assert.equal(hasServiceableArea('US, GB', 'BD'), false);
   assert.equal(hasServiceableArea('BD, US', 'AN'), false);
   assert.equal(hasServiceableArea(['BD', 'US'], 'US'), true);
+  assert.deepEqual(extractServiceableAreaCodes(['BD, US, GB', 'DE; FR']), ['BD', 'US', 'GB', 'DE', 'FR']);
+  assert.equal(hasServiceableArea(['AG, IO, BD, US'], 'BD'), true);
+  assert.equal(hasServiceableArea(['AG, IO, BD, US'], 'US'), true);
 });
 
 test('builds an exact CJ query constrained to joined advertiser, product IDs and serviceable area', () => {
