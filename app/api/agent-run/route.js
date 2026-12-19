@@ -15,6 +15,8 @@ const { fetchAllRows } = paginatedFetch;
 import geminiRouting from '../../../lib/gemini-model.cjs';
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
+import ceoDelegation from '../../../lib/ceo-delegation.cjs';
+const { buildCeoDelegationPlan } = ceoDelegation;
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import catalogUpsert from '../../../lib/catalog-upsert.cjs';
@@ -789,6 +791,30 @@ export async function POST(req){
      'Priority: obtain a genuine approved affiliate relationship, verify provider-issued tracking and country-specific availability, publish only eligible products, then grow qualified organic traffic.',
      'No records or settings were changed by this CEO summary.'
     ].join('\n');
+    const delegationPlan=buildCeoDelegationPlan(String(task.command||''));
+    const delegated=[];
+    for(const handoff of delegationPlan){
+     const target=settings.get(handoff.agentId);
+     if(!target||!target.enabled||target.integration_status!=='ready')continue;
+     const cutoff=new Date(Date.now()-6*60*60*1000).toISOString();
+     const {data:recentHandoff,error:handoffLookupError}=await db.from('ai_tasks')
+      .select('id').eq('agent_name',handoff.agentId)
+      .in('status',['queued','running','completed']).gte('created_at',cutoff).limit(1);
+     if(handoffLookupError)throw handoffLookupError;
+     if(recentHandoff?.length)continue;
+     const {data:createdHandoff,error:handoffInsertError}=await db.from('ai_tasks').insert({
+      title:handoff.title,
+      command:'CEO PARENT TASK #'+task.id+' — '+handoff.command,
+      agent_name:handoff.agentId,status:'queued'
+     }).select('id').single();
+     if(handoffInsertError)throw handoffInsertError;
+     delegated.push({agent:handoff.agentId,task_id:createdHandoff.id});
+    }
+    if(delegated.length){
+     result+='\n\nCEO SPECIALIST DELEGATION — queued '+delegated.length+' task(s): '+delegated.map(item=>item.agent+' (#'+item.task_id+')').join(', ')+'. Each specialist runs through the existing worker, permissions and retry controls.';
+    }else if(delegationPlan.length){
+     result+='\n\nCEO SPECIALIST DELEGATION — no new task queued: specialists are disabled/not ready or an equivalent task already exists within the last 6 hours.';
+    }
    }else if(agentId==='product-research'||agentId==='catalog-ingestion-agent'){
     agent=agentId;
     let cjSync={status:'not_run',joined_advertisers:0,imported:0,images_saved:0,skipped:0,message:'Product ingestion is scheduled separately.'};
@@ -880,7 +906,7 @@ export async function POST(req){
       ? 'সামাজিক মাধ্যমের অ্যাকাউন্ট সংযোগ বা প্রকাশের অনুমতি প্রয়োজন। অফিসিয়াল OAuth সংযোগ ও প্ল্যাটফর্মের অনুমোদন ছাড়া এজেন্ট অ্যাকাউন্ট তৈরি বা পোস্ট করতে পারবে না।'
       : agentId==='security-auditor'
        ? 'নিরাপত্তা পর্যালোচনার জন্য আলাদা যাচাইকৃত ডেটাবেস-পলিসি পরীক্ষা প্রয়োজন। যাচাই ছাড়া কোনো নিরাপত্তা সেটিং পরিবর্তন করা হবে না।'
-       : 'এই কাজটি চালানোর আগে এজেন্টের প্রয়োজনীয় সংযোগ বা মালিকের অনুমতি দরকার। নিচে এজেন্টের দেওয়া বিস্তারিত কারণ দেওয়া হলো।\\n\\n'+String(result||'কোনো অতিরিক্ত বিবরণ পাওয়া যায়নি।')).slice(0,4000),
+       : 'এই কাজটি চালানোর আগে এজেন্টের প্রয়োজনীয় সংযোগ বা মালিকের অনুমতি দরকার। নিচে এজেন্টের দেওয়া বিস্তারিত কারণ দেওয়া হলো।\n\n'+String(result||'কোনো অতিরিক্ত বিবরণ পাওয়া যায়নি।')).slice(0,4000),
      risk_level:mentionsSocialPlatform?'high':'medium',
      requested_payload:{task_id:task.id,agent_name:agent,command:String(task.command||'').slice(0,2000)},
      status:'pending'
