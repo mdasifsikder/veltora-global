@@ -137,93 +137,91 @@ async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100}){
 
 
 const {
- normalizeCountryCodes, buildCountryProductsQuery, extractCountryMatchedProducts,
+ normalizeCountryCodes, extractCountryMatchedProducts, extractServiceableAreaCodes, hasServiceableArea,
  buildCountryEvidenceRow, buildUnknownCountryEvidenceRow
 }=cjMarketEvidence;
 
 async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
  const countries=normalizeCountryCodes(process.env.CJ_MARKET_COUNTRIES);
- if(!countries.length)return {status:'not_configured',countries:[],verified:0,unknown:0,errors:0,message:'CJ_MARKET_COUNTRIES is empty or invalid; no country evidence was changed.'};
+ if(!countries.length)return {status:'not_configured',countries:[],verified:0,unknown:0,errors:0,requests:0,message:'CJ_MARKET_COUNTRIES is empty or invalid; no country evidence was changed.'};
  const {data:products,error}=await db.from('products')
   .select('id,network_product_id,network_advertiser_id,merchant_url,supplier_url')
   .eq('affiliate_network','CJ Affiliate').limit(2000);
  if(error)throw error;
  const rows=(products||[]).filter(p=>String(p.network_product_id||'').trim()&&/^\d+$/.test(String(p.network_advertiser_id||'')));
- if(!rows.length)return {status:'no_products',countries,verified:0,unknown:0,errors:0,message:'No CJ product rows with provider product and advertiser IDs were available for country verification.'};
+ if(!rows.length)return {status:'no_products',countries,verified:0,unknown:0,errors:0,requests:0,message:'No CJ product rows with provider product and advertiser IDs were available for country verification.'};
  const groups=new Map();
  for(const product of rows){
   const key=String(product.network_advertiser_id);
   const list=groups.get(key)||[];list.push(product);groups.set(key,list);
  }
- // Read-only control query: determine whether existing product IDs still resolve
- // when CJ's serviceableAreas filter is omitted. This separates stale product IDs
- // from a genuine no-match for a requested market; it never creates availability.
- const [controlAdvertiserId,controlGroup]=groups.entries().next().value||[];
- let unfilteredControl={status:'not_run',checked:0,returned:0,matched:0,error:''};
- if(controlAdvertiserId&&controlGroup?.length){
-  const controlBatch=controlGroup.slice(0,50);
-  const controlIds=controlBatch.map(p=>String(p.network_product_id));
-  const productIdList=controlIds.map(value=>JSON.stringify(value)).join(', ');
-  const query='{ products: shoppingProducts(companyId: '+JSON.stringify(String(cid))
-   +', partnerIds: ['+JSON.stringify(String(controlAdvertiserId))+']'
-   +', productIds: ['+productIdList+'], limit: '+controlBatch.length
-   +') { totalCount count resultList { id advertiserId title serviceableAreas targetCountry advertiserCountry price { amount currency } } } }';
-  const controlResult=await fetchCjProductPages({pat,maxPages:1,pageSize:controlBatch.length,buildQuery:()=>query});
-  if(controlResult.ok){
+
+ // CJ's unfiltered Product Feed response includes serviceableAreas on each
+ // exact product row. Reuse that provider field instead of issuing 249
+ // serviceableAreas-filtered searches that have returned zero matches in
+ // production despite 40/50 product IDs resolving successfully.
+ const providerProducts=[];
+ const successfullyChecked=new Set();
+ let errors=0,requests=0;
+ const groupDiagnostics=[];
+ for(const [advertiserId,group] of groups){
+  for(let index=0;index<group.length;index+=50){
+   const batch=group.slice(index,index+50);
+   const ids=batch.map(p=>String(p.network_product_id));
+   const productIdList=ids.map(value=>JSON.stringify(value)).join(', ');
+   const query='{ products: shoppingProducts(companyId: '+JSON.stringify(String(cid))
+    +', partnerIds: ['+JSON.stringify(String(advertiserId))+']'
+    +', productIds: ['+productIdList+'], limit: '+batch.length
+    +') { totalCount count resultList { id advertiserId title serviceableAreas targetCountry advertiserCountry price { amount currency } } } }';
+   const result=await fetchCjProductPages({pat,maxPages:1,pageSize:batch.length,buildQuery:()=>query});
+   requests++;
+   if(!result.ok){errors++;groupDiagnostics.push({advertiser_id:advertiserId,checked:ids.length,status:'error'});continue;}
+   for(const id of ids)successfullyChecked.add(advertiserId+':'+id);
    const matched=extractCountryMatchedProducts(
-    {data:{products:{resultList:controlResult.products||[]}}},
-    {advertiserId:controlAdvertiserId,productIds:controlIds}
+    {data:{products:{resultList:result.products||[]}}},
+    {advertiserId,productIds:ids}
    );
-   const areaValues=(controlResult.products||[]).map(row=>String(row.serviceableAreas||'').trim()).filter(Boolean);
-   const areaCountries=[...new Set(areaValues.flatMap(value=>value.split(/[;,\\s]+/).map(code=>code.trim().toUpperCase()).filter(code=>/^[A-Z]{2}$/.test(code))))].sort();
-   const targetCountries=[...new Set((controlResult.products||[]).map(row=>String(row.targetCountry||'').trim().toUpperCase()).filter(code=>/^[A-Z]{2}$/.test(code)))].sort();
-   unfilteredControl={status:'completed',checked:controlIds.length,returned:(controlResult.products||[]).length,matched:matched.length,serviceable_areas_present:areaValues.length,serviceable_area_country_codes:areaCountries,serviceable_area_sample:areaValues.slice(0,10),target_country_codes:targetCountries,advertiser_country_codes:[...new Set((controlResult.products||[]).map(row=>String(row.advertiserCountry||'').trim().toUpperCase()).filter(code=>/^[A-Z]{2}$/.test(code)))].sort(),error:''};
-  }else{
-   unfilteredControl={status:'error',checked:controlIds.length,returned:0,matched:0,error:String(controlResult.error||'CJ unfiltered control query failed.').slice(0,220)};
+   providerProducts.push(...matched);
+   groupDiagnostics.push({advertiser_id:advertiserId,checked:ids.length,returned:(result.products||[]).length,matched:matched.length,status:'completed'});
   }
  }
- let verified=0,unknown=0,errors=0,requests=0;
+
+ const productByNetworkKey=new Map(rows.map(product=>[
+  String(product.network_advertiser_id)+':'+String(product.network_product_id),product
+ ]));
+ const providerByKey=new Map(providerProducts.map(item=>[
+  String(item.advertiserId)+':'+String(item.id),item
+ ]));
+ let verified=0,unknown=0;
  const countryResults=[];
  for(const countryCode of countries){
-  const confirmed=new Set(),successfullyChecked=new Set();
-  for(const [advertiserId,group] of groups){
-   for(let index=0;index<group.length;index+=50){
-    const batch=group.slice(index,index+50);
-    const ids=batch.map(p=>String(p.network_product_id));
-    const result=await fetchCjProductPages({
-     pat,maxPages:1,pageSize:Math.max(1,batch.length),
-     buildQuery:()=>buildCountryProductsQuery({companyId:cid,advertiserId,productIds:ids,countryCode,limit:batch.length})
-    });
-    requests++;
-    if(!result.ok){errors++;continue;}
-    for(const id of ids)successfullyChecked.add(id);
-    const matched=extractCountryMatchedProducts(
-     {data:{products:{resultList:result.products||[]}}},
-     {advertiserId,productIds:ids}
-    );
-    const byNetworkId=new Map(batch.map(p=>[String(p.network_product_id),p]));
-    const evidenceRows=[];
-    for(const marketProduct of matched){
-     const product=byNetworkId.get(String(marketProduct.id));
-     const evidence=buildCountryEvidenceRow({product,countryProduct:marketProduct,countryCode,now});
-     if(!evidence)continue;
-     evidenceRows.push(evidence);confirmed.add(String(marketProduct.id));
-    }
-    if(evidenceRows.length){
-     const {error:writeError}=await db.from('product_market_availability')
-      .upsert(evidenceRows,{onConflict:'product_id,country_code'});
-     if(writeError)throw writeError;
-     verified+=evidenceRows.length;
-    }
-   }
+  const confirmed=new Set();
+  const evidenceRows=[];
+  for(const [key,providerProduct] of providerByKey){
+   if(!hasServiceableArea(providerProduct.serviceableAreas,countryCode))continue;
+   const product=productByNetworkKey.get(key);
+   if(!product)continue;
+   const evidence=buildCountryEvidenceRow({product,countryProduct:providerProduct,countryCode,now});
+   if(!evidence)continue;
+   evidenceRows.push(evidence);
+   confirmed.add(key);
+  }
+  if(evidenceRows.length){
+   const {error:writeError}=await db.from('product_market_availability')
+    .upsert(evidenceRows,{onConflict:'product_id,country_code'});
+   if(writeError)throw writeError;
+   verified+=evidenceRows.length;
   }
   const unknownRows=[];
   for(const product of rows){
    const networkId=String(product.network_product_id);
-   if(!successfullyChecked.has(networkId)||confirmed.has(networkId))continue;
+   const networkKey=String(product.network_advertiser_id)+':'+networkId;
+   if(!successfullyChecked.has(networkKey)||confirmed.has(networkKey))continue;
    unknownRows.push(buildUnknownCountryEvidenceRow({
     productId:product.id,countryCode,now,
-    reason:'CJ country-filtered Product Feed API completed successfully but did not return this exact product for serviceableAreas='+countryCode+'. Availability is unconfirmed; the product remains unpublished for this market.'
+    reason:providerByKey.has(String(product.network_advertiser_id)+':'+networkId)
+     ? 'CJ returned this exact product, but its serviceableAreas field did not include '+countryCode+'. Availability is unconfirmed; the product remains unpublished for this market.'
+     : 'CJ did not return this exact product ID in the unfiltered joined-advertiser product feed. Availability is unconfirmed; the product remains unpublished for this market.'
    }));
   }
   if(unknownRows.length){
@@ -232,16 +230,25 @@ async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
    if(unknownError)throw unknownError;
    unknown+=unknownRows.length;
   }
-  countryResults.push({country:countryCode,verified:[...confirmed].length,checked:successfullyChecked.size});
+  countryResults.push({country:countryCode,verified:confirmed.size,checked:successfullyChecked.size});
  }
+ const areaValues=providerProducts.map(row=>String(row.serviceableAreas||'').trim()).filter(Boolean);
+ const areaCountries=[...new Set(areaValues.flatMap(value=>extractServiceableAreaCodes(value)))].sort();
+ const unfilteredControl={
+  status:errors?'partial':'completed',
+  checked:successfullyChecked.size,
+  returned:providerProducts.length,
+  matched:providerProducts.length,
+  serviceable_areas_present:areaValues.length,
+  serviceable_area_country_codes:areaCountries,
+  group_diagnostics:groupDiagnostics
+ };
  return {
   status:errors?'partial':'completed',countries,verified,unknown,errors,requests,
-  unfiltered_control:unfilteredControl,
-  country_results:countryResults,
-  message:'CJ country-filtered Product Feed checks completed. Positive evidence means the exact product was returned for a joined advertiser filtered by serviceableAreas. This is advertiser market eligibility, not postal-code delivery, item-level stock, shipping cost or delivery-time confirmation. Stock remains unknown.'
+  unfiltered_control:unfilteredControl,country_results:countryResults,
+  message:'CJ exact product responses were matched to joined advertisers and each product serviceableAreas field. Positive evidence means the provider lists the advertiser as serving that country; it does not guarantee postal-code delivery, item-level stock, shipping cost or delivery time. Stock remains unknown.'
 };
 }
-
 async function syncJoinedCjDrafts(db){
  const {data:account,error:accountError}=await db.from('affiliate_network_accounts')
   .select('id,status,enabled').eq('network_key','cj').maybeSingle();

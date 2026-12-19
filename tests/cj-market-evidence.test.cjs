@@ -4,6 +4,8 @@ const {
   CJ_EVIDENCE_URL,
   DEFAULT_CJ_MARKET_COUNTRIES,
   normalizeCountryCodes,
+  extractServiceableAreaCodes,
+  hasServiceableArea,
   buildCountryProductsQuery,
   extractCountryMatchedProducts,
   buildCountryEvidenceRow,
@@ -15,6 +17,16 @@ test('defaults to all 249 ISO 3166-1 countries and territories and accepts expli
   assert.equal(new Set(DEFAULT_CJ_MARKET_COUNTRIES).size, 249);
   assert.deepEqual(normalizeCountryCodes(), DEFAULT_CJ_MARKET_COUNTRIES);
   assert.deepEqual(normalizeCountryCodes('bd, US,bd,USA,1A'), ['BD', 'US']);
+});
+
+
+test('parses CJ serviceableAreas from provider product rows and ignores non-ISO legacy codes', () => {
+  const areas = extractServiceableAreaCodes('BD, US; GB, AN AP CS ZZ');
+  assert.deepEqual(areas, ['BD', 'US', 'GB']);
+  assert.equal(hasServiceableArea('BD, US, GB', 'BD'), true);
+  assert.equal(hasServiceableArea('US, GB', 'BD'), false);
+  assert.equal(hasServiceableArea('BD, US', 'AN'), false);
+  assert.equal(hasServiceableArea(['BD', 'US'], 'US'), true);
 });
 
 test('builds an exact CJ query constrained to joined advertiser, product IDs and serviceable area', () => {
