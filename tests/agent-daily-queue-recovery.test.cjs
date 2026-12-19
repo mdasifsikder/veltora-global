@@ -14,5 +14,5 @@ test('daily agent queue deduplicates every recent task outcome until the configu
 test('failed tasks still use the bounded retry queue rather than creating duplicate daily jobs', () => {
   assert.match(source, /const retry=canRetryTask\(activeAttemptCount,activeMaxAttempts\)/);
   assert.match(source, /const retryAt=retry\?nextRetryAt\(activeAttemptCount\):null/);
-  assert.match(source, /next_retry_at:retry\?retryAt:null/);
+  assert.match(source, /next_retry_at:retryAt/);
 });
