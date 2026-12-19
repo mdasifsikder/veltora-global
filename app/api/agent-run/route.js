@@ -15,6 +15,8 @@ const { fetchAllRows } = paginatedFetch;
 import geminiRouting from '../../../lib/gemini-model.cjs';
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
+import ceoDelegation from '../../../lib/ceo-delegation.cjs';
+const { buildCeoDelegationPlan } = ceoDelegation;
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import catalogUpsert from '../../../lib/catalog-upsert.cjs';
@@ -788,7 +790,31 @@ export async function POST(req){
      'CEO NEXT-ACTION RULE: resolve upstream blockers first; do not ask marketing/content agents to promote products until Product Research and Affiliate Auditor confirm publishable product data. SEO may optimize only real indexable pages. Analytics reports provider-confirmed commissions only.',
      'Priority: obtain a genuine approved affiliate relationship, verify provider-issued tracking and country-specific availability, publish only eligible products, then grow qualified organic traffic.',
      'No records or settings were changed by this CEO summary.'
-    ].join('\n');
+    ].join('\\n');
+    const delegationPlan=buildCeoDelegationPlan(String(task.command||''));
+    const delegated=[];
+    for(const handoff of delegationPlan){
+     const target=settings.get(handoff.agentId);
+     if(!target||!target.enabled||target.integration_status!=='ready')continue;
+     const cutoff=new Date(Date.now()-6*60*60*1000).toISOString();
+     const {data:recentHandoff,error:handoffLookupError}=await db.from('ai_tasks')
+      .select('id').eq('agent_name',handoff.agentId)
+      .in('status',['queued','running','completed']).gte('created_at',cutoff).limit(1);
+     if(handoffLookupError)throw handoffLookupError;
+     if(recentHandoff?.length)continue;
+     const {data:createdHandoff,error:handoffInsertError}=await db.from('ai_tasks').insert({
+      title:handoff.title,
+      command:'CEO PARENT TASK #'+task.id+' — '+handoff.command,
+      agent_name:handoff.agentId,status:'queued'
+     }).select('id').single();
+     if(handoffInsertError)throw handoffInsertError;
+     delegated.push({agent:handoff.agentId,task_id:createdHandoff.id});
+    }
+    if(delegated.length){
+     result+='\\n\\nCEO SPECIALIST DELEGATION — queued '+delegated.length+' task(s): '+delegated.map(item=>item.agent+' (#'+item.task_id+')').join(', ')+'. Each specialist runs through the existing worker, permissions and retry controls.';
+    }else if(delegationPlan.length){
+     result+='\\n\\nCEO SPECIALIST DELEGATION — no new task queued: specialists are disabled/not ready or an equivalent task already exists within the last 6 hours.';
+    }
    }else if(agentId==='product-research'||agentId==='catalog-ingestion-agent'){
     agent=agentId;
     let cjSync={status:'not_run',joined_advertisers:0,imported:0,images_saved:0,skipped:0,message:'Product ingestion is scheduled separately.'};
