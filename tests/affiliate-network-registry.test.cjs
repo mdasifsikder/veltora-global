@@ -70,3 +70,16 @@ test('registry exposes planned network slots without claiming they are operation
   assert.equal(awin.implementation, 'planned');
   assert.deepEqual(awin.capabilities, []);
 });
+
+test('Webgains is registered as a planned publisher network and remains blocked until its adapter is implemented', () => {
+  const adapter = getNetworkAdapter('webgains');
+  assert.equal(adapter.name, 'Webgains');
+  assert.equal(adapter.implementation, 'planned');
+  assert.deepEqual(adapter.capabilities, []);
+  const runtime = getNetworkRuntime(
+    { network_key: 'webgains', status: 'approved', enabled: true },
+    { connection_status: 'connected' }
+  );
+  assert.equal(runtime.can_run, false);
+  assert.equal(runtime.blocked_reason, 'provider_adapter_not_implemented');
+});
