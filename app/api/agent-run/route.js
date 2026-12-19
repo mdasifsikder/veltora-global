@@ -10,6 +10,8 @@ const { runOptionalProviderTask } = optionalProviderTask;
 import { syncCjCommissions } from '../../../lib/server-cj-commissions';
 import { verifyCjPromotionalProperty } from '../../../lib/cj-promotional-property.cjs';
 import retryPolicy from '../../../lib/agent-retry-policy.cjs';
+import paginatedFetch from '../../../lib/paginated-fetch.cjs';
+const { fetchAllRows } = paginatedFetch;
 import geminiRouting from '../../../lib/gemini-model.cjs';
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
@@ -630,15 +632,18 @@ export async function POST(req){
     status='completed';result=lines.join('\n');
    }else if(agentId==='product-quality-agent'){
     agent='product-quality-agent';
-    const [productResult,marketResult,networkResult]=await Promise.all([
+    const [productResult,markets,networkResult]=await Promise.all([
      db.from('products').select('id,title,description,category,image_url,affiliate_url,affiliate_network,partner_name,disclosure,link_verified_at,is_published').limit(2000),
-     db.from('product_market_availability').select('product_id,country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,verified_at,expires_at').limit(5000),
+     // PostgREST's project-level max_rows is 1,000. Fetch every evidence page so
+     // later products are not incorrectly treated as missing market proof.
+     fetchAllRows((from,to)=>db.from('product_market_availability')
+      .select('product_id,country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,verified_at,expires_at')
+      .range(from,to),{pageSize:1000,maxRows:50000}),
      db.from('affiliate_network_accounts').select('network_key,status,enabled')
     ]);
     if(productResult.error)throw productResult.error;
-    if(marketResult.error)throw marketResult.error;
     if(networkResult.error)throw networkResult.error;
-    const products=productResult.data||[],markets=marketResult.data||[],networks=networkResult.data||[];
+    const products=productResult.data||[],networks=networkResult.data||[];
     const normalizeNetworkKey=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/affiliate$/,'');
     const approvedNetworks=new Set(networks.filter(n=>n.status==='approved'&&n.enabled===true).map(n=>normalizeNetworkKey(n.network_key)));
     const byProduct=new Map();
