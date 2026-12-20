@@ -16,4 +16,6 @@ test('catalog pagination advances across runs and resets only after the feed cyc
   assert.equal(nextCatalogOffset({startOffset:1001,pagesFetched:3,pageSize:100,totalCount:1250,truncated:false}),1);
   assert.equal(nextCatalogOffset({startOffset:1,pagesFetched:5,pageSize:100,totalCount:500,truncated:false}),1);
   assert.equal(nextCatalogOffset({startOffset:501,pagesFetched:5,pageSize:100,totalCount:0,truncated:true}),1001);
+  assert.equal(nextCatalogOffset({startOffset:1,pagesFetched:1,recordsFetched:52,pageSize:100,totalCount:98,truncated:true}),53);
+  assert.equal(nextCatalogOffset({startOffset:53,pagesFetched:1,recordsFetched:46,pageSize:100,totalCount:98,truncated:false}),1);
 });
