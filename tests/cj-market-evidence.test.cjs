@@ -9,7 +9,8 @@ const {
   buildCountryProductsQuery,
   extractCountryMatchedProducts,
   buildCountryEvidenceRow,
-  buildUnknownCountryEvidenceRow
+  buildUnknownCountryEvidenceRow,
+  upsertMarketEvidenceBatches
 } = require('../lib/cj-market-evidence.cjs');
 
 test('defaults to all 249 ISO 3166-1 countries and territories and accepts explicit overrides', () => {
@@ -99,4 +100,27 @@ test('removes a stale positive market claim when a successful country query does
   assert.equal(row.evidence_type, 'unknown');
   assert.equal(row.verified_at, null);
   assert.equal(row.expires_at, '2026-12-18T00:00:00.000Z');
+});
+
+test('writes large country evidence sets in bounded batches and stops on database errors', async () => {
+  const calls = [];
+  const db = {
+    from(table) {
+      assert.equal(table, 'product_market_availability');
+      return {
+        async upsert(rows, options) {
+          calls.push({ rows: rows.length, options });
+          return { error: null };
+        }
+      };
+    }
+  };
+  const records = Array.from({ length: 1001 }, (_, index) => ({ product_id: String(index), country_code: 'BD' }));
+  const result = await upsertMarketEvidenceBatches(db, records, 500);
+  assert.deepEqual(result, { written: 1001, batches: 3 });
+  assert.deepEqual(calls.map(call => call.rows), [500, 500, 1]);
+  assert.ok(calls.every(call => call.options.onConflict === 'product_id,country_code'));
+
+  const failingDb = { from: () => ({ upsert: async () => ({ error: new Error('write failed') }) }) };
+  await assert.rejects(() => upsertMarketEvidenceBatches(failingDb, records, 500), /write failed/);
 });
