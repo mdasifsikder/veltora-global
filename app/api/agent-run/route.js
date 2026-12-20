@@ -10,6 +10,8 @@ const { runOptionalProviderTask } = optionalProviderTask;
 import { syncCjCommissions } from '../../../lib/server-cj-commissions';
 import { verifyCjPromotionalProperty } from '../../../lib/cj-promotional-property.cjs';
 import retryPolicy from '../../../lib/agent-retry-policy.cjs';
+import agentReadinessReport from '../../../lib/agent-readiness-report.cjs';
+const { buildAgentReadinessReport } = agentReadinessReport;
 import paginatedFetch from '../../../lib/paginated-fetch.cjs';
 const { fetchAllRows } = paginatedFetch;
 import geminiRouting from '../../../lib/gemini-model.cjs';
@@ -508,7 +510,7 @@ export async function POST(req){
    }).eq('id',staleTask.id).eq('status','running');
    if(recoverError)throw recoverError;
   }
-  const {data:agentSettings,error:settingsError}=await db.from('agent_settings').select('id,display_name,enabled,integration_status');
+  const {data:agentSettings,error:settingsError}=await db.from('agent_settings').select('id,display_name,enabled,integration_status,description,capabilities');
   if(settingsError)throw settingsError;
   const settings=new Map((agentSettings||[]).map(agent=>[agent.id,agent]));
   // Durable daily work queue: every enabled, ready agent receives one scoped task per day.
@@ -840,6 +842,7 @@ export async function POST(req){
     const handoffReport=handoffRows.length
      ?handoffRows.map(row=>'['+row.agent_name+' · '+row.status+'] '+row.title+'\n'+String(row.result||'No result text recorded.').slice(0,900)).join('\n\n')
      :'No specialist-agent handoff reports were completed in the last 24 hours.';
+    const readinessReport=buildAgentReadinessReport(agentSettings||[]);
     status='completed';
     result=[
      'CEO OPERATIONS SNAPSHOT — READ ONLY',
@@ -850,6 +853,9 @@ export async function POST(req){
      'Pending conversions: '+(pending.count||0)+'.',
      'Display ads: '+(adsEnabled?'enabled in settings (publisher approval/serving still must be verified)':'not enabled in settings')+'.',
      'AI tasks created in last 7 days: '+taskRows.length+'; queued: '+taskRows.filter(x=>x.status==='queued').length+'; failed: '+taskRows.filter(x=>x.status==='failed').length+'.',
+     '',
+     'AGENT READINESS & BLOCKERS:',
+     readinessReport,
      '',
      'SPECIALIST AGENT HANDOFFS — shared task ledger, latest 24 hours:',
      handoffReport,
