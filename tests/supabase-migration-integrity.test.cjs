@@ -25,7 +25,8 @@ test('active migrations match Production history plus explicitly staged release 
   const stagedReleaseVersions = ['20261220143000', '20261221100000'];
   const expected = [...productionAppliedVersions, ...stagedReleaseVersions].sort();
   assert.deepEqual(versions, expected);
-  assert.ok(files.some(name => name.startsWith('20261220143000_storefront_cj_feed_price')), 'the CJ feed-price RPC migration must remain staged');\n  assert.ok(files.some(name => name.startsWith('20261221100000_global_catalog_discovery_fallback')), 'the global discovery fallback migration must be staged until explicit database rollout');
+  assert.ok(files.some(name => name.startsWith('20261220143000_storefront_cj_feed_price')), 'the CJ feed-price RPC migration must remain staged');
+  assert.ok(files.some(name => name.startsWith('20261221100000_global_catalog_discovery_fallback')), 'the global discovery fallback migration must be staged until explicit database rollout');
   assert.equal(new Set(versions).size, versions.length, 'migration timestamp versions must be unique');
   assert.ok(versions.every(version => /^\d{14}$/.test(version)), 'every migration must use a 14-digit timestamp');
 });
