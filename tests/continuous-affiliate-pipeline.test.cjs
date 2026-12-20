@@ -13,8 +13,8 @@ test('catalog ingestion and advertiser discovery run on separate recurring sched
   assert.match(source, /if\(agentId==='product-research'\)/);
 });
 
-test('publication gate runs frequently and can remove products that fail later checks', () => {
-  assert.match(source, /id:'product-quality-agent',intervalMinutes:14/);
+test('publication gate runs hourly and can remove products that fail later checks', () => {
+  assert.match(source, /id:'product-quality-agent',intervalMinutes:60/);
   assert.match(source, /for\(const p of products\)/);
   assert.match(source, /update\(\{is_published:false\}\)/);
   assert.match(source, /update\(\{is_published:true\}\)/);
