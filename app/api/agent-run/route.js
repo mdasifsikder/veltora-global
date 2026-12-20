@@ -697,10 +697,7 @@ export async function POST(req){
     // Official publisher/affiliate landing pages only. This is public research,
     // not an application, login, or claim of publisher approval.
     const officialPrograms=[
-     {name:'Awin',url:'https://www.awin.com/gb/faqs',signup:'https://ui.awin.com/publisher-signup/en/awin/',note:'Publisher signup is available; Awin says publishers can promote international programmes, but individual advertiser terms may restrict publisher location.'},
-     {name:'CJ Affiliate',url:'https://www.cj.com/support',signup:'https://www.cj.com/join',note:'CJ states publisher signup is free and requires an active website with a valid complete URL. Advertiser access follows account creation and programme approval.'},
-     {name:'impact.com',url:'https://impact.com/partners/affiliate-partners/',signup:'https://app.impact.com/signup/none/create-new-mediapartner-account-flow.ihtml',note:'impact.com states affiliate partner signup is free; publishers connect media properties and apply to individual brand programmes. Marketplace eligibility is not guaranteed.'},
-     {name:'Rakuten Advertising',url:'https://pubhelp.rakutenadvertising.com/hc/en-us/articles/360060314292-Requirements-for-New-Publishers',signup:'https://rakutenadvertising.com/',note:'Rakuten requires online-presence details, tax information, a valid mailing address, and acceptance of policies/disclosures; publisher account signup is free.'}
+     {name:'CJ Affiliate',url:'https://www.cj.com/support',signup:'https://www.cj.com/join',note:'Only the already-connected CJ network is in scope. Confirm publisher account access, joined advertiser relationship, official tracking-link status and country-specific merchant evidence. This public page check does not submit an application or alter account relationships.'}
     ];
     const sourceChecks=await Promise.all(officialPrograms.map(async item=>{
      try{
@@ -869,9 +866,10 @@ export async function POST(req){
     agent='analytics-agent';
     let commissionSync={status:'not_run',synced:0,message:'CJ commission sync was not run.'};
     try{commissionSync=await syncCjCommissions(db);}catch(error){commissionSync={status:'error',synced:0,message:String(error?.message||'CJ commission sync failed.').slice(0,220)};}
+    const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
     const [clickResult,conversionResult]=await Promise.all([
-     db.from('affiliate_clicks').select('id,clicked_at'),
-     db.from('affiliate_conversions').select('status,payout_status,commission_amount,currency,network_name')
+     db.from('affiliate_clicks').select('id,clicked_at,product_title,partner_name,destination_host').gte('clicked_at',since).limit(2000),
+     db.from('affiliate_conversions').select('status,payout_status,commission_amount,currency,network_name,occurred_at')
     ]);
     if(clickResult.error)throw clickResult.error;
     if(conversionResult.error)throw conversionResult.error;
@@ -887,7 +885,9 @@ export async function POST(req){
      'AFFILIATE ANALYTICS & COMMISSION SYNC',
      'CJ Commission Detail API sync: '+commissionSync.status+'. Records processed: '+Number(commissionSync.synced||0)+'. Pages: '+Number(commissionSync.pages||0)+'.',
      commissionSync.message,
-     'Recorded outbound clicks: '+(clickResult.data?.length||0)+'.',
+     'Recorded outbound affiliate clicks in the last 7 days: '+(clickResult.data?.length||0)+'.',
+     'Top clicked product/seller pairs: '+JSON.stringify(Object.entries((clickResult.data||[]).reduce((acc,row)=>{const key=String(row.product_title||'Unknown product')+' — '+String(row.partner_name||'Unknown seller');acc[key]=(acc[key]||0)+1;return acc;},{})).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([label,count])=>({label,count})))+'.',
+     'GA4 visitor sessions and Search Console impressions/queries: not available in this worker because no Google read-only analytics connector is implemented yet. Do not infer visitor traffic from affiliate clicks.',
      'Commission ledger: '+conversions.length+' total records; '+approved.length+' approved; '+pending.length+' pending; '+rejected.length+' rejected.',
      'Net approved USD commission recorded (including provider corrections): ' + approvedUsd.toFixed(2) + ' USD.',
      'Only accepted/locked/closed transactions count as approved. Pending transactions are not withdrawable income; actual payout timing and withdrawals remain controlled by CJ.',
@@ -1025,12 +1025,16 @@ export async function POST(req){
     const siteUrl=process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app';
     const technical=await runTechnicalSeoAudit(siteUrl);
     status='completed';
+    const missingCategory=published.filter(p=>!String(p.category||'').trim());
+    const seoPriority=published.filter(p=>String(p.description||'').trim().length<80||!String(p.category||'').trim()).slice(0,10).map(p=>({id:p.id,title:p.title||'Untitled',descriptionLength:String(p.description||'').trim().length,categoryMissing:!String(p.category||'').trim()}));
     result=[
      technical.report,
      'Published products checked: '+published.length+'.',
-     'Missing titles: '+published.filter(p=>!String(p.title||'').trim()).length+'. Missing/short descriptions (<80 characters): '+missingDescription.length+'. Missing HTTPS images: '+missingImage.length+'. Missing HTTPS affiliate links: '+missingLink.length+'.',
+     'Missing titles: '+missingTitle.length+'. Missing/short descriptions (<80 characters): '+missingDescription.length+'. Missing categories: '+missingCategory.length+'. Missing HTTPS images: '+missingImage.length+'. Missing HTTPS affiliate links: '+missingLink.length+'.',
+     'PRIORITIZED ON-PAGE SEO FIX QUEUE (read-only recommendations): '+JSON.stringify(seoPriority)+'.',
+     'Recommended next actions: improve short product descriptions using only provider facts; add useful FAQs that answer real product questions; ensure each category page links to relevant product pages; add descriptive image alt text; validate sitemap coverage and structured data. Keyword ideas must not be represented as search-volume data without Search Console evidence.',
      'No metadata, product, publishing or site settings were changed.'
-    ].join('\n');
+    ].join('\\n');
    }else if(agentId==='content-agent'){
     agent='content-agent';
     const {data:products,error:productError}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,partner_name').eq('is_published',true).limit(100);
