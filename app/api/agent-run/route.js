@@ -23,6 +23,8 @@ const { canRetryTask, normalizeMaxAttempts, nextRetryAt, failureDisposition } = 
 import agentRouting from '../../../lib/agent-routing.cjs';
 import ceoDelegation from '../../../lib/ceo-delegation.cjs';
 const { buildCeoDelegationPlan } = ceoDelegation;
+import googleReadOnlyAnalytics from '../../../lib/google-readonly-analytics.cjs';
+const { getGoogleReadOnlyAnalytics } = googleReadOnlyAnalytics;
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import catalogUpsert from '../../../lib/catalog-upsert.cjs';
@@ -880,6 +882,13 @@ export async function POST(req){
     const preparedForPayment=conversions.filter(row=>row.payout_status==='prepared_for_payment');
     const inPayoutCycle=conversions.filter(row=>row.payout_status==='in_payout_cycle');
     const approvedUsd=approved.filter(row=>row.currency==='USD').reduce((sum,row)=>sum+Number(row.commission_amount||0),0);
+    const googleReport=await getGoogleReadOnlyAnalytics();
+    const ga4Summary=googleReport.ga4
+     ?JSON.stringify(googleReport.ga4.rows.slice(0,8))
+     :'not available';
+    const searchSummary=googleReport.searchConsole
+     ?JSON.stringify(googleReport.searchConsole.rows.slice(0,12))
+     :'not available';
     status=commissionSync.status==='error'?'failed':'completed';
     result=[
      'AFFILIATE ANALYTICS & COMMISSION SYNC',
@@ -887,7 +896,10 @@ export async function POST(req){
      commissionSync.message,
      'Recorded outbound affiliate clicks in the last 7 days: '+(clickResult.data?.length||0)+'.',
      'Top clicked product/seller pairs: '+JSON.stringify(Object.entries((clickResult.data||[]).reduce((acc,row)=>{const key=String(row.product_title||'Unknown product')+' — '+String(row.partner_name||'Unknown seller');acc[key]=(acc[key]||0)+1;return acc;},{})).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([label,count])=>({label,count})))+'.',
-     'GA4 visitor sessions and Search Console impressions/queries: not available in this worker because no Google read-only analytics connector is implemented yet. Do not infer visitor traffic from affiliate clicks.',
+     'Google read-only analytics connector status: '+googleReport.status+'. Missing configuration: '+(googleReport.missing||[]).join(', ')+'. Errors: '+(googleReport.errors||[]).join('; ')+'.',
+     'GA4 sessions/users/engagement by channel and landing page (last 7 completed days): '+ga4Summary+'.',
+     'Search Console queries/pages/countries (last 7 completed days; 3-day freshness buffer): '+searchSummary+'.',
+     'GA4 sessions and Search Console clicks/impressions are separate measurements from affiliate outbound clicks; do not equate any one of them with sales or commissions.',
      'Commission ledger: '+conversions.length+' total records; '+approved.length+' approved; '+pending.length+' pending; '+rejected.length+' rejected.',
      'Net approved USD commission recorded (including provider corrections): ' + approvedUsd.toFixed(2) + ' USD.',
      'Only accepted/locked/closed transactions count as approved. Pending transactions are not withdrawable income; actual payout timing and withdrawals remain controlled by CJ.',
