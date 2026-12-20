@@ -1,0 +1,18 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { buildProviderCategoryPath, nextCatalogOffset } = require('../lib/cj-catalog-state.cjs');
+
+test('CJ parent and child categories form a dynamic hierarchical catalog path', () => {
+  assert.equal(buildProviderCategoryPath('Computers','Software'), 'Computers > Software');
+  assert.equal(buildProviderCategoryPath('Software','software'), 'Software');
+  assert.equal(buildProviderCategoryPath('Other',''), 'Other');
+  assert.equal(buildProviderCategoryPath('Home & Garden','Kitchen Appliances'), 'Home & Garden > Kitchen Appliances');
+});
+
+test('catalog pagination advances across runs and resets only after the feed cycle is complete', () => {
+  assert.equal(nextCatalogOffset({startOffset:1,pagesFetched:5,pageSize:100,totalCount:1250,truncated:true}),501);
+  assert.equal(nextCatalogOffset({startOffset:501,pagesFetched:5,pageSize:100,totalCount:1250,truncated:true}),1001);
+  assert.equal(nextCatalogOffset({startOffset:1001,pagesFetched:3,pageSize:100,totalCount:1250,truncated:false}),1);
+  assert.equal(nextCatalogOffset({startOffset:1,pagesFetched:5,pageSize:100,totalCount:500,truncated:false}),1);
+});
