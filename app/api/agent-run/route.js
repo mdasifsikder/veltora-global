@@ -148,7 +148,9 @@ async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100,start
   if(rows.length<pageSize||all.length>=totalCount)break;
   offset+=pageSize;
  }
- return {ok:true,products:all,totalCount,pages,truncated:totalCount>0&&totalCount>all.length,nextOffset:totalCount>0&&totalCount>all.length?offset:1};
+ const nextOffset=startOffset+pages*pageSize;
+ const truncated=pages===maxPages&&totalCount>0&&nextOffset<=totalCount;
+ return {ok:true,products:all,totalCount,pages,truncated,nextOffset:truncated?nextOffset:1};
 }
 
 
