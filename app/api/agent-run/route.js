@@ -144,7 +144,7 @@ async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100}){
 
 const {
  normalizeCountryCodes, extractCountryMatchedProducts, extractServiceableAreaCodes, hasServiceableArea,
- buildCountryEvidenceRow, buildUnknownCountryEvidenceRow
+ buildCountryEvidenceRow, buildUnknownCountryEvidenceRow, upsertMarketEvidenceBatches
 }=cjMarketEvidence;
 
 async function syncJoinedAdvertiserPartners(db,{account,advertisers}) {
@@ -228,6 +228,8 @@ async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
  ]));
  let verified=0,unknown=0;
  const countryResults=[];
+ const evidenceRowsToWrite=[];
+ const unknownRowsToWrite=[];
  for(const countryCode of countries){
   const confirmed=new Set();
   const evidenceRows=[];
@@ -241,9 +243,7 @@ async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
    confirmed.add(key);
   }
   if(evidenceRows.length){
-   const {error:writeError}=await db.from('product_market_availability')
-    .upsert(evidenceRows,{onConflict:'product_id,country_code'});
-   if(writeError)throw writeError;
+   evidenceRowsToWrite.push(...evidenceRows);
    verified+=evidenceRows.length;
   }
   const unknownRows=[];
@@ -259,13 +259,12 @@ async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
    }));
   }
   if(unknownRows.length){
-   const {error:unknownError}=await db.from('product_market_availability')
-    .upsert(unknownRows,{onConflict:'product_id,country_code'});
-   if(unknownError)throw unknownError;
+   unknownRowsToWrite.push(...unknownRows);
    unknown+=unknownRows.length;
   }
   countryResults.push({country:countryCode,verified:confirmed.size,checked:successfullyChecked.size});
  }
+ const evidenceWrite=await upsertMarketEvidenceBatches(db,[...evidenceRowsToWrite,...unknownRowsToWrite],500);
  const areaValues=providerProducts.map(row=>String(row.serviceableAreas||'').trim()).filter(Boolean);
  const areaCountries=[...new Set(areaValues.flatMap(value=>extractServiceableAreaCodes(value)))].sort();
  const unfilteredControl={
@@ -279,7 +278,7 @@ async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
  };
  return {
   status:errors?'partial':'completed',countries,verified,unknown,errors,requests,
-  unfiltered_control:unfilteredControl,country_results:countryResults,
+  unfiltered_control:unfilteredControl,country_results:countryResults,evidence_write:evidenceWrite,
   message:'CJ exact product responses were matched to joined advertisers and each product serviceableAreas field. Positive evidence means the provider lists the advertiser as serving that country; it does not guarantee postal-code delivery, item-level stock, shipping cost or delivery time. Stock remains unknown.'
 };
 }
