@@ -51,7 +51,7 @@ export async function GET(req) {
     products: db.from('products').select('*').order('created_at', { ascending: false }).limit(500),
     markets: db.from('product_market_availability').select('*').order('updated_at', { ascending: false }).limit(1000),
     partners: db.from('affiliate_partners').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: true }).limit(200),
-    tasks: db.from('ai_tasks').select('*').order('created_at', { ascending: false }).limit(100),
+    tasks: db.from('ai_tasks').select('*').order('created_at', { ascending: false }).limit(250),
     logs: db.from('agent_logs').select('*').order('created_at', { ascending: false }).limit(50),
     clicks: db.from('affiliate_clicks').select('*', { count: 'exact' }).order('clicked_at', { ascending: false }).limit(100),
     conversions: db.from('affiliate_conversions').select('*').order('created_at', { ascending: false }).limit(200),
