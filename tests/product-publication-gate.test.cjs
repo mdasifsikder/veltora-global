@@ -72,7 +72,7 @@ test('public product detail, affiliate redirect, sitemap and SQL catalog all req
   const productPage = fs.readFileSync(path.join(root, 'app/product/[id]/page.js'), 'utf8');
   const redirect = fs.readFileSync(path.join(root, 'app/go/[id]/route.js'), 'utf8');
   const sitemap = fs.readFileSync(path.join(root, 'app/sitemap.js'), 'utf8');
-  const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261220110000_require_approved_advertiser_program.sql'), 'utf8');
+  const migration = fs.readFileSync(path.join(root, 'supabase/pending-migrations/20261220110000_require_approved_advertiser_program.sql'), 'utf8');
   assert.match(productPage, /hasApprovedAdvertiserProgram\(approvedPartners, product, networkAccounts\)/);
   assert.match(redirect, /hasApprovedAdvertiserProgram\(approvedPartners, product, networkAccounts\)/);
   assert.match(sitemap, /hasApprovedAdvertiserProgram\(approvedPartners, product, networkAccounts\)/);
