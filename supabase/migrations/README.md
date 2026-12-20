@@ -61,7 +61,7 @@ The connected Production project reports **39 applied migrations**. The exact ve
 
 - The credential vault uses AES-256-GCM. Never replace its encryption key with an unrelated key or commit it to source control. Existing unreadable credentials must be replaced only through the owner-only secure Admin flow, followed by a provider connection test.
 - CJ is the only connected affiliate network in current scope. Market Research must not activate or apply to other networks without owner instruction.
-- GA4 visitor sessions and Search Console impressions, queries and landing-page metrics are not yet connected to the Analytics Agent. Affiliate clicks must never be presented as total visitors.
+- The Analytics Agent now has a read-only GA4 Data API and Search Console API connector. It remains unconfigured until `GOOGLE_SERVICE_ACCOUNT_JSON` (or split service-account credentials), `GA4_PROPERTY_ID`, and `GOOGLE_SEARCH_CONSOLE_SITE_URL` are set in Vercel and the service-account email is granted Viewer/Read-only access to the GA4 property and Search Console property. Affiliate clicks must never be presented as total visitors.
 - Social publishing remains disabled until official OAuth authorization and owner-approved scopes are present. Paid AI and paid advertising remain disabled unless explicitly approved.
 
 ## Access control and safety
@@ -75,5 +75,5 @@ The connected Production project reports **39 applied migrations**. The exact ve
 - Complete the full 17-agent code and task-output audit; fix the identified capability gaps and test every enabled handler plus every disabled-agent safety gate.
 - Run all GitHub CI checks on the consolidated agent-quality release.
 - When Vercel deployment quota permits, deploy the merged catalog/CEO changes and verify production homepage, discovery endpoint, country-specific purchase flow and the worker endpoint.
-- Connect GA4 and Search Console read-only data before describing Analytics as full visitor/organic-search analytics.
+- Configure the GA4 and Search Console read-only connector using `docs/google-readonly-analytics-setup.md`, then verify returned sessions, channel groups, landing pages, search queries, impressions and clicks before describing Analytics as connected.
 - Keep external posts, advertiser applications, legal acceptance, paid spend and other external account actions approval-gated.
