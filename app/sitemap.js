@@ -1,5 +1,7 @@
 import { adminDb } from "../lib/server-admin";
 import { buildProductSitemapEntries } from "../lib/product-sitemap.cjs";
+import publicationGate from "../lib/product-publication-gate.cjs";
+const { hasApprovedAdvertiserProgram } = publicationGate;
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -31,13 +33,21 @@ export default async function sitemap() {
     const db = adminDb();
     const { data: products, error: productError } = await db
       .from("products")
-      .select("id,created_at,affiliate_url,link_verified_at,is_published")
+      .select("id,created_at,affiliate_url,link_verified_at,is_published,partner_name,affiliate_network")
       .eq("is_published", true)
       .not("link_verified_at", "is", null)
       .limit(5000);
     if (productError || !products?.length) return entries;
 
-    const eligibleProducts = products.filter(product => /^https:\/\//i.test(product.affiliate_url || ""));
+    const [{ data: approvedPartners, error: partnerError }, { data: networkAccounts, error: networkError }] = await Promise.all([
+      db.from("affiliate_partners").select("name,source_type,network_account_id,active,program_status").eq("active", true).eq("program_status", "approved"),
+      db.from("affiliate_network_accounts").select("id,network_key,status,enabled")
+    ]);
+    if (partnerError || networkError) return entries;
+    const eligibleProducts = products.filter(product =>
+      /^https:\/\//i.test(product.affiliate_url || "") &&
+      hasApprovedAdvertiserProgram(approvedPartners, product, networkAccounts)
+    );
     if (!eligibleProducts.length) return entries;
 
     const { data: markets, error: marketError } = await db
