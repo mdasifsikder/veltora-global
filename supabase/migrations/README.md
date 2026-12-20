@@ -1,8 +1,8 @@
 # Supabase migration reconciliation
 
-## Verified Production migration history — 2026-12-16
+## Verified Production migration history — 2026-12-21
 
-The connected Production project reports **36 applied migrations**. The exact version/name pairs and SQL statements were retrieved read-only from `supabase_migrations.schema_migrations`. The active migration directory must contain exact version/name matches for every applied migration.
+The connected Production project reports **39 applied migrations**. The exact version/name pairs are recorded below. The active repository migration directory must contain exact version/name matches for every applied migration.
 
 ```text
 20261204161747  secure_affiliate_platform
@@ -41,34 +41,39 @@ The connected Production project reports **36 applied migrations**. The exact ve
 20261215151855  add_consumer_psychology_agent
 20261216075738  route_agent_worker_to_vercel
 20261216080338  enforce_affiliate_only_product_mode
+20261220071547  require_approved_advertiser_program_20261220
+20261220092129  storefront_cj_feed_price
+20261220193555  global_catalog_discovery_fallback
 ```
 
-## Reconciliation and safety
+## Reconciliation and release state
 
-- All 36 applied migrations are represented in the active repository migration directory using their exact remote version and name.
-- SQL for migrations added during this reconciliation was recovered from the stored Production migration statements, not reconstructed from assumptions.
+- All 39 applied Production migrations are restored in the active repository migration directory with their exact remote versions and names.
 - The old local-only baseline and compatibility copies remain under `supabase/migrations_archive/`; never run archived SQL.
-- The former pending Consumer Psychology seed `supabase/migrations_archive/legacy-unapplied-20261214100000_add_consumer_psychology_agent.sql` is archived because the equivalent seed was already applied in Production as `20261215151855_add_consumer_psychology_agent`.
-- The affiliate-only product-mode constraint is applied. Production data remains 53 affiliate-mode rows, 0 dropshipping-mode rows, and 0 NULL mode rows.
-- The worker scheduler migration `20261216075738_route_agent_worker_to_vercel.sql` has been applied and verified in Production. The affiliate-only product-mode constraint is now applied and verified. Do not run additional migrations or deploy Production without the owner's explicit approval.
+- The former pending Consumer Psychology seed `supabase/migrations_archive/legacy-unapplied-20261214100000_add_consumer_psychology_agent.sql` remains archived because its equivalent was already applied in Production as `20261215151855_add_consumer_psychology_agent`.
+- The affiliate-only product-mode constraint is applied. Product records must remain affiliate-only; merchants handle checkout and fulfilment.
+- The global discovery RPC migration is applied as `20261220193555_global_catalog_discovery_fallback`. It exposes approved published product facts only and never returns affiliate or checkout URLs.
+- The discovery RPC returned 38 eligible product records at the last verification. Country-specific purchase eligibility remains separate and the strict Product Quality gate is unchanged.
+- PR #206 and PR #207 are merged. Their GitHub CI checks passed. The production deployment is still pending because the Vercel deployment API reported its daily deployment quota has been reached; do not claim the new code is live until a READY deployment and live endpoint checks pass.
+- `20261221013000_agent_capability_descriptions` is staged with the agent audit release; it updates Admin descriptions/capability metadata only and does not enable or disable agents.
 
-## Affiliate-only catalog audit
+## Credential vault and integrations
 
-Production contains 53 total rows, 53 affiliate mode, 0 dropshipping mode, 0 NULL mode, and 0 published products. Product-market availability, affiliate partner, click and conversion tables were previously read-only audited. No product has been made public by this reconciliation. Products must remain unpublished until a real approved affiliate relationship, independently verified tracking URL, current merchant evidence, country eligibility, currency and availability are recorded.
+- The credential vault uses AES-256-GCM. Never replace its encryption key with an unrelated key or commit it to source control. Existing unreadable credentials must be replaced only through the owner-only secure Admin flow, followed by a provider connection test.
+- CJ is the only connected affiliate network in current scope. Market Research must not activate or apply to other networks without owner instruction.
+- GA4 visitor sessions and Search Console impressions, queries and landing-page metrics are not yet connected to the Analytics Agent. Affiliate clicks must never be presented as total visitors.
+- Social publishing remains disabled until official OAuth authorization and owner-approved scopes are present. Paid AI and paid advertising remain disabled unless explicitly approved.
 
-## Credential vault
+## Access control and safety
 
-The credential vault uses AES-256-GCM. A new encryption key was generated and stored inside Supabase Vault by the applied `20261214200858` migration. Never replace it with an unrelated key or commit it to source control. Existing unreadable credentials must be explicitly replaced through the owner-only secure Admin flow, then the provider connection test must pass.
+- Storefront discovery is server-only and granted to `service_role`; public and authenticated roles must not receive execute permission.
+- RLS remains enabled on private operational tables. Do not add broad policies to silence informational advisor findings.
+- Product publication requires the existing approved network and advertiser programme, exact provider-issued HTTPS tracking link, trusted link verification timestamp, complete product facts, disclosure and current country-specific merchant evidence. Never weaken this gate.
 
-## Access control
+## Remaining release verification
 
-The storefront RPC functions are server-only and granted to `service_role`; public and authenticated roles must not receive execute permission. RLS is enabled on private operational tables. Tables intentionally lacking user-facing policies remain inaccessible to anon/authenticated roles; do not add broad policies to silence informational advisor findings.
-
-## Release verification still required
-
-- Run all GitHub CI checks on the consolidated release branch.
-- Reach and test the exact branch Preview, including the storefront, Admin sign-in, protected APIs and country-specific catalog pagination.
-- Verify the Supabase scheduled worker after the next Vercel Production deployment, then complete credential vault recovery and approved CJ publisher/advertiser setup.
-- Keep paid AI disabled and ads disabled until the relevant provider accounts and IDs are approved.
-- Keep products unpublished until real market and tracking evidence is present.
-- Publish only after the owner explicitly approves the exact tested release.
+- Complete the full 17-agent code and task-output audit; fix the identified capability gaps and test every enabled handler plus every disabled-agent safety gate.
+- Run all GitHub CI checks on the consolidated agent-quality release.
+- When Vercel deployment quota permits, deploy the merged catalog/CEO changes and verify production homepage, discovery endpoint, country-specific purchase flow and the worker endpoint.
+- Connect GA4 and Search Console read-only data before describing Analytics as full visitor/organic-search analytics.
+- Keep external posts, advertiser applications, legal acceptance, paid spend and other external account actions approval-gated.
