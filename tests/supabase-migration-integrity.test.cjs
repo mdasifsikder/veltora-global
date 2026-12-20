@@ -18,15 +18,15 @@ const productionAppliedVersions = [
   '20261208132431','20261208132653','20261210071933','20261212134512',
   '20261212135616','20261213100851','20261214150230','20261214161734',
   '20261214162500','20261214173913','20261214200858','20261215115900',
-  '20261215132542','20261215151855','20261216075738','20261216080338'
+  '20261215132542','20261215151855','20261216075738','20261216080338','20261220193555'
 ];
 
 test('active migrations match Production history plus explicitly staged release migrations', () => {
-  const stagedReleaseVersions = ['20261220143000', '20261221100000'];
+  const stagedReleaseVersions = ['20261220143000'];
   const expected = [...productionAppliedVersions, ...stagedReleaseVersions].sort();
   assert.deepEqual(versions, expected);
   assert.ok(files.some(name => name.startsWith('20261220143000_storefront_cj_feed_price')), 'the CJ feed-price RPC migration must remain staged');
-  assert.ok(files.some(name => name.startsWith('20261221100000_global_catalog_discovery_fallback')), 'the global discovery fallback migration must be staged until explicit database rollout');
+  assert.ok(files.some(name => name.startsWith('20261220193555_global_catalog_discovery_fallback')), 'the global discovery fallback migration must match its applied Supabase version');
   assert.equal(new Set(versions).size, versions.length, 'migration timestamp versions must be unique');
   assert.ok(versions.every(version => /^\d{14}$/.test(version)), 'every migration must use a 14-digit timestamp');
 });
@@ -78,7 +78,7 @@ test('affiliate-only database constraint is applied, explicit, and does not publ
 
 test('migration documentation records verified Production history and applied release gates', () => {
   const readme = fs.readFileSync(path.join(migrationsDir, 'README.md'), 'utf8');
-  assert.match(readme, /36 applied migrations/);
+  assert.match(readme, /37 applied migrations/);
   assert.match(readme, /20261212135616/);
   assert.match(readme, /legacy-unapplied-20261214100000_add_consumer_psychology_agent\.sql/);
   assert.match(readme, /20261216080338\s+enforce_affiliate_only_product_mode/);
