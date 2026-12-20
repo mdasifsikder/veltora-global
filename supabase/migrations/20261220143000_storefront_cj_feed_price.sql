@@ -56,7 +56,7 @@ AS $function$
     AND coalesce(m.stock_status, 'unknown') <> 'out_of_stock'
     AND (coalesce(m.stock_status, 'unknown') IN ('unknown', 'not_provided')
       OR (m.stock_expires_at IS NOT NULL AND m.stock_expires_at > now()))
-    AND m.currency ~ '^[A-Z]{3}
+    AND m.currency ~ '^[A-Z]{3}$'
     AND m.merchant_destination_url ~* '^https://'
     AND m.evidence_url ~* '^https://'
     AND m.evidence_type IN ('merchant_page', 'merchant_api', 'merchant_terms', 'network_api', 'owner_verified')
@@ -73,38 +73,10 @@ AS $function$
       (p_before_created_at IS NULL AND p_before_id IS NULL)
       OR (
         p_before_created_at IS NOT NULL AND p_before_id IS NOT NULL
-        AND (coalesce(p.created_at, 'epoch'::timestamptz), p.id) < (p_before_created_at, p_before_id)
+        AND (p.created_at, p.id) < (p_before_created_at, p_before_id)
       )
     )
-  ORDER BY coalesce(p.created_at, 'epoch'::timestamptz) DESC, p.id DESC
-  LIMIT least(greatest(coalesce(p_limit, 48), 1), 101);
-$function$;
-
-REVOKE ALL ON FUNCTION public.get_verified_storefront_products_page_v2(text, text, text, timestamptz, uuid, integer) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products_page_v2(text, text, text, timestamptz, uuid, integer) TO service_role;
-COMMENT ON FUNCTION public.get_verified_storefront_products_page_v2(text, text, text, timestamptz, uuid, integer) IS
-  'Verified storefront page with separate market-local price and original network feed listing price/currency.';
-
-    AND m.merchant_destination_url ~* '^https://'
-    AND m.evidence_url ~* '^https://'
-    AND m.evidence_type IN ('merchant_page', 'merchant_api', 'merchant_terms', 'network_api', 'owner_verified')
-    AND m.verified_at IS NOT NULL
-    AND m.verified_at <= now()
-    AND m.verified_at >= now() - interval '30 days'
-    AND (m.expires_at IS NULL OR m.expires_at > now())
-    AND (m.checkout_embed_enabled = false OR m.checkout_url ~* '^https://')
-    AND (nullif(btrim(coalesce(p_query, '')), '') IS NULL
-      OR p.search_vector @@ websearch_to_tsquery('simple', left(btrim(p_query), 100)))
-    AND (nullif(btrim(coalesce(p_category, '')), '') IS NULL
-      OR lower(btrim(coalesce(p.category, ''))) = lower(btrim(p_category)))
-    AND (
-      (p_before_created_at IS NULL AND p_before_id IS NULL)
-      OR (
-        p_before_created_at IS NOT NULL AND p_before_id IS NOT NULL
-        AND (coalesce(p.created_at, 'epoch'::timestamptz), p.id) < (p_before_created_at, p_before_id)
-      )
-    )
-  ORDER BY coalesce(p.created_at, 'epoch'::timestamptz) DESC, p.id DESC
+  ORDER BY p.created_at DESC, p.id DESC
   LIMIT least(greatest(coalesce(p_limit, 48), 1), 101);
 $function$;
 
