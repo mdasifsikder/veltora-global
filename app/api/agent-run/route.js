@@ -865,7 +865,7 @@ export async function POST(req){
      const cutoff=new Date(Date.now()-6*60*60*1000).toISOString();
      const {data:recentHandoff,error:handoffLookupError}=await db.from('ai_tasks')
       .select('id').eq('agent_name',handoff.agentId)
-      .in('status',['queued','running','completed']).gte('created_at',cutoff).limit(1);
+      .in('status',['queued','running','completed','failed','needs_approval']).gte('created_at',cutoff).limit(1);
      if(handoffLookupError)throw handoffLookupError;
      if(recentHandoff?.length)continue;
      const {data:createdHandoff,error:handoffInsertError}=await db.from('ai_tasks').insert({
