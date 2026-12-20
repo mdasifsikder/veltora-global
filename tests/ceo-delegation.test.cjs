@@ -26,3 +26,14 @@ test('deduplicates specialist assignments and caps fan-out', () => {
   assert.equal(plan.length, 4);
   assert.equal(new Set(plan.map(item => item.agentId)).size, plan.length);
 });
+
+test('daily CEO operations command delegates partner and catalog blockers automatically', () => {
+  const plan = buildCeoDelegationPlan(
+    'CEO operations review: inspect current catalog, partner approvals, clicks, conversions, queued tasks and blockers.'
+  );
+  assert.deepEqual(plan.map(item => item.agentId), [
+    'product-research',
+    'affiliate-auditor',
+    'market-research'
+  ]);
+});
