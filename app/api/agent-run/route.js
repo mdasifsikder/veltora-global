@@ -22,6 +22,8 @@ import safeUrl from '../../../lib/safe-public-url.cjs';
 import catalogUpsert from '../../../lib/catalog-upsert.cjs';
 import publicationGate from '../../../lib/product-publication-gate.cjs';
 import productResearchTaskStatus from '../../../lib/product-research-task-status.cjs';
+import cjApprovalDedupe from '../../../lib/cj-approval-dedupe.cjs';
+const { buildCjApplicationCandidates } = cjApprovalDedupe;
 const { isProductResearchTaskFailure } = productResearchTaskStatus;
 import joinedAdvertiserPartner from '../../../lib/cj-joined-advertiser-partner.cjs';
 import cjMarketEvidence from '../../../lib/cj-market-evidence.cjs';
@@ -619,33 +621,29 @@ export async function POST(req){
     try{cjProspectSnapshot=await listCjAdvertiserProspects(db,500);}
     catch(error){cjProspectReadError=String(error?.message||'CJ prospect data could not be read.').slice(0,220);}
     const cjProspectLines=buildCjProspectSummary(cjProspectSnapshot,8);
-    // Place a small, evidence-backed batch of new CJ advertiser candidates in the owner approval inbox.
-    // EPC is a performance signal, not a commission rate; the proposal explicitly keeps unknown terms unknown.
-    let approvalProposal={created:false,candidates:0};
+    // Persist each advertiser proposal decision: pending, approved and rejected candidates
+    // must not be repeatedly re-submitted to the owner inbox on later daily runs.
+    let approvalProposal={created:false,candidates:0,reason:'No new verified advertiser prospects are available.'};
     if(cjProspectSnapshot?.prospects?.length){
-     const {data:pendingApprovals,error:pendingApprovalError}=await db.from('agent_approval_requests')
-      .select('requested_payload').eq('action_type','cj_advertiser_application').eq('status','pending').limit(100);
-     if(pendingApprovalError)throw pendingApprovalError;
-     const alreadyPending=new Set((pendingApprovals||[]).flatMap(row=>(row.requested_payload?.candidates||[]).map(candidate=>String(candidate.advertiser_id))));
-     const candidates=cjProspectSnapshot.prospects
-      .filter(item=>/^\d+$/.test(String(item.advertiser_id||''))&&isOfficialCjPublisherSignupUrl(item.program_url,item.advertiser_id)&&!alreadyPending.has(String(item.advertiser_id))&&!['submitted','approved','rejected','owner_approved'].includes(String(item.application_status||'')))
-      .slice(0,5).map(item=>({
-       advertiser_id:String(item.advertiser_id),advertiser_name:String(item.advertiser_name||''),
-       program_url:String(item.program_url),category:Array.isArray(item.category)?item.category:[],
-       seven_day_epc:item.seven_day_epc??null,three_month_epc:item.three_month_epc??null,
-       priority_score:Number(item.priority_score||0),priority_reason:String(item.priority_reason||'')
-      }));
+     const priorApprovalRequests=await fetchAllRows((from,to)=>db.from('agent_approval_requests')
+      .select('requested_payload').eq('action_type','cj_advertiser_application')
+      .in('status',['pending','approved','rejected']).range(from,to),{pageSize:1000,maxRows:50000});
+     const candidates=buildCjApplicationCandidates(
+      cjProspectSnapshot.prospects,priorApprovalRequests,isOfficialCjPublisherSignupUrl,5
+     );
      if(candidates.length){
       const {error:proposalError}=await db.from('agent_approval_requests').insert({
        task_id:task.id,agent_name:'market-research',action_type:'cj_advertiser_application',
        title:'CJ বিজ্ঞাপনদাতা আবেদন পর্যালোচনা · '+candidates.length+'টি প্রস্তাব',
-       explanation:'এজেন্ট CJ-এর সংরক্ষিত prospect তালিকা থেকে সর্বোচ্চ ৫টি not-joined বিজ্ঞাপনদাতা বেছে দিয়েছে। এটি আবেদন জমা নয়। EPC হলো publisher performance signal—কমিশন হার নয়। কমিশন %, cookie duration, দেশগত eligibility ও পূর্ণ চুক্তির শর্ত এই রেকর্ডে নিশ্চিত নেই; আবেদন করার আগে CJ-এর অফিসিয়াল পৃষ্ঠায় সেগুলো যাচাই করতে হবে। আপনার অনুমতি কেবল এই প্রস্তাবগুলো নিয়ে পরবর্তী আবেদন-ধাপ শুরু করার সম্মতি হিসেবে গণ্য হবে।',
+       explanation:'এজেন্ট CJ-এর সংরক্ষিত prospect তালিকা থেকে সর্বোচ্চ ৫টি নতুন not-joined বিজ্ঞাপনদাতা বেছে দিয়েছে। আগের pending/approved/rejected প্রস্তাব পুনরায় দেখানো হবে না। এটি আবেদন জমা নয়। EPC হলো publisher performance signal—কমিশন হার নয়। কমিশন %, cookie duration, দেশগত eligibility ও পূর্ণ চুক্তির শর্ত এই রেকর্ডে নিশ্চিত নেই; আবেদন করার আগে CJ-এর অফিসিয়াল পৃষ্ঠায় সেগুলো যাচাই করতে হবে।',
        risk_level:'medium',
        requested_payload:{workflow:'cj_advertiser_application',network_key:'cj',candidates,terms_status:'not_verified',submission_status:'not_submitted'},
        status:'pending'
       });
       if(proposalError)throw proposalError;
-      approvalProposal={created:true,candidates:candidates.length};
+      approvalProposal={created:true,candidates:candidates.length,reason:''};
+     }else{
+      approvalProposal.reason='All currently eligible prospects already have a pending, approved or rejected Admin decision; no duplicate proposal was created.';
      }
     }
     const networks=networkResult.data||[];
@@ -680,7 +678,7 @@ export async function POST(req){
      'Network accounts recorded: '+networks.length+'. Approved and enabled: '+approved.length+'. Applications marked submitted: '+pending.length+'.',
      'Published products with HTTPS affiliate destinations: '+published.length+'. Total products: '+products.length+'.',
      'Tracked outbound clicks in the last 7 days: '+(clickResult.count||0)+'.',
-     'CJ OWNER APPROVAL INBOX: '+(approvalProposal.created?approvalProposal.candidates+' advertiser candidate(s) submitted to Admin Approval Center for review.':'No new non-duplicate candidates were queued; existing pending proposals or missing verified prospects may explain this.'),
+     'CJ OWNER APPROVAL INBOX: '+(approvalProposal.created?approvalProposal.candidates+' new advertiser candidate(s) submitted to Admin Approval Center for review.':approvalProposal.reason),
      '',
      ...cjProspectLines,
      cjProspectReadError?'CJ prospect read warning: '+cjProspectReadError:'CJ prospect data read: successful.',
