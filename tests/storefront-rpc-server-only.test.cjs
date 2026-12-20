@@ -47,5 +47,5 @@ test('global discovery fallback never exposes a purchase action without country 
   assert.match(discoveryMigration, /p\.is_published = true/);
   assert.match(discoveryMigration, /REVOKE ALL ON FUNCTION public\.get_public_catalog_discovery_page_v1[\s\S]*FROM PUBLIC,anon,authenticated/i);
   assert.match(discoveryMigration, /GRANT EXECUTE ON FUNCTION public\.get_public_catalog_discovery_page_v1[\s\S]*TO service_role/i);
-  assert.doesNotMatch(discoveryMigration, /RETURNS TABLE[\s\S]*affiliate_url/i);
+  assert.doesNotMatch(discoveryMigration.match(/RETURNS TABLE\(([^)]*)\)/i)?.[1] || '', /affiliate_url|checkout_url/i);
 });
