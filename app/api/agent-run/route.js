@@ -818,13 +818,53 @@ export async function POST(req){
     ].join('\n');
    }else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
-    const {data:products,error:e}=await db.from('products').select('id,title,affiliate_url,is_published').limit(1000);if(e)throw e;
-    const invalid=(products||[]).filter(p=>!/^https:\/\//i.test(p.affiliate_url||''));
-    const drafts=(products||[]).filter(p=>p.is_published===false);
-    status='completed';result=`Affiliate link audit complete. Products checked: ${products?.length||0}. HTTPS affiliate links: ${(products||[]).length-invalid.length}. Invalid or missing links: ${invalid.length}. Draft products: ${drafts.length}. No product records were changed.`;
+    const [productResult,networkResult,partnerResult,markets]=await Promise.all([
+     db.from('products').select('id,title,description,category,image_url,affiliate_url,affiliate_network,partner_name,disclosure,link_verified_at,is_published').limit(2000),
+     db.from('affiliate_network_accounts').select('network_key,status,enabled'),
+     db.from('affiliate_partners').select('name,source_type,network_account_id,active,program_status'),
+     fetchAllRows((from,to)=>db.from('product_market_availability').select('product_id,country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,delivery_note,verified_at,expires_at').range(from,to),{pageSize:1000,maxRows:50000})
+    ]);
+    const failed=[productResult,networkResult,partnerResult].find(x=>x.error);if(failed)throw failed.error;
+    const products=productResult.data||[],networks=networkResult.data||[],partners=partnerResult.data||[];
+    const normalizeKey=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/affiliate$/,'');
+    const approvedNetworks=new Set(networks.filter(n=>n.status==='approved'&&n.enabled===true).map(n=>normalizeKey(n.network_key)));
+    const evidenceByProduct=new Map();for(const row of markets){const rows=evidenceByProduct.get(row.product_id)||[];rows.push(row);evidenceByProduct.set(row.product_id,rows);}
+    const blockers={unapproved_network:0,unapproved_advertiser_program:0,invalid_https_tracking_url:0,missing_or_stale_link_verification:0,missing_current_market_evidence:0,missing_disclosure:0};
+    const affected=[];
+    for(const p of products){
+     const reasons=[];
+     if(!approvedNetworks.has(normalizeKey(p.affiliate_network))){blockers.unapproved_network++;reasons.push('network not approved/enabled');}
+     if(!hasApprovedAdvertiserProgram(partners,p,networks)){blockers.unapproved_advertiser_program++;reasons.push('advertiser programme not approved');}
+     if(!isAcceptableHttpsUrl(String(p.affiliate_url||''))){blockers.invalid_https_tracking_url++;reasons.push('tracking URL invalid');}
+     if(!resolveVerifiedLinkTimestamp(p,p.affiliate_url)){blockers.missing_or_stale_link_verification++;reasons.push('exact tracking URL verification missing/stale');}
+     if(!hasCurrentMarketEvidence(evidenceByProduct.get(p.id)||[])){blockers.missing_current_market_evidence++;reasons.push('current country evidence missing');}
+     if(!/affiliate|commission/i.test(String(p.disclosure||''))){blockers.missing_disclosure++;reasons.push('affiliate disclosure missing');}
+     if(reasons.length&&affected.length<12)affected.push({title:p.title||'Untitled',published:p.is_published===true,reasons});
+    }
+    status='completed';result=[
+     'AFFILIATE DESTINATION & COMPLIANCE AUDIT — READ ONLY',
+     'Products checked: '+products.length+'. Published: '+products.filter(p=>p.is_published===true).length+'. Drafts: '+products.filter(p=>p.is_published!==true).length+'.',
+     'HTTPS tracking destinations: '+products.filter(p=>isAcceptableHttpsUrl(String(p.affiliate_url||''))).length+'.',
+     'Exact-link verification timestamps, network approval, advertiser programme approval, current country evidence and disclosure were checked separately.',
+     'Blocker counts (one product may have multiple blockers): '+JSON.stringify(blockers)+'.',
+     'First affected products: '+JSON.stringify(affected)+'.',
+     'No affiliate links were clicked, no external destination was fetched, and no product records were changed.'
+    ].join('\\n');
    }else if(agentId==='catalog-manager'){
-    agent='catalog-manager';const {data:p,error:e}=await db.from('products').select('id,is_published');if(e)throw e;
-    const total=p?.length||0,published=(p||[]).filter(x=>x.is_published===true).length;status='completed';result=`Catalog report complete. Total products: ${total}. Published: ${published}. Draft: ${total-published}. Read-only report; no records changed.`;
+    agent='catalog-manager';const {data:p,error:e}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,is_published').limit(2000);if(e)throw e;
+    const rows=p||[],published=rows.filter(x=>x.is_published===true),drafts=rows.filter(x=>x.is_published!==true);
+    const issues={missing_title:0,short_description:0,missing_category:0,missing_https_image:0,missing_https_affiliate_url:0};
+    for(const item of rows){if(!String(item.title||'').trim())issues.missing_title++;if(String(item.description||'').trim().length<80)issues.short_description++;if(!String(item.category||'').trim())issues.missing_category++;if(!isAcceptableHttpsUrl(String(item.image_url||'')))issues.missing_https_image++;if(!isAcceptableHttpsUrl(String(item.affiliate_url||'')))issues.missing_https_affiliate_url++;}
+    const titleCounts=new Map();for(const item of rows){const key=String(item.title||'').trim().toLowerCase();if(key)titleCounts.set(key,(titleCounts.get(key)||0)+1);}
+    const duplicateTitles=[...titleCounts].filter(([,count])=>count>1).map(([title,count])=>({title,count})).slice(0,10);
+    status='completed';result=[
+     'CATALOG INTEGRITY REPORT — READ ONLY',
+     'Total products: '+rows.length+'. Published: '+published.length+'. Draft: '+drafts.length+'.',
+     'Data-quality issues: '+JSON.stringify(issues)+'.',
+     'Duplicate title candidates: '+JSON.stringify(duplicateTitles)+'.',
+     'Priority: resolve product facts, images and seller tracking evidence before asking Marketing or Content to promote a product.',
+     'No product records were changed.'
+    ].join('\\n');
    }else if(agentId==='analytics-agent'){
     agent='analytics-agent';
     let commissionSync={status:'not_run',synced:0,message:'CJ commission sync was not run.'};
