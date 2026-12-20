@@ -23,7 +23,7 @@ import catalogUpsert from '../../../lib/catalog-upsert.cjs';
 import publicationGate from '../../../lib/product-publication-gate.cjs';
 import cjMarketEvidence from '../../../lib/cj-market-evidence.cjs';
 const { upsertAffiliateProductDraft } = catalogUpsert;
-const { resolveVerifiedLinkTimestamp, hasCurrentMarketEvidence } = publicationGate;
+const { resolveVerifiedLinkTimestamp, hasCurrentMarketEvidence, hasApprovedAdvertiserProgram } = publicationGate;
 const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
 
@@ -634,28 +634,31 @@ export async function POST(req){
     status='completed';result=lines.join('\n');
    }else if(agentId==='product-quality-agent'){
     agent='product-quality-agent';
-    const [productResult,markets,networkResult]=await Promise.all([
+    const [productResult,markets,networkResult,partnerResult]=await Promise.all([
      db.from('products').select('id,title,description,category,image_url,affiliate_url,affiliate_network,partner_name,disclosure,link_verified_at,is_published').limit(2000),
      // PostgREST's project-level max_rows is 1,000. Fetch every evidence page so
      // later products are not incorrectly treated as missing market proof.
      fetchAllRows((from,to)=>db.from('product_market_availability')
       .select('product_id,country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,verified_at,expires_at')
       .range(from,to),{pageSize:1000,maxRows:50000}),
-     db.from('affiliate_network_accounts').select('network_key,status,enabled')
+     db.from('affiliate_network_accounts').select('id,network_key,status,enabled'),
+     db.from('affiliate_partners').select('name,source_type,network_account_id,active,program_status')
     ]);
     if(productResult.error)throw productResult.error;
     if(networkResult.error)throw networkResult.error;
-    const products=productResult.data||[],networks=networkResult.data||[];
+    if(partnerResult.error)throw partnerResult.error;
+    const products=productResult.data||[],networks=networkResult.data||[],partners=partnerResult.data||[];
     const normalizeNetworkKey=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/affiliate$/,'');
     const approvedNetworks=new Set(networks.filter(n=>n.status==='approved'&&n.enabled===true).map(n=>normalizeNetworkKey(n.network_key)));
     const byProduct=new Map();
     for(const row of markets){const list=byProduct.get(row.product_id)||[];list.push(row);byProduct.set(row.product_id,list);}
     const drafts=products.filter(p=>p.is_published!==true);
     const eligible=[];
-    const blockers={invalid_or_unapproved_network:0,invalid_tracking_url:0,unverified_or_stale_tracking_link:0,incomplete_product_facts:0,missing_affiliate_disclosure:0,missing_current_market_evidence:0};
+    const blockers={invalid_or_unapproved_network:0,missing_or_unapproved_advertiser_program:0,invalid_tracking_url:0,unverified_or_stale_tracking_link:0,incomplete_product_facts:0,missing_affiliate_disclosure:0,missing_current_market_evidence:0};
     for(const p of products){
      const network=normalizeNetworkKey(p.affiliate_network);
      const approved=approvedNetworks.has(network);
+     const advertiserApproved=hasApprovedAdvertiserProgram(partners,p,networks);
      const validUrl=isAcceptableHttpsUrl(String(p.affiliate_url||''));
      const verifiedAt=resolveVerifiedLinkTimestamp(p,p.affiliate_url);
      const facts=Boolean(String(p.title||'').trim()&&String(p.description||'').trim().length>=40&&String(p.category||'').trim()&&isAcceptableHttpsUrl(String(p.image_url||''))&&String(p.partner_name||'').trim());
@@ -663,6 +666,7 @@ export async function POST(req){
      const market=hasCurrentMarketEvidence(byProduct.get(p.id)||[]);
      let pass=true;
      if(!approved){blockers.invalid_or_unapproved_network++;pass=false;}
+     if(!advertiserApproved){blockers.missing_or_unapproved_advertiser_program++;pass=false;}
      if(!validUrl){blockers.invalid_tracking_url++;pass=false;}
      if(!verifiedAt){blockers.unverified_or_stale_tracking_link++;pass=false;}
      if(!facts){blockers.incomplete_product_facts++;pass=false;}
@@ -682,12 +686,13 @@ export async function POST(req){
     }
     for(const p of products.filter(item=>item.is_published===true)){
      const network=normalizeNetworkKey(p.affiliate_network),approved=approvedNetworks.has(network);
+     const advertiserApproved=hasApprovedAdvertiserProgram(partners,p,networks);
      const validUrl=isAcceptableHttpsUrl(String(p.affiliate_url||''));
      const verifiedAt=resolveVerifiedLinkTimestamp(p,p.affiliate_url);
      const facts=Boolean(String(p.title||'').trim()&&String(p.description||'').trim().length>=40&&String(p.category||'').trim()&&isAcceptableHttpsUrl(String(p.image_url||''))&&String(p.partner_name||'').trim());
      const disclosure=/affiliate|commission/i.test(String(p.disclosure||''));
      const market=hasCurrentMarketEvidence(byProduct.get(p.id)||[]);
-     if(approved&&validUrl&&verifiedAt&&facts&&disclosure&&market)continue;
+     if(approved&&advertiserApproved&&validUrl&&verifiedAt&&facts&&disclosure&&market)continue;
      const {data,error}=await db.from('products').update({is_published:false})
       .eq('id',p.id).eq('is_published',true)
       .eq('affiliate_url',p.affiliate_url).eq('link_verified_at',p.link_verified_at)
@@ -704,7 +709,7 @@ export async function POST(req){
      'Already published: '+alreadyPublished+'.',
      'Drafts held back: '+Math.max(0,drafts.length-autoPublished)+'.',
      'Blocker counts (a product may have more than one): '+JSON.stringify(blockers)+'.',
-     'Publication requires an enabled, approved affiliate network; acceptable HTTPS provider tracking URL; an existing trusted timestamp for that exact URL; complete product facts and HTTPS image; affiliate disclosure; and current country-specific merchant evidence.',
+     'Publication requires an enabled, approved affiliate network and a separate active, approved advertiser programme record; acceptable HTTPS provider tracking URL; an existing trusted timestamp for that exact URL; complete product facts and HTTPS image; affiliate disclosure; and current country-specific merchant evidence.',
      'No verification timestamp, market evidence, product fact or affiliate approval was fabricated. Ineligible products remain unpublished.'
     ].join('\n');
    }else if(agentId==='affiliate-auditor'){
