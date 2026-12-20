@@ -30,6 +30,7 @@ test('Marketing and Consumer Psychology try configured free inference before opt
   assert.match(route, /No free AI provider credential is configured; paid AI is disabled/);
   assert.match(route, /7-day execution sequence/);
   assert.match(route, /search-intent clusters/);
+  assert.match(route, /Google Analytics and Search Console read-only evidence/);
   assert.match(route, /ethical consumer-insight/);
 });
 
@@ -43,6 +44,7 @@ test('Analytics reports a rolling seven-day click window and does not equate aff
 
 test('SEO Agent returns prioritized product-level recommendations without silently changing pages', () => {
   assert.match(route, /PRIORITIZED ON-PAGE SEO FIX QUEUE/);
+  assert.match(route, /High-impression queries with zero clicks/);
   assert.match(route, /Search Console evidence/);
   assert.match(route, /No metadata, product, publishing or site settings were changed/);
 });
