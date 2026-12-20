@@ -21,11 +21,11 @@ const productionAppliedVersions = [
   '20261215132542','20261215151855','20261216075738','20261216080338'
 ];
 
-test('active migration filenames exactly represent Production history', () => {
-  const expected = [
-    ...productionAppliedVersions,
-  ].sort();
+test('active migrations match Production history plus explicitly staged release migrations', () => {
+  const stagedReleaseVersions = ['20261220143000'];
+  const expected = [...productionAppliedVersions, ...stagedReleaseVersions].sort();
   assert.deepEqual(versions, expected);
+  assert.ok(files.some(name => name.startsWith('20261220143000_storefront_cj_feed_price')), 'the only staged release migration must be the CJ feed-price RPC');
   assert.equal(new Set(versions).size, versions.length, 'migration timestamp versions must be unique');
   assert.ok(versions.every(version => /^\d{14}$/.test(version)), 'every migration must use a 14-digit timestamp');
 });
