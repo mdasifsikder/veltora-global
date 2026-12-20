@@ -123,7 +123,7 @@ function cjXmlValue(block,tag){
   .replace(/&quot;/g,'"').replace(/&apos;/g,"'").trim();
 }
 async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100,startOffset=1}){
- const all=[],seen=new Set();let totalCount=0,pages=0,offset=Math.max(1,Math.floor(Number(startOffset)||1)),reachedEnd=false;
+ const all=[],seen=new Set();let totalCount=0,pages=0,recordsFetched=0,offset=Math.max(1,Math.floor(Number(startOffset)||1)),reachedEnd=false;
  for(let page=0;page<maxPages;page++){
   const response=await fetch('https://ads.api.cj.com/query',{
    method:'POST',
@@ -135,22 +135,28 @@ async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100,start
   const result=payload?.data?.products;
   if(!response.ok||payload.errors?.length||!Array.isArray(result?.resultList)){
    const detail=(payload.errors||[]).map(x=>String(x.message||'')).filter(Boolean).join('; ').slice(0,220);
-   return {ok:false,error:'CJ product search failed'+(detail?': '+detail: ' (HTTP '+response.status+').'),products:[],totalCount,pages};
+   return {ok:false,error:'CJ product search failed'+(detail?': '+detail: ' (HTTP '+response.status+').'),products:[],totalCount,pages,recordsFetched};
   }
   const rows=result.resultList;
   totalCount=Math.max(totalCount,Number(result.totalCount||0));
   pages++;
+  recordsFetched+=rows.length;
   for(const row of rows){
    const key=[row.advertiserId,row.id].map(x=>String(x||'')).join(':');
    if(!row.id||seen.has(key))continue;
    seen.add(key);all.push(row);
   }
-  if(rows.length<pageSize||(totalCount>0&&offset+rows.length-1>=totalCount)){reachedEnd=true;break;}
-  offset+=pageSize;
+  if(rows.length===0||(totalCount>0&&offset+rows.length-1>=totalCount)||(!totalCount&&rows.length<pageSize)){
+   reachedEnd=true;break;
+  }
+  // Advance by the number of provider rows actually returned. Some CJ feeds
+  // return a short page before totalCount is exhausted, so pageSize arithmetic
+  // would skip records and treating every short page as EOF would stop early.
+  offset+=rows.length;
  }
- const nextOffset=Math.max(1,Math.floor(Number(startOffset)||1))+pages*pageSize;
  const truncated=!reachedEnd&&pages===maxPages;
- return {ok:true,products:all,totalCount,pages,truncated,nextOffset:truncated?nextOffset:1};
+ const nextOffset=Math.max(1,Math.floor(Number(startOffset)||1))+recordsFetched;
+ return {ok:true,products:all,totalCount,pages,recordsFetched,truncated,nextOffset:truncated?nextOffset:1};
 }
 
 
@@ -398,7 +404,7 @@ async function syncJoinedCjDrafts(db){
   }
   if(!selectedPageResult.ok)
    throw new Error('CJ Product Feed API could not return joined advertiser products through Shopping or generic product search. '+String(selectedPageResult.error||''));
-  productResult={totalCount:selectedPageResult.totalCount,count:selectedPageResult.products.length,resultList:selectedPageResult.products,pages_fetched:selectedPageResult.pages,truncated:selectedPageResult.truncated};
+  productResult={totalCount:selectedPageResult.totalCount,count:selectedPageResult.products.length,resultList:selectedPageResult.products,pages_fetched:selectedPageResult.pages,records_fetched:selectedPageResult.recordsFetched,truncated:selectedPageResult.truncated};
   if(productResult.resultList.length>0&&productResult.resultList.every(p=>!String(p?.linkCode?.clickUrl||'').trim())){
    const fallbackPages=await fetchCjProductPages({pat,startOffset,buildQuery:(offset,limit)=>'{ products: shoppingProducts(companyId: "'+cid+'", offset: '+offset+', limit: '+limit+') { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }'});
    if(fallbackPages.ok){
@@ -450,7 +456,7 @@ async function syncJoinedCjDrafts(db){
   if(write.inserted){imported++;if(item.image_url)imagesSaved++;}
   else{refreshed++;skipped++;if(write.updated)skipReasons.duplicate_product++;}
  }
- const nextOffset=nextCatalogOffset({startOffset,pagesFetched:Number(productResult.pages_fetched||0),pageSize:100,totalCount:Number(productResult.totalCount||0),truncated:productResult.truncated===true});
+ const nextOffset=nextCatalogOffset({startOffset,pagesFetched:Number(productResult.pages_fetched||0),recordsFetched:Number(productResult.records_fetched||productResult.resultList.length||0),pageSize:100,totalCount:Number(productResult.totalCount||0),truncated:productResult.truncated===true});
  const catalogCursorValue={signature:catalogSignature,next_offset:nextOffset,last_start_offset:startOffset,last_total_count:Number(productResult.totalCount||0),last_pages_fetched:Number(productResult.pages_fetched||0),last_products_returned:productResult.resultList.length,last_imported:imported,last_refreshed:refreshed,last_run_at:new Date().toISOString()};
  const {error:catalogCursorWriteError}=await db.from('site_settings').upsert({key:'cj_catalog_sync_state',value:catalogCursorValue},{onConflict:'key'});
  if(catalogCursorWriteError)throw catalogCursorWriteError;
