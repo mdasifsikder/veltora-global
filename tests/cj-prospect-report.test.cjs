@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildCjProspectSummary } = require('../lib/cj-prospect-report.cjs');
+const { buildCjProspectSummary, isOfficialCjPublisherSignupUrl } = require('../lib/cj-prospect-report.cjs');
 
 test('CJ prospect report includes shortlist and clearly labels EPC limitations', () => {
   const report = buildCjProspectSummary({
@@ -54,4 +54,14 @@ test('CJ prospect report handles unavailable data without inventing prospects', 
   const report = buildCjProspectSummary(null);
   assert.match(report.join('\n'), /unavailable/);
   assert.doesNotMatch(report.join('\n'), /approved advertiser/);
+});
+
+test('CJ application proposals accept only official publisher signup URLs tied to the exact advertiser ID', () => {
+  assert.equal(isOfficialCjPublisherSignupUrl('https://signup.cj.com/member/signup/publisher/?cid=7951124', '7951124'), true);
+  assert.equal(isOfficialCjPublisherSignupUrl('https://public.cj.com/signup/publisher?advertiserId=7961854', '7961854'), true);
+  assert.equal(isOfficialCjPublisherSignupUrl('https://www.fromyouflowers.com/', '5798892'), false);
+  assert.equal(isOfficialCjPublisherSignupUrl('https://signup.cj.com/member/signup/publisher/?cid=7951124', '4655834'), false);
+  assert.equal(isOfficialCjPublisherSignupUrl('http://signup.cj.com/member/signup/publisher/?cid=7951124', '7951124'), false);
+  assert.equal(isOfficialCjPublisherSignupUrl('https://signup.cj.com.evil.example/member/signup/publisher/?cid=7951124', '7951124'), false);
+  assert.equal(isOfficialCjPublisherSignupUrl('https://signup.cj.com/member/signup/publisher/?cid=7951124&next=https://evil.example', '7951124'), false);
 });
