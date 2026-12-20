@@ -6,7 +6,7 @@ UPDATE public.agent_settings SET
 WHERE id = 'affiliate-auditor';
 
 UPDATE public.agent_settings SET
-  description = 'Reports rolling seven-day recorded affiliate outbound clicks and syncs CJ commission records. This is not visitor analytics: GA4 sessions, Search Console impressions, queries and organic landing-page metrics are not connected yet.',
+  description = 'Reports rolling seven-day affiliate outbound clicks and CJ commission records. When a Google service account plus GA4_PROPERTY_ID and GOOGLE_SEARCH_CONSOLE_SITE_URL are configured with read-only access, it also reports GA4 sessions/channels/landing pages and Search Console queries/pages/countries. It never treats affiliate clicks as visitors or sales.',
   capabilities = '["affiliate_click_analytics","cj_commission_sync","commission_status_reporting"]'::jsonb
 WHERE id = 'analytics-agent';
 
