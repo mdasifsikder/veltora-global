@@ -9,6 +9,7 @@ const storefront = fs.readFileSync(path.join(root, 'app/api/storefront-products/
 const search = fs.readFileSync(path.join(root, 'app/api/smart-search/route.js'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261213100851_resecure_storefront_rpc_server_only_20261213.sql'), 'utf8');
 const pageMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261214150230_add_verified_catalog_keyset_pagination.sql'), 'utf8');
+const feedPriceMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261220143000_storefront_cj_feed_price.sql'), 'utf8');
 
 test('public storefront routes invoke the catalog RPC only with the server-side service role client', () => {
   for (const source of [storefront, search]) {
@@ -16,7 +17,7 @@ test('public storefront routes invoke the catalog RPC only with the server-side 
     assert.match(source, /const db = adminDb\(\)/);
     assert.doesNotMatch(source, /from ['"]\.\.\/\.\.\/\.\.\/lib\/supabase['"]/);
   }
-  assert.match(storefront, /db\.rpc\(['"]get_verified_storefront_products_page['"]/);
+  assert.match(storefront, /db\.rpc\(['"]get_verified_storefront_products_page_v2['"]/;
   assert.match(search, /db\.rpc\(['"]get_verified_storefront_products['"]/);
 });
 
