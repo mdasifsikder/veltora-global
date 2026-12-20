@@ -7,10 +7,10 @@ const source = fs.readFileSync(path.join(__dirname, '../app/page.js'), 'utf8');
 
 test('storefront categories include verified country-wide facets and live product data', () => {
   assert.match(source, /const dynamicCategories=useMemo\(\(\)=>\{/);
-  assert.match(source, /api\\/storefront-categories\\?country=/);
-  assert.match(source, /verifiedCategories\\.map\\(item=>String\\(item\\.category_path/);
+  assert.match(source, /api\/storefront-categories\?country=/);
+  assert.match(source, /verifiedCategories\.map\(item=>String\(item\.category_path/);
   assert.match(source, /\.\.\.products,\.\.\.networkProducts/);
-  assert.match(source, /String\\(product\\.category\\|\\|''\\)\\.trim\\(\\)/);
+  assert.match(source, /String\(product\.category\|\|''\)\.trim\(\)/);
   assert.match(source, /categories\.add\(category\)/);
   assert.match(source, /\[products,networkProducts,verifiedCategories\]/);
 });
