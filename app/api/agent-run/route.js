@@ -31,11 +31,13 @@ const { buildCjApplicationCandidates } = cjApprovalDedupe;
 const { isProductResearchTaskFailure } = productResearchTaskStatus;
 import joinedAdvertiserPartner from '../../../lib/cj-joined-advertiser-partner.cjs';
 import cjMarketEvidence from '../../../lib/cj-market-evidence.cjs';
+import cjCatalogState from '../../../lib/cj-catalog-state.cjs';
 const { upsertAffiliateProductDraft } = catalogUpsert;
 const { resolveVerifiedLinkTimestamp, hasCurrentMarketEvidence, hasApprovedAdvertiserProgram } = publicationGate;
 const { buildJoinedAdvertiserPartnerRow } = joinedAdvertiserPartner;
 const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
+const { nextCatalogOffset, buildProviderCategoryPath } = cjCatalogState;
 
 export const runtime='nodejs';
 
@@ -120,8 +122,8 @@ function cjXmlValue(block,tag){
   .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
   .replace(/&quot;/g,'"').replace(/&apos;/g,"'").trim();
 }
-async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100}){
- const all=[],seen=new Set();let totalCount=0,pages=0,offset=1;
+async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100,startOffset=1}){
+ const all=[],seen=new Set();let totalCount=0,pages=0,offset=Math.max(1,Math.floor(Number(startOffset)||1)),reachedEnd=false;
  for(let page=0;page<maxPages;page++){
   const response=await fetch('https://ads.api.cj.com/query',{
    method:'POST',
@@ -143,10 +145,12 @@ async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100}){
    if(!row.id||seen.has(key))continue;
    seen.add(key);all.push(row);
   }
-  if(rows.length<pageSize||all.length>=totalCount)break;
+  if(rows.length<pageSize||(totalCount>0&&offset+rows.length-1>=totalCount)){reachedEnd=true;break;}
   offset+=pageSize;
  }
- return {ok:true,products:all,totalCount,pages,truncated:totalCount>all.length};
+ const nextOffset=Math.max(1,Math.floor(Number(startOffset)||1))+pages*pageSize;
+ const truncated=!reachedEnd&&pages===maxPages;
+ return {ok:true,products:all,totalCount,pages,truncated,nextOffset:truncated?nextOffset:1};
 }
 
 
@@ -346,7 +350,7 @@ async function syncJoinedCjDrafts(db){
     programUrl:cjXmlValue(block,'program-url'),
     relationship:cjXmlValue(block,'relationship-status').toLowerCase(),
     accountStatus:cjXmlValue(block,'account-status').toLowerCase(),
-    category:cjXmlValue(cat,'child')||cjXmlValue(cat,'parent')||'Other',
+    category:buildProviderCategoryPath(cjXmlValue(cat,'parent'),cjXmlValue(cat,'child'))||'Other',
     epc:Number((cjXmlValue(block,'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/)||[0])[0])||0};
   }).filter(a=>/^\d+$/.test(a.id)&&a.relationship==='joined'&&a.accountStatus==='active');
  }catch(error){
@@ -374,23 +378,29 @@ async function syncJoinedCjDrafts(db){
  };
  const selected=advertisers.sort((a,b)=>b.epc-a.epc).slice(0,20);
  const partnerProgramSync=await syncJoinedAdvertiserPartners(db,{account,advertisers:selected});
- const partnerIds=selected.map(a=>'"'+a.id+'"').join(', ');
+ const catalogAdvertisers=[...selected].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+ const partnerIds=catalogAdvertisers.map(a=>'"'+a.id+'"').join(', ');
+ const catalogSignature=[cid,effectivePid,...catalogAdvertisers.map(a=>a.id)].join('|');
+ const {data:catalogCursorRow,error:catalogCursorError}=await db.from('site_settings').select('value').eq('key','cj_catalog_sync_state').maybeSingle();
+ if(catalogCursorError)throw catalogCursorError;
+ const savedCatalogCursor=catalogCursorRow?.value&&typeof catalogCursorRow.value==='object'?catalogCursorRow.value:{};
+ const startOffset=savedCatalogCursor.signature===catalogSignature?Math.max(1,Math.floor(Number(savedCatalogCursor.next_offset)||1)):1;
  if(!productResult){
   // Prefer CJ's explicit Shopping product resolver. The generic products resolver
   // returned product metadata but a null linkCode for every candidate in the
   // previous production run. Keep the documented generic resolver as fallback.
-  const shoppingPages=await fetchCjProductPages({pat,buildQuery:(offset,limit)=>'{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], offset: '+offset+', limit: '+limit+') { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }'});
+  const shoppingPages=await fetchCjProductPages({pat,startOffset,buildQuery:(offset,limit)=>'{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], offset: '+offset+', limit: '+limit+') { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }'});
   let productQueryMode='joined_shopping_products';
   let selectedPageResult=shoppingPages;
   if(!shoppingPages.ok){
-   const genericPages=await fetchCjProductPages({pat,buildQuery:(offset,limit)=>'{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], offset: '+offset+', limit: '+limit+') { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } ... on Shopping { imageLink } } } }'});
+   const genericPages=await fetchCjProductPages({pat,startOffset,buildQuery:(offset,limit)=>'{ products: products(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], offset: '+offset+', limit: '+limit+') { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } ... on Shopping { imageLink } } } }'});
    selectedPageResult=genericPages;productQueryMode='joined_products_fallback';
   }
   if(!selectedPageResult.ok)
    throw new Error('CJ Product Feed API could not return joined advertiser products through Shopping or generic product search. '+String(selectedPageResult.error||''));
   productResult={totalCount:selectedPageResult.totalCount,count:selectedPageResult.products.length,resultList:selectedPageResult.products,pages_fetched:selectedPageResult.pages,truncated:selectedPageResult.truncated};
   if(productResult.resultList.length>0&&productResult.resultList.every(p=>!String(p?.linkCode?.clickUrl||'').trim())){
-   const fallbackPages=await fetchCjProductPages({pat,buildQuery:(offset,limit)=>'{ products: shoppingProducts(companyId: "'+cid+'", offset: '+offset+', limit: '+limit+') { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }'});
+   const fallbackPages=await fetchCjProductPages({pat,startOffset,buildQuery:(offset,limit)=>'{ products: shoppingProducts(companyId: "'+cid+'", offset: '+offset+', limit: '+limit+') { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }'});
    if(fallbackPages.ok){
     const joinedIds=new Set(selected.map(a=>a.id));
     const joinedFallback=fallbackPages.products.filter(p=>joinedIds.has(String(p.advertiserId||'')));
@@ -424,7 +434,7 @@ async function syncJoinedCjDrafts(db){
   const item={
    title:String(product.title).trim().slice(0,500),
    description,
-   category:advertiser.category||'Other',
+   category:buildProviderCategoryPath(advertiser.category,'')||'Other',
    supplier_price:price,selling_price:price,image_url:imageUrl,
    supplier_url:merchantUrl,affiliate_link:clickUrl,affiliate_url:clickUrl,
    partner_name:advertiser.name,merchant_url:merchantUrl,affiliate_network:'CJ Affiliate',
@@ -440,6 +450,10 @@ async function syncJoinedCjDrafts(db){
   if(write.inserted){imported++;if(item.image_url)imagesSaved++;}
   else{refreshed++;skipped++;if(write.updated)skipReasons.duplicate_product++;}
  }
+ const nextOffset=nextCatalogOffset({startOffset,pagesFetched:Number(productResult.pages_fetched||0),pageSize:100,totalCount:Number(productResult.totalCount||0),truncated:productResult.truncated===true});
+ const catalogCursorValue={signature:catalogSignature,next_offset:nextOffset,last_start_offset:startOffset,last_total_count:Number(productResult.totalCount||0),last_pages_fetched:Number(productResult.pages_fetched||0),last_products_returned:productResult.resultList.length,last_imported:imported,last_refreshed:refreshed,last_run_at:new Date().toISOString()};
+ const {error:catalogCursorWriteError}=await db.from('site_settings').upsert({key:'cj_catalog_sync_state',value:catalogCursorValue},{onConflict:'key'});
+ if(catalogCursorWriteError)throw catalogCursorWriteError;
  let marketEvidence={status:'not_run',countries:[],verified:0,unknown:0,errors:0,message:'Country evidence sync was not run.'};
  try{marketEvidence=await syncCjCountryMarketEvidence(db,{pat,cid,now:new Date()});}
  catch(error){marketEvidence={status:'error',countries:[],verified:0,unknown:0,errors:1,message:String(error?.message||'CJ country evidence sync failed.').slice(0,240)};}
@@ -447,7 +461,7 @@ async function syncJoinedCjDrafts(db){
    promotional_property:promotionalPropertySummary,advertiser_samples:selected.map(a=>({id:a.id,name:a.name,category:a.category,three_month_epc:a.epc})),product_query_mode:productResult.query_mode||'joined_partner_filter',
    tracking_link_diagnostics:linkDiagnostics,
    sample_tracking_link_states:productResult.resultList.slice(0,5).map(p=>({advertiser_id:String(p.advertiserId||''),title:String(p.title||'').slice(0,100),link_code_returned:p?.linkCode!=null,click_url_present:Boolean(String(p?.linkCode?.clickUrl||'').trim())})),
-  products_returned:productResult.resultList.length,total_products_reported:Number(productResult.totalCount||productResult.resultList.length),pages_fetched:Number(productResult.pages_fetched||1),pagination_truncated:productResult.truncated===true,imported,refreshed,skipped,skip_reasons:skipReasons,
+  products_returned:productResult.resultList.length,total_products_reported:Number(productResult.totalCount||productResult.resultList.length),pages_fetched:Number(productResult.pages_fetched||1),pagination_truncated:productResult.truncated===true,pagination_offset_start:startOffset,pagination_next_offset:nextOffset,pagination_cycle_complete:nextOffset===1,imported,refreshed,skipped,skip_reasons:skipReasons,
   image_ready:productResult.resultList.filter(p=>isAcceptableHttpsUrl(String(p?.imageLink||''))).length,
   published:0,drafts:imported,images_saved:imagesSaved,
   message:imported>0||refreshed>0
@@ -521,7 +535,7 @@ export async function POST(req){
   const dailyJobs=[
    {id:'market-research',intervalMinutes:7*24*60,title:'Weekly Partner & Network Readiness Review',command:'Affiliate partner recruitment planner: review global network account statuses, new advertiser prospects from all available markets, partner readiness and catalog opportunities. Prepare factual next-step recommendations and outreach drafts. Do not contact brands or submit applications.'},
    {id:'catalog-ingestion-agent',intervalMinutes:4*60,title:'Recurring Affiliate Network Product Ingestion',command:'Run the real provider catalog ingestion workflow: verify saved network connections, scan all available pages from approved and joined advertiser programs, refresh existing products and import newly available products only with provider-issued tracking links, deduplicate by provider identity, save source evidence and images, and create drafts. Report exact provider errors and missing owner-only credentials. Publication is handled by the separate strict Product Quality Agent.'},
-   {id:'product-research',intervalMinutes:7*24*60,title:'Weekly Global Affiliate Advertiser Discovery',command:'Discover new non-joined advertiser prospects across the connected CJ catalogue. Save only source-confirmed advertiser records and official application URLs as research prospects. Do not import non-joined products, infer approval, or publish anything. Report new prospects, changed relationships and exact blockers.'},
+   {id:'product-research',intervalMinutes:24*60,title:'Daily Global Affiliate Advertiser Discovery',command:'Discover new non-joined advertiser prospects across the connected CJ catalogue daily. Save only source-confirmed advertiser records and official application URLs as research prospects. Refresh changed relationships, identify genuinely new categories and partner opportunities from verified advertiser metadata, and report exact blockers. Do not import non-joined products, infer approval, or publish anything.'},
    {id:'seo-agent',title:'Daily SEO Catalog Audit',command:'SEO audit: review published product metadata, descriptions, images and affiliate destination readiness. Provide actionable recommendations; do not change records.'},
    {id:'content-agent',scheduleMode:'on_demand',title:'On-demand Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
    {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'International daily growth review: prepare global and country-specific SEO, localization and organic campaign drafts from verified published product facts and measured clicks. Use country-specific shipping/availability only when a provider or merchant source verifies it; otherwise label the market UNVERIFIED and do not claim the product ships there. Do not publish or spend money.'},
@@ -918,8 +932,8 @@ export async function POST(req){
     result=[
      agentId==='product-research'?'PRODUCT RESEARCH REPORT — EXISTING CATALOG + LIVE CJ ADVERTISER DISCOVERY':'CATALOG INGESTION REPORT — EXISTING VELTORA DATA',
      'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
-     'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New products imported: '+Number(cjSync.imported||0)+'. Images saved: '+Number(cjSync.images_saved||0)+'. Total currently published: '+published.length+'. Product Quality Agent separately auto-publishes only products that pass every server-side evidence check; ineligible products remain drafts. Skipped: '+Number(cjSync.skipped||0)+'.',
-     'IMPORT STATUS: '+(Number(cjSync.imported||0)>0?'REAL PRODUCT DRAFTS IMPORTED':(cjSync.status==='no_joined_advertisers'?'BLOCKED — no joined and active CJ advertiser programme':(cjSync.status==='relationship_unverified'?'BLOCKED — CJ advertiser relationship could not be verified':(cjSync.status==='pid_not_active_for_publisher'?'BLOCKED — supplied PID is not active for this CJ publisher':(cjSync.status==='pid_verification_failed'?'BLOCKED — CJ could not verify the supplied PID':(cjSync.status==='no_valid_products_imported'?'BLOCKED — all returned candidates failed validation or were duplicates':'BLOCKED/NOT RUN — '+String(cjSync.status||'unknown')))))))+'.',
+     'CJ automatic sync: '+(agentId==='product-research'?'separate Catalog Ingestion Agent responsibility':cjSync.status)+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New products imported: '+Number(cjSync.imported||0)+'. Images saved: '+Number(cjSync.images_saved||0)+'. Total currently published: '+published.length+'. Product Quality Agent separately auto-publishes only products that pass every server-side evidence check; ineligible products remain drafts. Skipped: '+Number(cjSync.skipped||0)+'.',
+     'IMPORT STATUS: '+(agentId==='product-research'?'NOT APPLICABLE — this agent discovers advertiser prospects; product import is handled by Catalog Ingestion Agent.':(Number(cjSync.imported||0)>0?'REAL PRODUCT DRAFTS IMPORTED':(cjSync.status==='no_joined_advertisers'?'BLOCKED — no joined and active CJ advertiser programme':(cjSync.status==='relationship_unverified'?'BLOCKED — CJ advertiser relationship could not be verified':(cjSync.status==='pid_not_active_for_publisher'?'BLOCKED — supplied PID is not active for this CJ publisher':(cjSync.status==='pid_verification_failed'?'BLOCKED — CJ could not verify the supplied PID':(cjSync.status==='no_valid_products_imported'?'BLOCKED — all returned candidates failed validation or were duplicates':'BLOCKED/NOT RUN — '+String(cjSync.status||'unknown'))))))))+'.',
      'CJ promotional property verification: '+JSON.stringify(cjSync.promotional_property||{status:cjSync.status,promotional_property_id:cjSync.promotional_property_id||null})+'.',
      'CJ joined advertiser samples: '+JSON.stringify(cjSync.advertiser_samples||[]) +'.',
      'CJ click URL diagnostics: '+JSON.stringify(cjSync.tracking_link_diagnostics||{})+'.',
