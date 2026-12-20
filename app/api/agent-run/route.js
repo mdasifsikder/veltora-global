@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
 import { discoverCjAdvertiserProspects, listCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
-import { buildCjProspectSummary } from '../../../lib/cj-prospect-report.cjs';
+import { buildCjProspectSummary, isOfficialCjPublisherSignupUrl } from '../../../lib/cj-prospect-report.cjs';
 import optionalProviderTask from '../../../lib/optional-provider-task.cjs';
 const { runOptionalProviderTask } = optionalProviderTask;
 import { syncCjCommissions } from '../../../lib/server-cj-commissions';
@@ -627,7 +627,7 @@ export async function POST(req){
      if(pendingApprovalError)throw pendingApprovalError;
      const alreadyPending=new Set((pendingApprovals||[]).flatMap(row=>(row.requested_payload?.candidates||[]).map(candidate=>String(candidate.advertiser_id))));
      const candidates=cjProspectSnapshot.prospects
-      .filter(item=>/^\d+$/.test(String(item.advertiser_id||''))&&/^https:\/\/\//i.test(String(item.program_url||''))&&!alreadyPending.has(String(item.advertiser_id))&&!['submitted','approved','rejected','owner_approved'].includes(String(item.application_status||'')))
+      .filter(item=>/^\d+$/.test(String(item.advertiser_id||''))&&isOfficialCjPublisherSignupUrl(item.program_url,item.advertiser_id)&&!alreadyPending.has(String(item.advertiser_id))&&!['submitted','approved','rejected','owner_approved'].includes(String(item.application_status||'')))
       .slice(0,5).map(item=>({
        advertiser_id:String(item.advertiser_id),advertiser_name:String(item.advertiser_name||''),
        program_url:String(item.program_url),category:Array.isArray(item.category)?item.category:[],
