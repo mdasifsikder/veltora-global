@@ -35,6 +35,13 @@ export function middleware(request) {
     return hardenPrivateResponse(NextResponse.next());
   }
 
+  // Explicitly allow the read-only CJ prospect review page. Its data API
+  // independently verifies the signed admin session; all other /admin paths
+  // remain blocked unless reached through the private owner URL above.
+  if (pathname === '/admin/prospects' || pathname.startsWith('/admin/prospects/')) {
+    return hardenPrivateResponse(NextResponse.next());
+  }
+
   // Do not expose arbitrary paths beneath the admin namespace.
   if (pathname.startsWith('/admin/')) {
     return hardenPrivateResponse(new NextResponse('Not Found', { status: 404 }));
