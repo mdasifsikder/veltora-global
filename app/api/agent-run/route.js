@@ -1053,7 +1053,7 @@ export async function POST(req){
      'PRIORITIZED ON-PAGE SEO FIX QUEUE (read-only recommendations): '+JSON.stringify(seoPriority)+'.',
      'SEARCH CONSOLE READ-ONLY STATUS: '+googleReport.status+'. Missing configuration: '+(googleReport.missing||[]).join(', ')+'. Errors: '+(googleReport.errors||[]).join('; ')+'.',
      'Top measured Search Console query/page/country rows: '+JSON.stringify(topSearchRows)+'.',
-     'High-impression queries with zero clicks (opportunities to inspect title/snippet match): '+JSON.stringify(searchOpportunities)+'.
+     'High-impression queries with zero clicks (opportunities to inspect title/snippet match): '+JSON.stringify(searchOpportunities)+'.',
      'Recommended next actions: improve short product descriptions using only provider facts; add useful FAQs that answer real product questions; ensure each category page links to relevant product pages; add descriptive image alt text; validate sitemap coverage and structured data. Keyword ideas must not be represented as search-volume data without Search Console evidence.',
      'No metadata, product, publishing or site settings were changed.'
     ].join('\\n');
