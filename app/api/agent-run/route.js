@@ -701,7 +701,7 @@ export async function POST(req){
      // PostgREST's project-level max_rows is 1,000. Fetch every evidence page so
      // later products are not incorrectly treated as missing market proof.
      fetchAllRows((from,to)=>db.from('product_market_availability')
-      .select('product_id,country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,verified_at,expires_at')
+      .select('product_id,country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,delivery_note,verified_at,expires_at')
       .range(from,to),{pageSize:1000,maxRows:50000}),
      db.from('affiliate_network_accounts').select('id,network_key,status,enabled'),
      db.from('affiliate_partners').select('name,source_type,network_account_id,active,program_status')
