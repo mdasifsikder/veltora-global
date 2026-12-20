@@ -107,7 +107,7 @@ async function buildConsumerPsychologyDraft(products,clicks){
   title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),
   seller:p.partner_name||'Partner seller',market_eligibility:'UNVERIFIED unless current merchant evidence exists'
  }));
- const systemPrompt="You are Veltora Global's ethical consumer-insight and platform creative strategist. Separate measured evidence from hypotheses. Never infer sensitive traits or exploit vulnerabilities. Never invent product claims, reviews, price, shipping, availability, scarcity or social proof. Draft only; no publishing or spend.";
+ const systemPrompt="You are Veltora Global's ethical consumer-insight and platform creative strategist. Separate measured evidence from hypotheses. Never infer sensitive personal traits or exploit vulnerabilities. Never invent product claims, reviews, price, shipping, availability, scarcity or social proof. Draft only; no publishing or spend.";
  const userPrompt=`Create a practical platform-by-platform buyer-journey and creative testing plan.
 Include non-sensitive hypotheses around convenience, clarity, trust, value comparison and risk reduction; Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search creative structures; sample hooks and low-pressure CTAs; affiliate disclosure placement; one-variable-at-a-time A/B tests; KPIs that distinguish visits, engaged sessions, outbound clicks and approved commissions; and country localization only after evidence.
 Treat every audience motivation as a hypothesis, not a fact. No sensitive profiling, deceptive urgency, fake testimonials or paid promotion.
