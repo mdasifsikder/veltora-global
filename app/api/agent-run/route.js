@@ -21,6 +21,8 @@ import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import catalogUpsert from '../../../lib/catalog-upsert.cjs';
 import publicationGate from '../../../lib/product-publication-gate.cjs';
+import productResearchTaskStatus from '../../../lib/product-research-task-status.cjs';
+const { isProductResearchTaskFailure } = productResearchTaskStatus;
 import joinedAdvertiserPartner from '../../../lib/cj-joined-advertiser-partner.cjs';
 import cjMarketEvidence from '../../../lib/cj-market-evidence.cjs';
 const { upsertAffiliateProductDraft } = catalogUpsert;
@@ -903,9 +905,9 @@ export async function POST(req){
     const approved=networks.filter(n=>n.status==='approved'&&n.enabled===true);
     const published=products.filter(p=>p.is_published===true);
     const gaps=products.filter(p=>!p.description||!p.image_url||!p.category||!/^https:\/\//.test(p.affiliate_url||''));
-    status=['authentication_failed','verification_failed','invalid_credentials','error','unavailable'].includes(cjSync.status)?'failed':'completed';
+    status=isProductResearchTaskFailure(agentId,cjSync.status,cjProspects.status)?'failed':'completed';
     result=[
-     'PRODUCT RESEARCH REPORT — EXISTING VELTORA DATA ONLY',
+     agentId==='product-research'?'PRODUCT RESEARCH REPORT — EXISTING CATALOG + LIVE CJ ADVERTISER DISCOVERY':'CATALOG INGESTION REPORT — EXISTING VELTORA DATA',
      'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
      'CJ automatic sync: '+cjSync.status+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New products imported: '+Number(cjSync.imported||0)+'. Images saved: '+Number(cjSync.images_saved||0)+'. Total currently published: '+published.length+'. Product Quality Agent separately auto-publishes only products that pass every server-side evidence check; ineligible products remain drafts. Skipped: '+Number(cjSync.skipped||0)+'.',
      'IMPORT STATUS: '+(Number(cjSync.imported||0)>0?'REAL PRODUCT DRAFTS IMPORTED':(cjSync.status==='no_joined_advertisers'?'BLOCKED — no joined and active CJ advertiser programme':(cjSync.status==='relationship_unverified'?'BLOCKED — CJ advertiser relationship could not be verified':(cjSync.status==='pid_not_active_for_publisher'?'BLOCKED — supplied PID is not active for this CJ publisher':(cjSync.status==='pid_verification_failed'?'BLOCKED — CJ could not verify the supplied PID':(cjSync.status==='no_valid_products_imported'?'BLOCKED — all returned candidates failed validation or were duplicates':'BLOCKED/NOT RUN — '+String(cjSync.status||'unknown')))))))+'.',
