@@ -44,3 +44,25 @@ test('admin publication route does not trust a browser-supplied link verificatio
   assert.match(source, /hasCurrentMarketEvidence\(marketRows\)/);
   assert.doesNotMatch(source, /link_verified_at:\s*p\.link_verified_at/);
 });
+
+test('publication requires a separately approved advertiser programme, not just an approved publisher network', () => {
+  const product = { partner_name: 'Abelssoft Int', affiliate_network: 'CJ Affiliate' };
+  const networkAccounts = [{ id: 'cj-account', network_key: 'cj', status: 'approved', enabled: true }];
+  const approvedPartner = [{ name: 'Abelssoft Int', source_type: 'network', network_account_id: 'cj-account', active: true, program_status: 'approved' }];
+  assert.equal(gate.hasApprovedAdvertiserProgram(approvedPartner, product, networkAccounts), true);
+  assert.equal(gate.hasApprovedAdvertiserProgram([], product, networkAccounts), false);
+  assert.equal(gate.hasApprovedAdvertiserProgram([{ ...approvedPartner[0], program_status: 'applied' }], product, networkAccounts), false);
+  assert.equal(gate.hasApprovedAdvertiserProgram([{ ...approvedPartner[0], active: false }], product, networkAccounts), false);
+  assert.equal(gate.hasApprovedAdvertiserProgram(approvedPartner, product, [{ ...networkAccounts[0], enabled: false }]), false);
+  assert.equal(gate.hasApprovedAdvertiserProgram(approvedPartner, product, [{ ...networkAccounts[0], network_key: 'awin' }]), false);
+  assert.equal(gate.hasApprovedAdvertiserProgram([{ name: 'Abelssoft Int', source_type: 'network', network_account_id: null, active: true, program_status: 'approved' }], product, networkAccounts), false);
+  assert.equal(gate.hasApprovedAdvertiserProgram([{ name: 'Direct seller', source_type: 'direct', network_account_id: null, active: true, program_status: 'approved' }], { partner_name: 'Direct seller' }, []), true);
+});
+
+test('both manual and automated publication routes enforce advertiser-level approval', () => {
+  const root = path.join(__dirname, '..');
+  const admin = fs.readFileSync(path.join(root, 'app/api/admin/route.js'), 'utf8');
+  const worker = fs.readFileSync(path.join(root, 'app/api/agent-run/route.js'), 'utf8');
+  assert.match(admin, /hasApprovedAdvertiserProgram\(approvedPartners/);
+  assert.match(worker, /hasApprovedAdvertiserProgram\(partners,p,networks\)/);
+});
