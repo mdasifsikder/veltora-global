@@ -17,6 +17,8 @@ const { shouldAutoScheduleAgent, getAgentScheduleIntervalMinutes } = agentSchedu
 import paginatedFetch from '../../../lib/paginated-fetch.cjs';
 const { fetchAllRows } = paginatedFetch;
 import geminiRouting from '../../../lib/gemini-model.cjs';
+import freeAiProviders from '../../../lib/free-ai-providers.cjs';
+const { generateTextWithFreeFallback } = freeAiProviders;
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt, failureDisposition } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
 import ceoDelegation from '../../../lib/ceo-delegation.cjs';
@@ -50,70 +52,83 @@ async function authorized(req){
  return secrets.some(secret=>safeEqual(auth,`Bearer ${secret}`));
 }
 
-async function buildMarketingDraft(products,clicks){
+async function generateConfiguredAiDraft(systemPrompt,userPrompt,maxTokens=900){
+ let providerError='';
+ try{
+  const free=await generateTextWithFreeFallback([
+   {role:'system',content:systemPrompt},
+   {role:'user',content:userPrompt}
+  ],{maxTokens,timeoutMs:18000});
+  if(free?.text)return {text:free.text,mode:'Free AI ('+free.provider+')'};
+ }catch(error){providerError=String(error?.message||'Free AI provider unavailable.').slice(0,140);}
  const key=process.env.ALLOW_PAID_AI === 'true' ? process.env.GEMINI_API_KEY : '';
- const safeProducts=products.slice(0,12).map(p=>({
-  title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),seller:p.partner_name||'Partner seller',market_eligibility:'UNVERIFIED — country-specific delivery/availability evidence is not present in the current product record'
- }));
  if(key){
   try{
    const client=new GoogleGenerativeAI(key);
-   const prompt=`You are Veltora Global's international, multi-market organic growth strategist. Veltora serves visitors in multiple countries; never treat Bangladesh as the only market or assume one product is deliverable worldwide.
-Create a practical daily marketing pack using ONLY the verified product facts below.
-Do not invent prices, discounts, ratings, reviews, shipping promises, product benefits, availability, certifications, seller claims, local taxes, delivery times, or country eligibility.
-Do not claim Veltora sells or fulfils products. The partner seller handles checkout and delivery.
-IMPORTANT MARKET RULE: the current product facts do not include verified country-by-country shipping eligibility. Explicitly mark product market availability as UNVERIFIED; do not recommend promoting a product as deliverable in a particular country unless an approved merchant/network source has confirmed it. You may propose country-market research as a hypothesis, but label it UNVERIFIED and never show it as product availability.
-Prepare an international plan: (1) global growth objective and country-market research priorities; (2) list the exact market evidence still needed for each product (eligible countries, local currency/price, merchant destination and restrictions); (3) English master SEO title and meta description; (4) region-specific localization drafts only when a real target market and language are supplied, otherwise label localization as pending; (5) social and short-video drafts that make no unsupported shipping or availability claims; (6) three free organic traffic actions and measurable KPIs.
-Mark every social item as DRAFT — DO NOT PUBLISH AUTOMATICALLY.
-Do not recommend paid ads or paid tools.
-Verified published products: ${JSON.stringify(safeProducts)}
-Outbound affiliate clicks in last 7 days: ${clicks}`;
-   const {result:response}=await geminiRouting.generateContentWithFallback(client,prompt);
-   const generated=String(response.response.text()||'').trim().slice(0,6000);
+   const {result:response}=await geminiRouting.generateContentWithFallback(client,systemPrompt+'\\n\\n'+userPrompt);
+   const generated=String(response.response.text()||'').trim().slice(0,7000);
    if(generated)return {text:generated,mode:'Gemini AI generated draft'};
-  }catch(e){
-   return {text:makeFallback(safeProducts,clicks)+`\n\nAI provider attempt failed; this is a template-based fallback. Error: ${String(e.message||'provider unavailable').slice(0,180)}`,mode:'Template fallback'};
-  }
+  }catch(error){providerError=String(error?.message||'Gemini provider unavailable.').slice(0,140);}
  }
- return {text:makeFallback(safeProducts,clicks)+'\n\nGemini API key is not configured; this is a template-based draft, not model-generated AI copy.',mode:'Template fallback'};
+ return {text:null,mode:'Template fallback',reason:providerError||'No free AI provider credential is configured; paid AI is disabled.'};
+}
+
+async function buildMarketingDraft(products,clicks){
+ const safeProducts=products.slice(0,12).map(p=>({
+  title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),
+  seller:p.partner_name||'Partner seller',
+  market_eligibility:'UNVERIFIED — country-specific delivery/availability evidence is not present in the current product record'
+ }));
+ const systemPrompt="You are Veltora Global's senior international affiliate growth strategist. Be specific, evidence-led and commercially practical. Never invent product facts, market eligibility, search volumes, prices, discounts, ratings, reviews, stock, shipping, commissions or sales. Distinguish observed data from hypotheses. Do not recommend paid tools, ads, or external publishing.";
+ const userPrompt=`Create today's practical organic growth operating plan from these verified published products and measured outbound click count.
+Required sections:
+1) Executive diagnosis: what is known, what is not measurable, and the main current bottleneck.
+2) Product-by-product search-intent clusters and 3–5 long-tail keyword ideas per product. Mark them as ideas, NOT measured search-volume data.
+3) Page-level SEO actions: title, description, heading, FAQ and internal-link recommendations grounded in the product facts.
+4) Editorial calendar: three useful article/comparison guide concepts, each with target intent, evidence needed and CTA.
+5) Platform-specific organic creative drafts for Facebook, Instagram, TikTok/YouTube Shorts and Pinterest. Mark every item DRAFT — OWNER REVIEW; no fake testimonials or urgency.
+6) A 7-day execution sequence with a measurable KPI for each day: qualified organic sessions, engaged sessions, outbound clicks and confirmed approved commissions. Never equate clicks with sales.
+7) Country expansion research priorities. Product market availability is UNVERIFIED unless the supplied facts explicitly prove it; do not claim worldwide shipping.
+8) List the exact missing inputs that prevent a stronger decision.
+Veltora is an affiliate discovery site; the partner seller handles checkout and delivery.
+Products: ${JSON.stringify(safeProducts)}
+Tracked affiliate outbound clicks in the last 7 days: ${clicks}`;
+ const draft=await generateConfiguredAiDraft(systemPrompt,userPrompt,1100);
+ if(draft.text)return {text:draft.text,mode:draft.mode};
+ return {text:makeFallback(safeProducts,clicks)+'\\n\\n'+draft.reason,mode:draft.mode};
 }
 
 async function buildConsumerPsychologyDraft(products,clicks){
  const safeProducts=products.slice(0,12).map(p=>({
-  title:p.title,category:p.category||'General',
-  description:String(p.description||'').slice(0,240),
-  seller:p.partner_name||'Partner seller',
-  market_eligibility:'UNVERIFIED unless current merchant evidence exists'
+  title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),
+  seller:p.partner_name||'Partner seller',market_eligibility:'UNVERIFIED unless current merchant evidence exists'
  }));
- const key=process.env.ALLOW_PAID_AI === 'true' ? process.env.GEMINI_API_KEY : '';
+ const systemPrompt="You are Veltora Global's ethical consumer-insight and platform creative strategist. Separate measured evidence from hypotheses. Never infer sensitive traits or exploit vulnerabilities. Never invent product claims, reviews, price, shipping, availability, scarcity or social proof. Draft only; no publishing or spend.";
+ const userPrompt=`Create a practical platform-by-platform buyer-journey and creative testing plan.
+Include non-sensitive hypotheses around convenience, clarity, trust, value comparison and risk reduction; Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search creative structures; sample hooks and low-pressure CTAs; affiliate disclosure placement; one-variable-at-a-time A/B tests; KPIs that distinguish visits, engaged sessions, outbound clicks and approved commissions; and country localization only after evidence.
+Treat every audience motivation as a hypothesis, not a fact. No sensitive profiling, deceptive urgency, fake testimonials or paid promotion.
+Products: ${JSON.stringify(safeProducts)}
+Measured outbound affiliate clicks in last 7 days: ${clicks}`;
+ const draft=await generateConfiguredAiDraft(systemPrompt,userPrompt,1100);
+ if(draft.text)return {text:draft.text,mode:draft.mode};
  const fallback=[
   'CONSUMER PSYCHOLOGY & PLATFORM CREATIVE PLAN — OWNER REVIEW DRAFT',
-  'Evidence: '+safeProducts.length+' published product records supplied; outbound clicks in last 7 days: '+clicks+'. No conversion or audience-demographic evidence was supplied.',
-  'AUDIENCE INSIGHT RULE: Treat every persona and motivation below as a hypothesis to test, not as a fact about an individual.',
-  'ETHICAL PRINCIPLES: Be clear about affiliate commissions; never invent reviews, ratings, discounts, scarcity, stock, shipping, endorsements or social proof. Do not exploit fear, shame, financial distress, children or sensitive traits. No dark patterns, hidden fees or deceptive urgency.',
-  'BUYER JOURNEY: 1) Need recognition — explain the problem the product may solve without overclaiming. 2) Evaluation — show verified features, limitations, seller identity and comparison criteria. 3) Confidence — provide transparent affiliate disclosure and seller checkout expectations. 4) Action — use a clear, non-pressuring seller link.',
-  'FACEBOOK: Community-first educational post, short hook, 2–3 verified benefits, one limitation, clear affiliate disclosure and a low-pressure CTA.',
-  'INSTAGRAM: Reels/carousel storyboard with visual-first opening, concise captions, alt text and product facts; no fabricated testimonials.',
-  'TIKTOK / YOUTUBE SHORTS: 15–30 second problem-to-evaluation script, show evidence, state what is unknown, end with seller-directed CTA and disclosure.',
-  'PINTEREST: Search-intent title, useful vertical creative concept and descriptive pin copy; no keyword stuffing.',
-  'GOOGLE / SEO: Match informational, comparison and purchase-intent queries with factual landing-page copy, FAQs and structured internal links.',
-  'TEST PLAN: A/B test one variable at a time (hook, format, comparison layout or CTA); measure qualified outbound clicks, engaged visits and confirmed approved commissions. Do not optimize on clicks alone.',
-  'LOCALIZATION: Adapt language, examples, units and cultural context only after selecting a real market and checking local platform rules. Product delivery and local pricing remain UNVERIFIED until seller evidence exists.',
+  'Evidence: '+safeProducts.length+' published products supplied; '+clicks+' tracked outbound clicks in the last 7 days. No visitor-session or demographic evidence supplied.',
+  'Observed facts and audience hypotheses must remain separate. Use non-sensitive hypotheses only: convenience, information clarity, trust, value comparison and risk reduction.',
+  'BUYER JOURNEY: Need recognition → factual evaluation → seller/affiliate transparency → low-pressure seller-directed action.',
+  'FACEBOOK: educational comparison post with verified facts, one limitation and affiliate disclosure.',
+  'INSTAGRAM: visual carousel/Reel storyboard with clear product context, alt text and seller disclosure.',
+  'TIKTOK / YOUTUBE SHORTS: 15–30 second factual demonstration or comparison; disclose unknowns and end with a low-pressure CTA.',
+  'PINTEREST: descriptive search-intent pin title and useful vertical guide concept; no keyword stuffing.',
+  'GOOGLE SEARCH: answer informational and comparison intent with factual product pages, FAQs and internal links.',
+  'TEST PLAN: change one creative variable at a time; measure qualified sessions, engaged sessions, outbound clicks and confirmed commissions.',
+  'LOCALIZATION: no country availability or local price claim until merchant evidence is verified.',
   'PRODUCT INPUTS: '+JSON.stringify(safeProducts),
-  'OUTPUT STATUS: DRAFT ONLY. No social account posting, audience profiling, messaging, paid advertising or product updates.'
- ].join('\n\n');
- if(key){
-  try{
-   const client=new GoogleGenerativeAI(key);
-   const prompt='You are Veltora Global’s ethical consumer-insight and platform creative strategist. Produce a practical platform-by-platform marketing psychology brief using ONLY the verified product facts and click count below. Separate observed evidence from hypotheses. Explain buyer motivations in non-sensitive, non-stereotyping terms (convenience, information clarity, trust, value comparison, risk reduction). Tailor creative formats for Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search. Include hooks, storyboard/copy structure, CTA and disclosure for each platform. Include a simple A/B test plan and KPIs. Never infer sensitive personal traits or target people based on health, religion, race, politics, sexuality, financial distress or other sensitive attributes. Never use fear, shame, deception, fake scarcity, fake reviews, fabricated social proof, hidden sponsorship or manipulative dark patterns. Never invent product features, price, availability, shipping, ratings or benefits. Mark unverified country availability explicitly. All content must be marked DRAFT — OWNER REVIEW; do not publish or spend.\nPRODUCTS: '+JSON.stringify(safeProducts)+'\nOUTBOUND CLICKS LAST 7 DAYS: '+clicks;
-   const {result:response}=await geminiRouting.generateContentWithFallback(client,prompt);
-   const generated=String(response.response.text()||'').trim().slice(0,7000);
-   if(generated)return {text:generated,mode:'AI-generated ethical strategy draft'};
-  }catch(e){return {text:fallback+'\n\nAI provider unavailable; deterministic template used.',mode:'Template fallback'};}
- }
- return {text:fallback+'\n\nPaid AI generation is disabled or not configured; deterministic template used.',mode:'Template fallback'};
+  'OUTPUT STATUS: DRAFT ONLY. No social publishing, personal profiling, messaging, paid campaigns or product changes.',
+  draft.reason
+ ].join('\\n\\n');
+ return {text:fallback,mode:draft.mode};
 }
-
 
 function cjXmlValue(block,tag){
  const match=block.match(new RegExp('<'+tag+'>([\\s\\S]*?)</'+tag+'>','i'));
@@ -476,7 +491,7 @@ async function syncJoinedCjDrafts(db){
 }
 
 function makeFallback(products,clicks){
- const p=products.slice(0,3);
+ const p=products.slice(0,5);
  const lines=[
   'DAILY ORGANIC GROWTH PLAN — REVIEW BEFORE PUBLISHING',
   `Published products available: ${products.length}`,
@@ -485,8 +500,9 @@ function makeFallback(products,clicks){
   'SEO DRAFT'
  ];
  p.forEach(item=>{
-  lines.push(`Title: Discover ${item.title} | Veltora Global`);
-  lines.push(`Meta: Explore ${item.title} in ${item.category} from ${item.seller}. Review the seller's details and terms before purchasing.`);
+  lines.push(`Title idea: ${item.title} — features, use cases and seller details | Veltora Global`);
+  lines.push(`Meta idea: Explore verified details about ${item.title} in ${item.category}. Compare product information and review the partner seller's terms before purchasing.`);
+  lines.push(`Keyword ideas (not volume-validated): ${item.title}; ${item.title} features; ${item.title} review guide; ${item.category} comparison.`);
  });
  lines.push('','SOCIAL CAPTION DRAFT — DO NOT PUBLISH AUTOMATICALLY');
  lines.push(p.map(item=>`Discover ${item.title} in ${item.category}. Explore the details on Veltora Global and review the partner seller's information before you buy.`).join('\n\n'));
