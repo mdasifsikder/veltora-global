@@ -75,7 +75,7 @@ async function generateConfiguredAiDraft(systemPrompt,userPrompt,maxTokens=900){
  return {text:null,mode:'Template fallback',reason:providerError||'No free AI provider credential is configured; paid AI is disabled.'};
 }
 
-async function buildMarketingDraft(products,clicks){
+async function buildMarketingDraft(products,clicks,googleReport={}){
  const safeProducts=products.slice(0,12).map(p=>({
   title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),
   seller:p.partner_name||'Partner seller',
@@ -94,7 +94,9 @@ Required sections:
 8) List the exact missing inputs that prevent a stronger decision.
 Veltora is an affiliate discovery site; the partner seller handles checkout and delivery.
 Products: ${JSON.stringify(safeProducts)}
-Tracked affiliate outbound clicks in the last 7 days: ${clicks}`;
+Tracked affiliate outbound clicks in the last 7 days: ${clicks}
+Google Analytics and Search Console read-only evidence (status, channels, landing pages, queries, impressions and clicks): ${JSON.stringify({status:googleReport.status,ga4:googleReport.ga4,searchConsole:googleReport.searchConsole,errors:googleReport.errors})}
+If Google metrics are unavailable, state that clearly and do not invent sessions, search volume or rankings.`;
  const draft=await generateConfiguredAiDraft(systemPrompt,userPrompt,1100);
  if(draft.text)return {text:draft.text,mode:draft.mode};
  return {text:makeFallback(safeProducts,clicks)+'\\n\\n'+draft.reason,mode:draft.mode};
@@ -634,7 +636,8 @@ export async function POST(req){
      status='completed';
      result='Daily marketing review completed. No campaign was drafted because the store has no published products with verified HTTPS affiliate links. Next required action: add real affiliate partners and publish verified products. No external posts, messages or paid campaigns were made.';
     }else{
-     const draft=await buildMarketingDraft(valid,clickCount||0);
+     const googleReport=await getGoogleReadOnlyAnalytics();
+     const draft=await buildMarketingDraft(valid,clickCount||0,googleReport);
      status='completed';
      result=`Marketing review completed (${draft.mode}).\n\n${draft.text}\n\nAUTOMATION SAFETY: Drafts are saved for owner review only. No social account is connected for publishing; no emails were sent; no paid ads or spend were initiated; no product or affiliate records were changed.`;
     }
@@ -1036,6 +1039,10 @@ export async function POST(req){
     const missingLink=published.filter(p=>!/^https:\/\//.test(p.affiliate_url||''));
     const siteUrl=process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app';
     const technical=await runTechnicalSeoAudit(siteUrl);
+    const googleReport=await getGoogleReadOnlyAnalytics();
+    const searchRows=googleReport.searchConsole?.rows||[];
+    const searchOpportunities=searchRows.filter(row=>row.impressions>0&&row.clicks===0).slice(0,12);
+    const topSearchRows=searchRows.slice(0,12);
     status='completed';
     const missingCategory=published.filter(p=>!String(p.category||'').trim());
     const seoPriority=published.filter(p=>String(p.description||'').trim().length<80||!String(p.category||'').trim()).slice(0,10).map(p=>({id:p.id,title:p.title||'Untitled',descriptionLength:String(p.description||'').trim().length,categoryMissing:!String(p.category||'').trim()}));
@@ -1044,6 +1051,9 @@ export async function POST(req){
      'Published products checked: '+published.length+'.',
      'Missing titles: '+missingTitle.length+'. Missing/short descriptions (<80 characters): '+missingDescription.length+'. Missing categories: '+missingCategory.length+'. Missing HTTPS images: '+missingImage.length+'. Missing HTTPS affiliate links: '+missingLink.length+'.',
      'PRIORITIZED ON-PAGE SEO FIX QUEUE (read-only recommendations): '+JSON.stringify(seoPriority)+'.',
+     'SEARCH CONSOLE READ-ONLY STATUS: '+googleReport.status+'. Missing configuration: '+(googleReport.missing||[]).join(', ')+'. Errors: '+(googleReport.errors||[]).join('; ')+'.',
+     'Top measured Search Console query/page/country rows: '+JSON.stringify(topSearchRows)+'.',
+     'High-impression queries with zero clicks (opportunities to inspect title/snippet match): '+JSON.stringify(searchOpportunities)+'.
      'Recommended next actions: improve short product descriptions using only provider facts; add useful FAQs that answer real product questions; ensure each category page links to relevant product pages; add descriptive image alt text; validate sitemap coverage and structured data. Keyword ideas must not be represented as search-volume data without Search Console evidence.',
      'No metadata, product, publishing or site settings were changed.'
     ].join('\\n');
@@ -1059,7 +1069,8 @@ export async function POST(req){
      const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
      const {count,error:clickError}=await db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since);
      if(clickError)throw clickError;
-     const draft=await buildMarketingDraft(valid,count||0);
+     const googleReport=await getGoogleReadOnlyAnalytics();
+     const draft=await buildMarketingDraft(valid,count||0,googleReport);
      status='completed';
      result='CONTENT DRAFT — OWNER REVIEW REQUIRED\n\n'+draft.text+'\n\nNo content was published and no external account was accessed.';
     }
