@@ -2,11 +2,13 @@ import { NextResponse } from 'next/server';
 import { adminDb } from '../../../lib/server-admin';
 import marketAvailability from '../../../lib/market-availability.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
+import publicationGate from '../../../lib/product-publication-gate.cjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const { normalizeCountryCode, isCurrentAvailableMarket } = marketAvailability;
 const { isAcceptableHttpsUrl } = safeUrl;
+const { hasApprovedAdvertiserProgram } = publicationGate;
 
 export async function GET(req, { params }) {
   const { id: routeId } = await params;
@@ -44,7 +46,7 @@ export async function GET(req, { params }) {
 
     const { data: product, error } = await db
       .from('products')
-      .select('id,title,affiliate_url,link_verified_at,partner_name,is_published')
+      .select('id,title,affiliate_url,link_verified_at,partner_name,affiliate_network,is_published')
       .eq('id', id)
       .eq('is_published', true)
       .maybeSingle();
@@ -54,6 +56,16 @@ export async function GET(req, { params }) {
         code: error.code || 'unknown'
       });
       return NextResponse.json({ error: 'Product details could not be verified. Please try again.' }, { status: 503 });
+    }
+    if (product) {
+      const [{ data: approvedPartners, error: partnerError }, { data: networkAccounts, error: networkError }] = await Promise.all([
+        db.from('affiliate_partners').select('name,source_type,network_account_id,active,program_status').eq('active', true).eq('program_status', 'approved'),
+        db.from('affiliate_network_accounts').select('id,network_key,status,enabled')
+      ]);
+      if (partnerError || networkError) return NextResponse.json({ error: 'Advertiser programme approval could not be verified.' }, { status: 503 });
+      if (!hasApprovedAdvertiserProgram(approvedPartners, product, networkAccounts)) {
+        return NextResponse.json({ error: 'This advertiser programme is not confirmed as active and approved.' }, { status: 404 });
+      }
     }
     const trackingUrl = String(product?.affiliate_url || '').trim();
     const verifiedAt = Date.parse(product?.link_verified_at || '');
