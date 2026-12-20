@@ -13,9 +13,15 @@ function displayCountryName(code){
  try{return new Intl.DisplayNames(['en'],{type:'region'}).of(code)||code;}catch{return code;}
 }
 function displayMarketPrice(product){
- const amount=Number(product.market_price),currency=String(product.market_currency||'');
- if(product.market_price==null||!Number.isFinite(amount)||! /^[A-Z]{3}$/.test(currency))return 'Check seller price';
- try{return new Intl.NumberFormat(undefined,{style:'currency',currency}).format(amount);}catch{return 'Check seller price';}
+ const localAmount=Number(product.market_price),localCurrency=String(product.market_currency||'');
+ if(product.market_price!=null&&Number.isFinite(localAmount)&&/^[A-Z]{3}$/.test(localCurrency)){
+  try{return new Intl.NumberFormat(undefined,{style:'currency',currency:localCurrency}).format(localAmount);}catch{}
+ }
+ const feedAmount=Number(product.feed_price),feedCurrency=String(product.feed_currency||'');
+ if(product.feed_price!=null&&Number.isFinite(feedAmount)&&feedAmount>0&&/^[A-Z]{3}$/.test(feedCurrency)){
+  try{return 'Seller listing: '+new Intl.NumberFormat(undefined,{style:'currency',currency:feedCurrency}).format(feedAmount);}catch{}
+ }
+ return 'Check seller price';
 }
 const FALLBACK='https://placehold.co/600x450/e2e8f0/64748b?text=Product+image+not+available';
 export default function Storefront(){
