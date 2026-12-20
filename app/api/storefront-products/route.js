@@ -24,14 +24,24 @@ export async function GET(req) {
   const marketCode = normalizeCountryCode(url.searchParams.get('country'))
     || normalizeCountryCode(req.headers.get('x-vercel-ip-country'))
     || normalizeCountryCode(req.headers.get('x-market-country'));
-  if (!marketCode) {
-    return NextResponse.json({ products: [], market_required: true, catalog_empty: true, catalog_message: 'Select a country to see verified seller offers. No sample products are displayed.' }, {
-      headers: { 'Cache-Control': 'private, no-store, max-age=0' }
-    });
-  }
-
   const rawLimit = Number(url.searchParams.get('limit') || DEFAULT_PAGE_SIZE);
   const limit = Number.isInteger(rawLimit) ? Math.min(Math.max(rawLimit, 1), MAX_PAGE_SIZE) : DEFAULT_PAGE_SIZE;
+  if (!marketCode) {
+    try {
+      const products = await loadDiscoveryProducts(adminDb(), limit);
+      return NextResponse.json({ products, market_required: true, discovery_only: true,
+        catalog_empty: products.length === 0,
+        catalog_message: products.length
+          ? 'Browse the global product catalog. Choose a country to check verified seller availability and purchase options.'
+          : 'The global discovery catalog is being refreshed. Please check back soon.'
+      }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
+    } catch (error) {
+      logCatalogFailure('global-discovery', error, null);
+      return NextResponse.json({ products: [], market_required: true, discovery_only: true, catalog_degraded: true, catalog_empty: true, catalog_message: 'The product catalog is temporarily unavailable.' }, {
+        headers: { 'Cache-Control': 'private, no-store, max-age=0' }
+      });
+    }
+  }
   const query = String(url.searchParams.get('q') || '').trim().slice(0, 100) || null;
   const category = String(url.searchParams.get('category') || '').trim().slice(0, 80) || null;
   const beforeCreatedAt = url.searchParams.get('before_created_at');
@@ -62,9 +72,20 @@ export async function GET(req) {
 
     const rows = Array.isArray(data) ? data : [];
     if (rows.length === 0) {
-      return NextResponse.json({ products: [], market_code: marketCode, catalog_empty: true, has_more: false, next_cursor: null, catalog_message: 'No verified affiliate offers are available for this country yet.' }, {
-        headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
-      });
+      try {
+        const discoveryProducts = await loadDiscoveryProducts(db, limit);
+        return NextResponse.json({ products: discoveryProducts, market_code: marketCode, discovery_only: true,
+          catalog_empty: discoveryProducts.length === 0, has_more: false, next_cursor: null,
+          catalog_message: discoveryProducts.length
+            ? 'No seller offers are currently verified for this country. Browse the global catalog; purchase links stay disabled until country availability is verified.'
+            : 'No products are currently available for discovery.'
+        }, { headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' } });
+      } catch (discoveryError) {
+        logCatalogFailure('global-discovery-fallback', discoveryError, marketCode);
+        return NextResponse.json({ products: [], market_code: marketCode, catalog_empty: true, has_more: false, next_cursor: null, catalog_message: 'No verified seller offers are available for this country yet.' }, {
+          headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' }
+        });
+      }
     }
     const hasMore = rows.length > limit;
     const products = rows.slice(0, limit);
