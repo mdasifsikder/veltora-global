@@ -12,6 +12,8 @@ import { verifyCjPromotionalProperty } from '../../../lib/cj-promotional-propert
 import retryPolicy from '../../../lib/agent-retry-policy.cjs';
 import agentReadinessReport from '../../../lib/agent-readiness-report.cjs';
 const { buildAgentReadinessReport } = agentReadinessReport;
+import agentSchedulePolicy from '../../../lib/agent-schedule-policy.cjs';
+const { shouldAutoScheduleAgent, getAgentScheduleIntervalMinutes } = agentSchedulePolicy;
 import paginatedFetch from '../../../lib/paginated-fetch.cjs';
 const { fetchAllRows } = paginatedFetch;
 import geminiRouting from '../../../lib/gemini-model.cjs';
@@ -513,26 +515,28 @@ export async function POST(req){
   const {data:agentSettings,error:settingsError}=await db.from('agent_settings').select('id,display_name,enabled,integration_status,description,capabilities');
   if(settingsError)throw settingsError;
   const settings=new Map((agentSettings||[]).map(agent=>[agent.id,agent]));
-  // Durable daily work queue: every enabled, ready agent receives one scoped task per day.
+  // Recurring queue: only agents with a genuine recurring responsibility are auto-enqueued.
+  // On-demand specialists are activated by CEO delegation or an Admin-created task.
   // The worker only executes capabilities implemented below; external account actions remain gated.
   const dailyJobs=[
-   {id:'market-research',title:'Daily Partner & Network Readiness Review',command:'Affiliate partner recruitment planner: review global network account statuses, new advertiser prospects from all available markets, partner readiness and catalog opportunities. Prepare factual next-step recommendations and outreach drafts. Do not contact brands or submit applications.'},
+   {id:'market-research',intervalMinutes:7*24*60,title:'Weekly Partner & Network Readiness Review',command:'Affiliate partner recruitment planner: review global network account statuses, new advertiser prospects from all available markets, partner readiness and catalog opportunities. Prepare factual next-step recommendations and outreach drafts. Do not contact brands or submit applications.'},
    {id:'catalog-ingestion-agent',intervalMinutes:4*60,title:'Recurring Affiliate Network Product Ingestion',command:'Run the real provider catalog ingestion workflow: verify saved network connections, scan all available pages from approved and joined advertiser programs, refresh existing products and import newly available products only with provider-issued tracking links, deduplicate by provider identity, save source evidence and images, and create drafts. Report exact provider errors and missing owner-only credentials. Publication is handled by the separate strict Product Quality Agent.'},
-   {id:'product-research',intervalMinutes:24*60,title:'Daily Global Affiliate Advertiser Discovery',command:'Discover new non-joined advertiser prospects across the connected CJ catalogue. Save only source-confirmed advertiser records and official application URLs as research prospects. Do not import non-joined products, infer approval, or publish anything. Report new prospects, changed relationships and exact blockers.'},
+   {id:'product-research',intervalMinutes:7*24*60,title:'Weekly Global Affiliate Advertiser Discovery',command:'Discover new non-joined advertiser prospects across the connected CJ catalogue. Save only source-confirmed advertiser records and official application URLs as research prospects. Do not import non-joined products, infer approval, or publish anything. Report new prospects, changed relationships and exact blockers.'},
    {id:'seo-agent',title:'Daily SEO Catalog Audit',command:'SEO audit: review published product metadata, descriptions, images and affiliate destination readiness. Provide actionable recommendations; do not change records.'},
-   {id:'content-agent',title:'Daily Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
+   {id:'content-agent',scheduleMode:'on_demand',title:'On-demand Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
    {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'International daily growth review: prepare global and country-specific SEO, localization and organic campaign drafts from verified published product facts and measured clicks. Use country-specific shipping/availability only when a provider or merchant source verifies it; otherwise label the market UNVERIFIED and do not claim the product ships there. Do not publish or spend money.'},
-   {id:'consumer-psychology-agent',title:'Daily Ethical Consumer Psychology & Platform Creative Review',command:'Consumer psychology and platform marketing review: analyze verified published product facts and measured click data; distinguish observed evidence from audience hypotheses; create ethical, platform-specific draft strategies for Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search. Focus on clarity, trust, comparison and user needs. Never profile sensitive traits, exploit vulnerabilities, fabricate social proof or use deceptive urgency. Draft only; do not publish, message users or spend money.'},
+   {id:'consumer-psychology-agent',scheduleMode:'on_demand',title:'On-demand Ethical Consumer Psychology & Platform Creative Review',command:'Consumer psychology and platform marketing review: analyze verified published product facts and measured click data; distinguish observed evidence from audience hypotheses; create ethical, platform-specific draft strategies for Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search. Focus on clarity, trust, comparison and user needs. Never profile sensitive traits, exploit vulnerabilities, fabricate social proof or use deceptive urgency. Draft only; do not publish, message users or spend money.'},
    {id:'product-quality-agent',intervalMinutes:60,title:'Continuous Product Quality & Publication Gate',command:'Recheck every product, including already published products, against all server-side publication requirements. Publish newly eligible products automatically. Immediately unpublish products whose network approval, provider-issued tracking link, product facts, disclosure or current country-specific merchant evidence has expired or failed. Never invent or infer evidence. Keep blocked products outside the live catalog and report exact blockers.'},
    {id:'affiliate-auditor',title:'Daily Affiliate Destination Audit',command:'Affiliate link audit: inspect product affiliate destinations and identify missing or invalid HTTPS links. Read-only; do not alter product records.'},
-   {id:'catalog-manager',title:'Daily Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
+   {id:'catalog-manager',scheduleMode:'on_demand',title:'On-demand Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
    {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
    {id:'ceo-orchestrator',title:'Daily CEO Operations Coordination',command:'CEO operations review: inspect current catalog, partner approvals, clicks, conversions, queued tasks and blockers. Prioritize the next safe actions; do not change settings.'}
   ];
   for(const job of dailyJobs){
+   if(!shouldAutoScheduleAgent(job))continue;
    const control=settings.get(job.id);
    if(!control?.enabled||control.integration_status!=='ready')continue;
-   const intervalMinutes=Number(job.intervalMinutes)||23*60;
+   const intervalMinutes=getAgentScheduleIntervalMinutes(job);
    const jobCutoff=new Date(Date.now()-intervalMinutes*60*1000).toISOString();
    const {data:recent,error:recentError}=await db.from('ai_tasks')
     .select('id').eq('agent_name',job.id).in('status',['queued','running','completed','failed','needs_approval']).gte('created_at',jobCutoff).limit(1);
