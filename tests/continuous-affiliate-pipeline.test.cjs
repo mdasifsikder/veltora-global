@@ -13,6 +13,9 @@ test('catalog ingestion and advertiser discovery run on separate recurring sched
   assert.match(source, /Daily Global Affiliate Advertiser Discovery/);
   assert.match(source, /if\(agentId==='catalog-ingestion-agent'\)/);
   assert.match(source, /if\(agentId==='product-research'\)/);
+  assert.match(source, /cj_catalog_sync_state/);
+  assert.match(source, /pagination_offset_start:startOffset/);
+  assert.match(source, /buildProviderCategoryPath\(cjXmlValue\(cat,'parent'\),cjXmlValue\(cat,'child'\)\)/);
 });
 
 test('publication gate runs hourly and can remove products that fail later checks', () => {
