@@ -49,7 +49,7 @@ export async function GET(req) {
       return NextResponse.json({ products, market_required: true, discovery_only: true,
         catalog_empty: products.length === 0,
         catalog_message: products.length
-          ? 'Browse the global product catalog. Choose a country to check verified seller availability and purchase options.'
+          ? 'Select a country to see verified seller offers. You can also browse the global product catalog; choose a country to check verified seller availability and purchase options.'
           : 'The global discovery catalog is being refreshed. Please check back soon.'
       }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } });
     } catch (error) {
@@ -94,7 +94,7 @@ export async function GET(req) {
         return NextResponse.json({ products: discoveryProducts, market_code: marketCode, discovery_only: true,
           catalog_empty: discoveryProducts.length === 0, has_more: false, next_cursor: null,
           catalog_message: discoveryProducts.length
-            ? 'No seller offers are currently verified for this country. Browse the global catalog; purchase links stay disabled until country availability is verified.'
+            ? 'No verified affiliate offers are available for this country yet. Browse the global catalog; purchase links stay disabled until country availability is verified.'
             : 'No products are currently available for discovery.'
         }, { headers: { 'Cache-Control': 'private, no-store, max-age=0', 'Vary': 'x-vercel-ip-country, x-market-country' } });
       } catch (discoveryError) {
