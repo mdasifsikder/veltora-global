@@ -13,7 +13,7 @@ import retryPolicy from '../../../lib/agent-retry-policy.cjs';
 import paginatedFetch from '../../../lib/paginated-fetch.cjs';
 const { fetchAllRows } = paginatedFetch;
 import geminiRouting from '../../../lib/gemini-model.cjs';
-const { canRetryTask, normalizeMaxAttempts, nextRetryAt } = retryPolicy;
+const { canRetryTask, normalizeMaxAttempts, nextRetryAt, failureDisposition } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
 import ceoDelegation from '../../../lib/ceo-delegation.cjs';
 const { buildCeoDelegationPlan } = ceoDelegation;
@@ -629,7 +629,8 @@ export async function POST(req){
       .select('requested_payload').eq('action_type','cj_advertiser_application')
       .in('status',['pending','approved','rejected']).range(from,to),{pageSize:1000,maxRows:50000});
      const candidates=buildCjApplicationCandidates(
-      cjProspectSnapshot.prospects,priorApprovalRequests,isOfficialCjPublisherSignupUrl,5
+      cjProspectSnapshot.prospects.filter(item=>isOfficialCjPublisherSignupUrl(item.program_url,item.advertiser_id)),
+      priorApprovalRequests,isOfficialCjPublisherSignupUrl,5
      );
      if(candidates.length){
       const {error:proposalError}=await db.from('agent_approval_requests').insert({
@@ -865,7 +866,7 @@ export async function POST(req){
      const cutoff=new Date(Date.now()-6*60*60*1000).toISOString();
      const {data:recentHandoff,error:handoffLookupError}=await db.from('ai_tasks')
       .select('id').eq('agent_name',handoff.agentId)
-      .in('status',['queued','running','completed']).gte('created_at',cutoff).limit(1);
+      .in('status',['queued','running','completed','failed','needs_approval']).gte('created_at',cutoff).limit(1);
      if(handoffLookupError)throw handoffLookupError;
      if(recentHandoff?.length)continue;
      const {data:createdHandoff,error:handoffInsertError}=await db.from('ai_tasks').insert({
@@ -979,11 +980,26 @@ export async function POST(req){
     },{onConflict:'task_id',ignoreDuplicates:true});
     if(approvalError)throw approvalError;
    }
-   const {error:finishError}=await db.from('ai_tasks').update({agent_name:agent,status,result,locked_at:null,next_retry_at:null,last_error:'',updated_at:new Date().toISOString()}).eq('id',task.id).eq('status','running');
+   // Agent branches may report a provider failure as a result instead of throwing.
+   // Route those failures through the same bounded retry policy as unexpected worker errors.
+   const disposition=status==='failed'
+    ?failureDisposition(activeAttemptCount,activeMaxAttempts)
+    :{status,nextRetryAt:null,exhausted:false};
+   const finalStatus=disposition.status;
+   const finalResult=status==='failed'
+    ?(disposition.exhausted
+      ?'Retry limit reached after '+activeAttemptCount+' attempt(s). Manual review required. '+result
+      :'Agent-reported failure; retry '+activeAttemptCount+'/'+activeMaxAttempts+' scheduled for '+disposition.nextRetryAt+'. '+result)
+    :result;
+   const {error:finishError}=await db.from('ai_tasks').update({
+    agent_name:agent,status:finalStatus,result:finalResult,locked_at:null,
+    next_retry_at:disposition.nextRetryAt,last_error:status==='failed'?String(result||'Agent reported failure.').slice(0,300):'',
+    updated_at:new Date().toISOString()
+   }).eq('id',task.id).eq('status','running');
    if(finishError)throw finishError;
    activeTaskId=null;
-   if(status==='completed')await db.from('agent_logs').insert({agent_name:agent,action_summary:result.slice(0,4000)});
-   results.push({id:task.id,agent,status,result});
+   if(finalStatus==='completed')await db.from('agent_logs').insert({agent_name:agent,action_summary:finalResult.slice(0,4000)});
+   results.push({id:task.id,agent,status:finalStatus,result:finalResult});
   }
   return NextResponse.json({ok:true,processed:results.length,results});
  }catch(e){
