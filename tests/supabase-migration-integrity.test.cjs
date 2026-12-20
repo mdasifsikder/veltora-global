@@ -84,6 +84,6 @@ test('migration documentation records verified Production history and applied re
   assert.match(readme, /20261212135616/);
   assert.match(readme, /legacy-unapplied-20261214100000_add_consumer_psychology_agent\.sql/);
   assert.match(readme, /20261216080338\s+enforce_affiliate_only_product_mode/);
-  assert.match(readme, /20261220193555\\s+global_catalog_discovery_fallback/);
+  assert.match(readme, /20261220193555\s+global_catalog_discovery_fallback/);
   assert.match(readme, /Do not run additional migrations or deploy Production/i);
 });
