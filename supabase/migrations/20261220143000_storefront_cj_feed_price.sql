@@ -29,6 +29,7 @@ RETURNS TABLE(
 )
 LANGUAGE sql
 STABLE
+SECURITY INVOKER
 SET search_path TO 'public', 'pg_temp'
 SET statement_timeout TO '4s'
 AS $function$
