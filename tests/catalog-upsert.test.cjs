@@ -51,3 +51,44 @@ test('catalog identity rejects incomplete provider IDs', async () => {
     network_product_id: ''
   }), /required for safe catalog deduplication/);
 });
+
+
+test('a previously unseen provider product creates a new unpublished catalog draft', async () => {
+  const { upsertAffiliateProductDraft } = require('../lib/catalog-upsert.cjs');
+  let inserted = null;
+  const lookup = {
+    select() { return this; },
+    eq() { return this; },
+    async maybeSingle() { return { data: null, error: null }; }
+  };
+  const insert = {
+    select() { return this; },
+    async single() { return { data: { id: 'new-product-id' }, error: null }; }
+  };
+  const db = {
+    from(table) {
+      assert.equal(table, 'products');
+      return {
+        select() { return lookup; },
+        insert(row) { inserted = row; return insert; }
+      };
+    }
+  };
+  const product = {
+    affiliate_network: 'CJ Affiliate',
+    network_advertiser_id: '123',
+    network_product_id: 'new-456',
+    title: 'Newly discovered product',
+    category: 'Technology > Software',
+    affiliate_url: 'https://tracking.example/click',
+    affiliate_link: 'https://tracking.example/click',
+    link_verified_at: '2026-12-20T00:00:00.000Z',
+    is_published: false
+  };
+  const result = await upsertAffiliateProductDraft(db, product);
+  assert.equal(result.inserted, true);
+  assert.equal(result.id, 'new-product-id');
+  assert.equal(inserted, product);
+  assert.equal(inserted.is_published, false);
+  assert.equal(inserted.category, 'Technology > Software');
+});
