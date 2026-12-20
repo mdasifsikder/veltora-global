@@ -123,7 +123,7 @@ function cjXmlValue(block,tag){
   .replace(/&quot;/g,'"').replace(/&apos;/g,"'").trim();
 }
 async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100,startOffset=1}){
- const all=[],seen=new Set();let totalCount=0,pages=0,offset=Math.max(1,Math.floor(Number(startOffset)||1));
+ const all=[],seen=new Set();let totalCount=0,pages=0,offset=Math.max(1,Math.floor(Number(startOffset)||1)),reachedEnd=false;
  for(let page=0;page<maxPages;page++){
   const response=await fetch('https://ads.api.cj.com/query',{
    method:'POST',
@@ -145,11 +145,11 @@ async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100,start
    if(!row.id||seen.has(key))continue;
    seen.add(key);all.push(row);
   }
-  if(rows.length<pageSize||all.length>=totalCount)break;
+  if(rows.length<pageSize||(totalCount>0&&offset+rows.length-1>=totalCount)){reachedEnd=true;break;}
   offset+=pageSize;
  }
- const nextOffset=startOffset+pages*pageSize;
- const truncated=pages===maxPages&&totalCount>0&&nextOffset<=totalCount;
+ const nextOffset=Math.max(1,Math.floor(Number(startOffset)||1))+pages*pageSize;
+ const truncated=!reachedEnd&&pages===maxPages;
  return {ok:true,products:all,totalCount,pages,truncated,nextOffset:truncated?nextOffset:1};
 }
 
