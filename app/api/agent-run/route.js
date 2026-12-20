@@ -629,7 +629,8 @@ export async function POST(req){
       .select('requested_payload').eq('action_type','cj_advertiser_application')
       .in('status',['pending','approved','rejected']).range(from,to),{pageSize:1000,maxRows:50000});
      const candidates=buildCjApplicationCandidates(
-      cjProspectSnapshot.prospects,priorApprovalRequests,isOfficialCjPublisherSignupUrl,5
+      cjProspectSnapshot.prospects.filter(item=>isOfficialCjPublisherSignupUrl(item.program_url,item.advertiser_id)),
+      priorApprovalRequests,isOfficialCjPublisherSignupUrl,5
      );
      if(candidates.length){
       const {error:proposalError}=await db.from('agent_approval_requests').insert({
