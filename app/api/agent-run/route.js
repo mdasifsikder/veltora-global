@@ -21,9 +21,11 @@ import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import catalogUpsert from '../../../lib/catalog-upsert.cjs';
 import publicationGate from '../../../lib/product-publication-gate.cjs';
+import joinedAdvertiserPartner from '../../../lib/cj-joined-advertiser-partner.cjs';
 import cjMarketEvidence from '../../../lib/cj-market-evidence.cjs';
 const { upsertAffiliateProductDraft } = catalogUpsert;
 const { resolveVerifiedLinkTimestamp, hasCurrentMarketEvidence, hasApprovedAdvertiserProgram } = publicationGate;
+const { buildJoinedAdvertiserPartnerRow } = joinedAdvertiserPartner;
 const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
 
@@ -144,6 +146,34 @@ const {
  normalizeCountryCodes, extractCountryMatchedProducts, extractServiceableAreaCodes, hasServiceableArea,
  buildCountryEvidenceRow, buildUnknownCountryEvidenceRow
 }=cjMarketEvidence;
+
+async function syncJoinedAdvertiserPartners(db,{account,advertisers}) {
+ let created=0,updated=0,skipped=0;
+ for(const advertiser of advertisers||[]){
+  const {data:existingProducts,error:productError}=await db.from('products')
+   .select('merchant_url,supplier_url').eq('partner_name',advertiser.name)
+   .eq('affiliate_network','CJ Affiliate').limit(1).maybeSingle();
+  if(productError)throw productError;
+  const partner=buildJoinedAdvertiserPartnerRow(
+   advertiser,account?.id,existingProducts?.merchant_url||existingProducts?.supplier_url||''
+  );
+  if(!partner){skipped++;continue;}
+  const {data:existingRows,error:partnerReadError}=await db.from('affiliate_partners')
+   .select('id').eq('network_account_id',account.id).eq('name',advertiser.name).limit(2);
+  if(partnerReadError)throw partnerReadError;
+  if((existingRows||[]).length>1)throw new Error('Duplicate advertiser partner rows found for '+advertiser.name+'; approval sync stopped safely.');
+  if(existingRows?.length){
+   const {error:updateError}=await db.from('affiliate_partners').update(partner).eq('id',existingRows[0].id);
+   if(updateError)throw updateError;
+   updated++;
+  }else{
+   const {error:insertError}=await db.from('affiliate_partners').insert(partner);
+   if(insertError)throw insertError;
+   created++;
+  }
+ }
+ return {created,updated,skipped};
+}
 
 async function syncCjCountryMarketEvidence(db,{pat,cid,now=new Date()}){
  const countries=normalizeCountryCodes(process.env.CJ_MARKET_COUNTRIES);
@@ -306,6 +336,7 @@ async function syncJoinedCjDrafts(db){
   advertisers=[...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match=>{
    const block=match[1],cat=block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1]||'';
    return {id:cjXmlValue(block,'advertiser-id'),name:cjXmlValue(block,'advertiser-name'),
+    programUrl:cjXmlValue(block,'program-url'),
     relationship:cjXmlValue(block,'relationship-status').toLowerCase(),
     accountStatus:cjXmlValue(block,'account-status').toLowerCase(),
     category:cjXmlValue(cat,'child')||cjXmlValue(cat,'parent')||'Other',
@@ -335,6 +366,7 @@ async function syncJoinedCjDrafts(db){
   message:'CJ Advertiser Lookup completed successfully and reported no joined, active advertiser programmes. No products were imported.'
  };
  const selected=advertisers.sort((a,b)=>b.epc-a.epc).slice(0,20);
+ const partnerProgramSync=await syncJoinedAdvertiserPartners(db,{account,advertisers:selected});
  const partnerIds=selected.map(a=>'"'+a.id+'"').join(', ');
  if(!productResult){
   // Prefer CJ's explicit Shopping product resolver. The generic products resolver
@@ -404,7 +436,7 @@ async function syncJoinedCjDrafts(db){
  let marketEvidence={status:'not_run',countries:[],verified:0,unknown:0,errors:0,message:'Country evidence sync was not run.'};
  try{marketEvidence=await syncCjCountryMarketEvidence(db,{pat,cid,now:new Date()});}
  catch(error){marketEvidence={status:'error',countries:[],verified:0,unknown:0,errors:1,message:String(error?.message||'CJ country evidence sync failed.').slice(0,240)};}
- return {status:imported>0?'synced':(refreshed>0?'refreshed':'no_valid_products_imported'),joined_advertisers:advertisers.length,advertisers_checked:selected.length,market_evidence:marketEvidence,
+ return {status:imported>0?'synced':(refreshed>0?'refreshed':'no_valid_products_imported'),joined_advertisers:advertisers.length,advertisers_checked:selected.length,partner_program_sync:partnerProgramSync,market_evidence:marketEvidence,
    promotional_property:promotionalPropertySummary,advertiser_samples:selected.map(a=>({id:a.id,name:a.name,category:a.category,three_month_epc:a.epc})),product_query_mode:productResult.query_mode||'joined_partner_filter',
    tracking_link_diagnostics:linkDiagnostics,
    sample_tracking_link_states:productResult.resultList.slice(0,5).map(p=>({advertiser_id:String(p.advertiserId||''),title:String(p.title||'').slice(0,100),link_code_returned:p?.linkCode!=null,click_url_present:Boolean(String(p?.linkCode?.clickUrl||'').trim())})),
