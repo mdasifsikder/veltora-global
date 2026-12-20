@@ -122,7 +122,7 @@ Measured outbound affiliate clicks in last 7 days: ${clicks}`;
   'INSTAGRAM: visual carousel/Reel storyboard with clear product context, alt text and seller disclosure.',
   'TIKTOK / YOUTUBE SHORTS: 15–30 second factual demonstration or comparison; disclose unknowns and end with a low-pressure CTA.',
   'PINTEREST: descriptive search-intent pin title and useful vertical guide concept; no keyword stuffing.',
-  'GOOGLE SEARCH: answer informational and comparison intent with factual product pages, FAQs and internal links.',
+  'GOOGLE / SEO: answer informational and comparison intent with factual product pages, FAQs and internal links.',
   'TEST PLAN: change one creative variable at a time; measure qualified sessions, engaged sessions, outbound clicks and confirmed commissions.',
   'LOCALIZATION: no country availability or local price claim until merchant evidence is verified.',
   'PRODUCT INPUTS: '+JSON.stringify(safeProducts),
