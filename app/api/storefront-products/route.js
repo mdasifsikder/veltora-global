@@ -44,7 +44,7 @@ export async function GET(req) {
 
   try {
     const db = adminDb();
-    const { data, error } = await db.rpc('get_verified_storefront_products_page', {
+    const { data, error } = await db.rpc('get_verified_storefront_products_page_v2', {
       p_country_code: marketCode,
       p_query: query,
       p_category: category,
