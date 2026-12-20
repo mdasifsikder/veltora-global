@@ -79,6 +79,11 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2661036936692240"
+          crossOrigin="anonymous"
+        />
         <meta
           name="impact-site-verification"
           content="92ee1da3-67ba-4ca1-925f-edd130ed42c0"
