@@ -11,7 +11,7 @@ export default function CjProspectsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const load = useCallback(async (nextPage = 1, search = query) => {
+  const load = useCallback(async (nextPage = 1, search = '') => {
     setBusy(true);
     setError('');
     try {
@@ -26,9 +26,9 @@ export default function CjProspectsPage() {
       setPage(Number(body.page || nextPage));
     } catch (e) { setError(e.message || 'Could not load prospects.'); }
     finally { setBusy(false); }
-  }, [query]);
+  }, []);
 
-  useEffect(() => { load(1, ''); }, []);
+  useEffect(() => { load(1, ''); }, [load]);
 
   const money = value => value == null ? '—' : Number(value).toFixed(2);
   const categories = value => Array.isArray(value) ? value.join(', ') : String(value || '—');
