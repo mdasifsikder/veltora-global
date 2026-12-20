@@ -11,8 +11,8 @@ const page = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
 
 test('storefront returns original CJ feed price separately from country-local price', () => {
   assert.match(migration, /get_verified_storefront_products_page_v2/);
-  assert.match(migration, /feed_price numeric,\\s*feed_currency text/);
-  assert.match(migration, /CASE WHEN p\.supplier_price > 0 THEN p\.supplier_price ELSE NULL END, p\.currency/);
+  assert.match(migration, /feed_price numeric,\s*feed_currency text/);
+  assert.match(migration, /CASE WHEN p\.supplier_price > 0 THEN p\.supplier_price ELSE NULL END AS feed_price,[\s\S]*p\.currency AS feed_currency/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_verified_storefront_products_page_v2[\s\S]*TO service_role/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.get_verified_storefront_products_page_v2[\s\S]*FROM PUBLIC, anon, authenticated/);
   assert.match(api, /rpc\(['"]get_verified_storefront_products_page_v2['"]/);
