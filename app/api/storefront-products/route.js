@@ -19,6 +19,23 @@ function logCatalogFailure(stage, error, marketCode) {
   });
 }
 
+async function loadDiscoveryProducts(db, limit) {
+  const { data, error } = await db.rpc('get_public_catalog_discovery_page_v1', {
+    p_limit: Math.min(Math.max(Number(limit) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE)
+  });
+  if (error) throw error;
+  return (Array.isArray(data) ? data : []).map(product => ({
+    ...product,
+    discovery_only: true,
+    market_currency: null,
+    market_price: null,
+    market_delivery_note: null,
+    affiliate_url: null,
+    checkout_url: null,
+    checkout_embed_enabled: false
+  }));
+}
+
 export async function GET(req) {
   const url = new URL(req.url);
   const marketCode = normalizeCountryCode(url.searchParams.get('country'))
