@@ -18,5 +18,6 @@ test('empty or unavailable product catalog returns no fake purchasable offers',(
  const route=fs.readFileSync(path.join(__dirname,'../app/api/storefront-products/route.js'),'utf8');
  assert.match(route,/products:\s*\[\]/);
  assert.match(route,/catalog_degraded:\s*true/);
- assert.doesNotMatch(route,/Buy Now/);\n assert.match(route,/checkout_url: null/);
+ assert.doesNotMatch(route,/Buy Now/);
+ assert.match(route,/checkout_url: null/);
 });
