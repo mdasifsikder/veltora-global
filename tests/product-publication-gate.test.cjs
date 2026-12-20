@@ -93,8 +93,8 @@ test('public product detail, affiliate redirect, sitemap and SQL catalog all req
   assert.match(redirect, /hasApprovedAdvertiserProgram\(approvedPartners, product, networkAccounts\)/);
   assert.match(sitemap, /hasApprovedAdvertiserProgram\(approvedPartners, product, networkAccounts\)/);
   assert.equal((migration.match(/has_approved_advertiser_program\(p\.partner_name, p\.affiliate_network\)/g) || []).length, 4);
-  assert.match(migration, /get_verified_storefront_products_page\([\\s\\S]*p_category text DEFAULT NULL,[\\s\\S]*p_before_created_at timestamptz DEFAULT NULL,[\\s\\S]*p_before_id uuid DEFAULT NULL,[\\s\\S]*p_limit integer DEFAULT 48/);
-  assert.match(migration, /get_verified_storefront_products_page\(text, text, text, timestamptz, uuid, integer\)[\\s\\S]*TO service_role/i);
+  assert.ok(migration.includes('p_category text DEFAULT NULL,\\n  p_before_created_at timestamptz DEFAULT NULL,\\n  p_before_id uuid DEFAULT NULL,\\n  p_limit integer DEFAULT 48'));
+  assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products_page(text, text, text, timestamptz, uuid, integer) TO service_role;'));
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.has_approved_advertiser_program[\s\S]*FROM PUBLIC, anon, authenticated/i);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.has_approved_advertiser_program[\s\S]*TO service_role/i);
 });
