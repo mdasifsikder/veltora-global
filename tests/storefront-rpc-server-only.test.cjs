@@ -31,3 +31,21 @@ test('storefront RPCs are invoker-only and executable only by the server service
   assert.match(feedPriceMigration, /REVOKE ALL ON FUNCTION public\.get_verified_storefront_products_page_v2[\s\S]*FROM PUBLIC, anon, authenticated/i);
   assert.match(feedPriceMigration, /GRANT EXECUTE ON FUNCTION public\.get_verified_storefront_products_page_v2[\s\S]*TO service_role/i);
 });
+
+const discoveryRoute = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
+const discoveryPage = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
+const discoveryMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261221100000_global_catalog_discovery_fallback.sql'), 'utf8');
+
+test('global discovery fallback never exposes a purchase action without country evidence', () => {
+  assert.match(discoveryRoute, /get_public_catalog_discovery_page_v1/);
+  assert.match(discoveryRoute, /discovery_only: true/);
+  assert.match(discoveryRoute, /affiliate_url: null/);
+  assert.match(discoveryRoute, /checkout_url: null/);
+  assert.match(discoveryPage, /p\\.discovery_only===true/);
+  assert.match(discoveryPage, /Country availability varies/);
+  assert.match(discoveryMigration, /has_approved_advertiser_program/);
+  assert.match(discoveryMigration, /p\\.is_published = true/);
+  assert.match(discoveryMigration, /REVOKE ALL ON FUNCTION public\\.get_public_catalog_discovery_page_v1[\\s\\S]*FROM PUBLIC,anon,authenticated/i);
+  assert.match(discoveryMigration, /GRANT EXECUTE ON FUNCTION public\\.get_public_catalog_discovery_page_v1[\\s\\S]*TO service_role/i);
+  assert.doesNotMatch(discoveryMigration, /RETURNS TABLE[\\s\\S]*affiliate_url/i);
+});
