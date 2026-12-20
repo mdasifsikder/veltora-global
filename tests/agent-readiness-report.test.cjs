@@ -24,6 +24,6 @@ test('reports when every configured agent is ready', () => {
 
 test('handles missing descriptions without inventing a blocker reason', () => {
   const report = buildAgentReadinessReport([{ id: 'unknown-agent', enabled: false, integration_status: 'unknown' }]);
-  assert.match(report, /Unnamed agent/);
+  assert.match(report, /unknown-agent/);
   assert.match(report, /No readiness explanation is configured/);
 });
