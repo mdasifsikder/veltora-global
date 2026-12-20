@@ -20,6 +20,13 @@ function hardenPrivateResponse(response, { sameOriginFrame = false } = {}) {
 
 export function middleware(request) {
   const pathname = request.nextUrl.pathname;
+
+  // AdSense must receive the ads.txt endpoint directly. Never rewrite,
+  // redirect, or apply private-route handling to this public verification file.
+  if (pathname === '/ads.txt') {
+    return NextResponse.next();
+  }
+
   const panelPath = normalizePanelPath(process.env.ADMIN_PANEL_PATH);
 
   // Only the private, high-entropy owner URL may reach the Admin UI.
