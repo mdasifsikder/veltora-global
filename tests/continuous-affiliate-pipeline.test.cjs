@@ -19,6 +19,7 @@ test('publication gate runs frequently and can remove products that fail later c
   assert.match(source, /update\(\{is_published:false\}\)/);
   assert.match(source, /update\(\{is_published:true\}\)/);
   assert.match(source, /missing_current_market_evidence/);
+  assert.match(source, /isOfficialCjPublisherSignupUrl\(item\.program_url,item\.advertiser_id\)/);
   assert.match(source, /select\('product_id,country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,delivery_note,verified_at,expires_at'\)/);
 });
 
