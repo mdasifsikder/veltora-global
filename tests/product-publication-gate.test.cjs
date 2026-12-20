@@ -38,6 +38,22 @@ test('publication requires current country-specific merchant evidence', () => {
   assert.equal(gate.hasCurrentMarketEvidence([{ ...currentMarket, expires_at: new Date(now - 1).toISOString() }], now), false);
 });
 
+test('generic CJ API documentation is not accepted as proof of country-specific serviceability', () => {
+  const generic = {
+    ...currentMarket,
+    evidence_type: 'network_api',
+    evidence_url: 'https://docs.cj.com/docs/productfeed-api-search-query',
+    delivery_note: 'CJ Product Feed API returned this exact product for its joined advertiser with serviceableAreas=US.'
+  };
+  assert.equal(gate.hasCurrentMarketEvidence([generic], now), false);
+  const exact = {
+    ...generic,
+    delivery_note: 'CJ Product Feed API exact-product response: advertiser_id=123; product_id=456; serviceableAreas=US. This confirms service-area eligibility only.'
+  };
+  assert.equal(gate.hasCurrentMarketEvidence([exact], now), true);
+  assert.equal(gate.hasCurrentMarketEvidence([{ ...exact, delivery_note: exact.delivery_note.replace('serviceableAreas=US', 'serviceableAreas=BD') }], now), false);
+});
+
 test('admin publication route does not trust a browser-supplied link verification timestamp', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'app/api/admin/route.js'), 'utf8');
   assert.match(source, /resolveVerifiedLinkTimestamp\(existingProduct, affiliateUrl\)/);
