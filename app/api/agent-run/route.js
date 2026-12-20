@@ -708,7 +708,7 @@ export async function POST(req){
      }catch(error){return {...item,reachable:false,http_status:null,page_title:'Fetch unavailable',fetch_error:String(error?.message||'request failed').slice(0,120)};}
     }));
     const lines=[
-     'AFFILIATE NETWORK RESEARCH — LIVE OFFICIAL PUBLISHER SOURCES',
+     'AFFILIATE NETWORK RESEARCH — CJ-ONLY LIVE OFFICIAL PUBLISHER SOURCES',
      'This agent checked public official network pages at run time and compared them with Veltora account records. It does not log in, submit applications, accept terms, or claim approval.',
      'Official programme pages checked: '+sourceChecks.length+'. Reachable now: '+sourceChecks.filter(x=>x.reachable).length+'.',
      ...sourceChecks.map(x=>'\n'+x.name+' — '+(x.reachable?'OFFICIAL PAGE REACHABLE (HTTP '+x.http_status+')':'PAGE CHECK UNAVAILABLE')+'\nPublisher/signup entry: '+x.signup+'\nOfficial source: '+x.url+'\nPage title: '+x.page_title+'\nRequirements/notes: '+x.note),
