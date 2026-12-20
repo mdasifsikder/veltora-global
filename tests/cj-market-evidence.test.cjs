@@ -58,7 +58,7 @@ test('accepts only exact product and advertiser matches from the authenticated C
 test('creates expiring network evidence without claiming local price or stock', () => {
   const row = buildCountryEvidenceRow({
     product: { id: 'db-id', merchant_url: 'https://merchant.example/item' },
-    countryProduct: { id: 'p1', advertiserId: 'a1', price: { currency: 'USD', amount: '12.00' } },
+    countryProduct: { id: 'p1', advertiserId: 'a1', serviceableAreas: 'BD, US', price: { currency: 'USD', amount: '12.00' } },
     countryCode: 'BD',
     now: new Date('2026-12-18T00:00:00.000Z')
   });
@@ -69,7 +69,18 @@ test('creates expiring network evidence without claiming local price or stock', 
   assert.equal(row.stock_status, 'unknown');
   assert.equal(row.expires_at, '2026-12-19T00:00:00.000Z');
   assert.equal(row.evidence_url, CJ_EVIDENCE_URL);
+  assert.match(row.delivery_note, /advertiser_id=a1; product_id=p1; serviceableAreas=BD/);
   assert.match(row.delivery_note, /does not guarantee postal-code delivery/);
+});
+
+test('does not create positive country evidence without an exact CJ serviceableAreas match', () => {
+  const base = {
+    product: { id: 'db-id', merchant_url: 'https://merchant.example/item' },
+    countryProduct: { id: 'p1', advertiserId: 'a1', serviceableAreas: 'US, GB', price: { currency: 'USD' } },
+    countryCode: 'BD'
+  };
+  assert.equal(buildCountryEvidenceRow(base), null);
+  assert.equal(buildCountryEvidenceRow({ ...base, countryProduct: { ...base.countryProduct, serviceableAreas: 'BD, US' } }).availability_status, 'available');
 });
 
 test('does not create evidence without a safe merchant destination', () => {

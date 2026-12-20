@@ -5,7 +5,7 @@ import browserPolicy from '../../../lib/browser-agent-policy.cjs';
 const { classifyReadOnlyBrowserTask } = browserPolicy;
 import publicationGate from '../../../lib/product-publication-gate.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
-const { resolveVerifiedLinkTimestamp, hasCurrentMarketEvidence } = publicationGate;
+const { resolveVerifiedLinkTimestamp, hasCurrentMarketEvidence, hasApprovedAdvertiserProgram } = publicationGate;
 const { isAcceptableHttpsUrl } = safeUrl;
 
 export const runtime = 'nodejs';
@@ -147,6 +147,14 @@ export async function POST(req) {
       const linkVerifiedAt = resolveVerifiedLinkTimestamp(existingProduct, affiliateUrl);
       if (p.is_published === true) {
         if (!p.id || !linkVerifiedAt) return fail('Cannot publish: this exact affiliate tracking URL has not been verified by a trusted server-side workflow. HTTPS format alone is not proof.');
+        const [{ data: approvedPartners, error: partnerError }, { data: networkAccounts, error: networkError }] = await Promise.all([
+          db.from('affiliate_partners').select('name,source_type,network_account_id,active,program_status').eq('active', true).eq('program_status', 'approved'),
+          db.from('affiliate_network_accounts').select('id,network_key,status,enabled')
+        ]);
+        if (partnerError || networkError) return fail('Could not verify the advertiser programme approval state.', 500);
+        if (!hasApprovedAdvertiserProgram(approvedPartners, { partner_name: p.partner_name, affiliate_network: p.affiliate_network }, networkAccounts)) {
+          return fail('Cannot publish: this advertiser programme must have its own active, approved partner record. Publisher-network approval alone is not advertiser approval.');
+        }
         const { data: marketRows, error: marketError } = await db.from('product_market_availability')
           .select('country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,verified_at,expires_at')
           .eq('product_id', p.id).eq('availability_status', 'available');

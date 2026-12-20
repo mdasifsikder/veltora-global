@@ -38,9 +38,63 @@ test('publication requires current country-specific merchant evidence', () => {
   assert.equal(gate.hasCurrentMarketEvidence([{ ...currentMarket, expires_at: new Date(now - 1).toISOString() }], now), false);
 });
 
+test('generic CJ API documentation is not accepted as proof of country-specific serviceability', () => {
+  const generic = {
+    ...currentMarket,
+    evidence_type: 'network_api',
+    evidence_url: 'https://docs.cj.com/docs/productfeed-api-search-query',
+    delivery_note: 'CJ Product Feed API returned this exact product for its joined advertiser with serviceableAreas=US.'
+  };
+  assert.equal(gate.hasCurrentMarketEvidence([generic], now), false);
+  const exact = {
+    ...generic,
+    delivery_note: 'CJ Product Feed API exact-product response: advertiser_id=123; product_id=456; serviceableAreas=US. This confirms service-area eligibility only.'
+  };
+  assert.equal(gate.hasCurrentMarketEvidence([exact], now), true);
+  assert.equal(gate.hasCurrentMarketEvidence([{ ...exact, delivery_note: exact.delivery_note.replace('serviceableAreas=US', 'serviceableAreas=BD') }], now), false);
+});
+
 test('admin publication route does not trust a browser-supplied link verification timestamp', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'app/api/admin/route.js'), 'utf8');
   assert.match(source, /resolveVerifiedLinkTimestamp\(existingProduct, affiliateUrl\)/);
   assert.match(source, /hasCurrentMarketEvidence\(marketRows\)/);
   assert.doesNotMatch(source, /link_verified_at:\s*p\.link_verified_at/);
+});
+
+test('publication requires a separately approved advertiser programme, not just an approved publisher network', () => {
+  const product = { partner_name: 'Abelssoft Int', affiliate_network: 'CJ Affiliate' };
+  const networkAccounts = [{ id: 'cj-account', network_key: 'cj', status: 'approved', enabled: true }];
+  const approvedPartner = [{ name: 'Abelssoft Int', source_type: 'network', network_account_id: 'cj-account', active: true, program_status: 'approved' }];
+  assert.equal(gate.hasApprovedAdvertiserProgram(approvedPartner, product, networkAccounts), true);
+  assert.equal(gate.hasApprovedAdvertiserProgram([], product, networkAccounts), false);
+  assert.equal(gate.hasApprovedAdvertiserProgram([{ ...approvedPartner[0], program_status: 'applied' }], product, networkAccounts), false);
+  assert.equal(gate.hasApprovedAdvertiserProgram([{ ...approvedPartner[0], active: false }], product, networkAccounts), false);
+  assert.equal(gate.hasApprovedAdvertiserProgram(approvedPartner, product, [{ ...networkAccounts[0], enabled: false }]), false);
+  assert.equal(gate.hasApprovedAdvertiserProgram(approvedPartner, product, [{ ...networkAccounts[0], network_key: 'awin' }]), false);
+  assert.equal(gate.hasApprovedAdvertiserProgram([{ name: 'Abelssoft Int', source_type: 'network', network_account_id: null, active: true, program_status: 'approved' }], product, networkAccounts), false);
+  assert.equal(gate.hasApprovedAdvertiserProgram([{ name: 'Direct seller', source_type: 'direct', network_account_id: null, active: true, program_status: 'approved' }], { partner_name: 'Direct seller' }, []), true);
+});
+
+test('both manual and automated publication routes enforce advertiser-level approval', () => {
+  const root = path.join(__dirname, '..');
+  const admin = fs.readFileSync(path.join(root, 'app/api/admin/route.js'), 'utf8');
+  const worker = fs.readFileSync(path.join(root, 'app/api/agent-run/route.js'), 'utf8');
+  assert.match(admin, /hasApprovedAdvertiserProgram\(approvedPartners/);
+  assert.match(worker, /hasApprovedAdvertiserProgram\(partners,p,networks\)/);
+});
+
+test('public product detail, affiliate redirect, sitemap and SQL catalog all require advertiser approval', () => {
+  const root = path.join(__dirname, '..');
+  const productPage = fs.readFileSync(path.join(root, 'app/product/[id]/page.js'), 'utf8');
+  const redirect = fs.readFileSync(path.join(root, 'app/go/[id]/route.js'), 'utf8');
+  const sitemap = fs.readFileSync(path.join(root, 'app/sitemap.js'), 'utf8');
+  const migration = fs.readFileSync(path.join(root, 'supabase/pending-migrations/20261220110000_require_approved_advertiser_program.sql'), 'utf8');
+  assert.match(productPage, /hasApprovedAdvertiserProgram\(approvedPartners, product, networkAccounts\)/);
+  assert.match(redirect, /hasApprovedAdvertiserProgram\(approvedPartners, product, networkAccounts\)/);
+  assert.match(sitemap, /hasApprovedAdvertiserProgram\(approvedPartners, product, networkAccounts\)/);
+  assert.equal((migration.match(/has_approved_advertiser_program\(p\.partner_name, p\.affiliate_network\)/g) || []).length, 4);
+  assert.match(migration, /p_category text DEFAULT NULL,[\s\S]*p_before_created_at timestamptz DEFAULT NULL,[\s\S]*p_before_id uuid DEFAULT NULL,[\s\S]*p_limit integer DEFAULT 48/);
+  assert.ok(migration.includes('GRANT EXECUTE ON FUNCTION public.get_verified_storefront_products_page(text, text, text, timestamptz, uuid, integer) TO service_role;'));
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.has_approved_advertiser_program[\s\S]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.has_approved_advertiser_program[\s\S]*TO service_role/i);
 });

@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { adminDb } from "../../../lib/server-admin";
 import ProductAnalytics from "../../../components/ProductAnalytics";
 import marketAvailability from "../../../lib/market-availability.cjs";
+import publicationGate from "../../../lib/product-publication-gate.cjs";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -10,6 +11,7 @@ export const revalidate = 0;
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://veltora-global.vercel.app";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const { normalizeCountryCode, isCurrentAvailableMarket, countryName } = marketAvailability;
+const { hasApprovedAdvertiserProgram } = publicationGate;
 
 function formatPrice(price, currency) {
   const amount = Number(price);
@@ -32,11 +34,17 @@ async function getMarketProduct(id, countryCode) {
 
     const { data: product, error } = await db
       .from("products")
-      .select("id,title,description,category,image_url,partner_name,is_published,affiliate_url,link_verified_at")
+      .select("id,title,description,category,image_url,partner_name,affiliate_network,is_published,affiliate_url,link_verified_at")
       .eq("id", id)
       .eq("is_published", true)
       .maybeSingle();
     if (error || !product) return null;
+
+    const [{ data: approvedPartners, error: partnerError }, { data: networkAccounts, error: networkError }] = await Promise.all([
+      db.from("affiliate_partners").select("name,source_type,network_account_id,active,program_status").eq("active", true).eq("program_status", "approved"),
+      db.from("affiliate_network_accounts").select("id,network_key,status,enabled")
+    ]);
+    if (partnerError || networkError || !hasApprovedAdvertiserProgram(approvedPartners, product, networkAccounts)) return null;
 
     const verifiedAt = Date.parse(product.link_verified_at || "");
     let trackingDestination;
