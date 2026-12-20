@@ -23,13 +23,13 @@ test('public storefront routes invoke the catalog RPC only with the server-side 
 
 test('storefront RPCs are invoker-only and executable only by the server service role', () => {
   assert.match(migration, /SECURITY INVOKER/i);
-  assert.match(migration, /REVOKE ALL ON FUNCTION public\.get_verified_storefront_products\(text, text, integer\)[\s\S]*FROM PUBLIC, anon, authenticated/i);
-  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_verified_storefront_products\(text, text, integer\)[\s\S]*TO service_role/i);
-  assert.match(pageMigration, /REVOKE ALL ON FUNCTION public\.get_verified_storefront_products_page[\s\S]*FROM PUBLIC, anon, authenticated/i);
-  assert.match(pageMigration, /GRANT EXECUTE ON FUNCTION public\.get_verified_storefront_products_page[\s\S]*TO service_role/i);
+  assert.match(migration, /REVOKE ALL ON FUNCTION public\.get_verified_storefront_products\(text, text, integer\)[[\\s\\S][\\s\\S]]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_verified_storefront_products\(text, text, integer\)[[\\s\\S][\\s\\S]]*TO service_role/i);
+  assert.match(pageMigration, /REVOKE ALL ON FUNCTION public\.get_verified_storefront_products_page[[\\s\\S][\\s\\S]]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(pageMigration, /GRANT EXECUTE ON FUNCTION public\.get_verified_storefront_products_page[[\\s\\S][\\s\\S]]*TO service_role/i);
   assert.match(feedPriceMigration, /SECURITY INVOKER/i);
-  assert.match(feedPriceMigration, /REVOKE ALL ON FUNCTION public\.get_verified_storefront_products_page_v2[\s\S]*FROM PUBLIC, anon, authenticated/i);
-  assert.match(feedPriceMigration, /GRANT EXECUTE ON FUNCTION public\.get_verified_storefront_products_page_v2[\s\S]*TO service_role/i);
+  assert.match(feedPriceMigration, /REVOKE ALL ON FUNCTION public\.get_verified_storefront_products_page_v2[[\\s\\S][\\s\\S]]*FROM PUBLIC, anon, authenticated/i);
+  assert.match(feedPriceMigration, /GRANT EXECUTE ON FUNCTION public\.get_verified_storefront_products_page_v2[[\\s\\S][\\s\\S]]*TO service_role/i);
 });
 
 const discoveryRoute = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
@@ -41,11 +41,11 @@ test('global discovery fallback never exposes a purchase action without country 
   assert.match(discoveryRoute, /discovery_only: true/);
   assert.match(discoveryRoute, /affiliate_url: null/);
   assert.match(discoveryRoute, /checkout_url: null/);
-  assert.match(discoveryPage, /p\\.discovery_only===true/);
+  assert.match(discoveryPage, /p[\\s\\S].discovery_only===true/);
   assert.match(discoveryPage, /Country availability varies/);
   assert.match(discoveryMigration, /has_approved_advertiser_program/);
-  assert.match(discoveryMigration, /p\\.is_published = true/);
-  assert.match(discoveryMigration, /REVOKE ALL ON FUNCTION public\\.get_public_catalog_discovery_page_v1[\\s\\S]*FROM PUBLIC,anon,authenticated/i);
-  assert.match(discoveryMigration, /GRANT EXECUTE ON FUNCTION public\\.get_public_catalog_discovery_page_v1[\\s\\S]*TO service_role/i);
-  assert.doesNotMatch(discoveryMigration, /RETURNS TABLE[\\s\\S]*affiliate_url/i);
+  assert.match(discoveryMigration, /p[\\s\\S].is_published = true/);
+  assert.match(discoveryMigration, /REVOKE ALL ON FUNCTION public[\\s\\S].get_public_catalog_discovery_page_v1[[\\s\\S]s[\\s\\S]S]*FROM PUBLIC,anon,authenticated/i);
+  assert.match(discoveryMigration, /GRANT EXECUTE ON FUNCTION public[\\s\\S].get_public_catalog_discovery_page_v1[[\\s\\S]s[\\s\\S]S]*TO service_role/i);
+  assert.doesNotMatch(discoveryMigration, /RETURNS TABLE[[\\s\\S]s[\\s\\S]S]*affiliate_url/i);
 });
