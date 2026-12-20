@@ -7,9 +7,9 @@ test('delegates product and country-market work to product research and link aud
   assert.deepEqual(plan.map(item => item.agentId), ['product-research','affiliate-auditor']);
 });
 
-test('delegates SEO and growth work to SEO and analytics specialists', () => {
+test('delegates SEO and growth work to marketing, SEO and analytics specialists', () => {
   const plan = buildCeoDelegationPlan('Improve SEO and organic traffic growth');
-  assert.deepEqual(plan.map(item => item.agentId), ['seo-agent','analytics-agent']);
+  assert.deepEqual(plan.map(item => item.agentId), ['marketing-agent','seo-agent','analytics-agent']);
 });
 
 test('delegates affiliate partner discovery to market research', () => {
@@ -23,17 +23,19 @@ test('does not fan out vague or unrelated CEO commands', () => {
 
 test('deduplicates specialist assignments and caps fan-out', () => {
   const plan = buildCeoDelegationPlan('Product catalog, SEO traffic, affiliate network partner research');
-  assert.equal(plan.length, 4);
+  assert.equal(plan.length, 5);
   assert.equal(new Set(plan.map(item => item.agentId)).size, plan.length);
 });
 
-test('daily CEO operations command delegates partner and catalog blockers automatically', () => {
+test('daily CEO operations command delegates product, marketing, SEO and analytics work', () => {
   const plan = buildCeoDelegationPlan(
-    'CEO operations review: inspect current catalog, partner approvals, clicks, conversions, queued tasks and blockers.'
+    'CEO operations review: inspect product catalog, partner approvals, marketing, SEO, organic traffic, clicks, conversions, funnel and blockers.'
   );
   assert.deepEqual(plan.map(item => item.agentId), [
     'product-research',
     'affiliate-auditor',
-    'market-research'
+    'marketing-agent',
+    'seo-agent',
+    'analytics-agent'
   ]);
 });
