@@ -14,7 +14,7 @@ test('consumer psychology agent is seeded as a draft-only ready specialist', () 
   assert.match(migration, /consumer-psychology-agent/);
   assert.match(migration, /true,\s*'ready'/);
   assert.match(migration, /ON CONFLICT \(id\) DO NOTHING/);
-  assert.match(worker, /id:'consumer-psychology-agent',title:'Daily Ethical Consumer Psychology/);
+  assert.match(worker, /id:'consumer-psychology-agent',scheduleMode:'on_demand',title:'On-demand Ethical Consumer Psychology/);
   assert.match(worker, /agentId==='consumer-psychology-agent'/);
   assert.match(admin, /'consumer-psychology-agent'/);
   assert.match(routing, /consumer psychology|buyer psychology|ক্রেতার মনস্তত্ত্ব/i);

@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'app/api/agent-run/rou
 
 test('catalog ingestion and advertiser discovery run on separate recurring schedules', () => {
   assert.match(source, /id:'catalog-ingestion-agent',intervalMinutes:4\*60/);
-  assert.match(source, /id:'product-research',intervalMinutes:24\*60/);
+  assert.match(source, /id:'product-research',intervalMinutes:7\*24\*60/);
   assert.match(source, /if\(agentId==='catalog-ingestion-agent'\)/);
   assert.match(source, /if\(agentId==='product-research'\)/);
 });
