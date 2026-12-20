@@ -1,0 +1,87 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const route = fs.readFileSync(path.join(__dirname, '..', 'app', 'api', 'agent-run', 'route.js'), 'utf8');
+
+test('every enabled agent in the production roster has a concrete worker handler', () => {
+  const enabled = [
+    'affiliate-auditor','analytics-agent','catalog-ingestion-agent','catalog-manager',
+    'ceo-orchestrator','consumer-psychology-agent','content-agent','market-research',
+    'marketing-agent','product-quality-agent','product-research','seo-agent'
+  ];
+  const missing = enabled.filter(id => !route.includes("agentId==='" + id + "'"));
+  assert.deepEqual(missing, []);
+});
+
+test('social, developer and security actions remain explicitly gated when not connected or approved', () => {
+  assert.match(route, /if\(!control\|\|!control\.enabled\|\|control\.integration_status!=='ready'\)/);
+  assert.match(route, /if\(agentId==='social-agent'\)/);
+  assert.match(route, /agentId==='security-auditor'/);
+  assert.match(route, /approval_required|needs_approval/);
+});
+
+test('Marketing and Consumer Psychology try configured free inference before optional paid Gemini', () => {
+  assert.match(route, /generateTextWithFreeFallback/);
+  assert.match(route, /ALLOW_PAID_AI === 'true' \? process\.env\.GEMINI_API_KEY/);
+  assert.match(route, /Free AI \('/);
+  assert.match(route, /No free AI provider credential is configured; paid AI is disabled/);
+  assert.match(route, /7-day execution sequence/);
+  assert.match(route, /search-intent clusters/);
+  assert.match(route, /Google Analytics and Search Console read-only evidence/);
+  assert.match(route, /ethical consumer-insight/);
+});
+
+test('Analytics reports a rolling seven-day click window and does not equate affiliate clicks with visitors', () => {
+  assert.match(route, /\.gte\('clicked_at',since\)/);
+  assert.match(route, /Recorded outbound affiliate clicks in the last 7 days/);
+  assert.match(route, /Google read-only analytics connector status/);
+  assert.match(route, /GA4 sessions\/users\/engagement by channel and landing page/);
+  assert.match(route, /do not equate any one of them with sales or commissions/);
+});
+
+test('SEO Agent returns prioritized product-level recommendations without silently changing pages', () => {
+  assert.match(route, /PRIORITIZED ON-PAGE SEO FIX QUEUE/);
+  assert.match(route, /High-impression queries with zero clicks/);
+  assert.match(route, /Search Console evidence/);
+  assert.match(route, /No metadata, product, publishing or site settings were changed/);
+});
+
+test('Affiliate Auditor checks all critical evidence dimensions without self-clicking links', () => {
+  for (const check of [
+    'unapproved_network','unapproved_advertiser_program','invalid_https_tracking_url',
+    'missing_or_stale_link_verification','missing_current_market_evidence','missing_disclosure'
+  ]) assert.ok(route.includes(check), 'missing affiliate audit dimension: ' + check);
+  assert.match(route, /No affiliate links were clicked, no external destination was fetched/);
+});
+
+test('Catalog Manager reports catalog integrity, not only row counts', () => {
+  assert.match(route, /CATALOG INTEGRITY REPORT/);
+  assert.match(route, /short_description/);
+  assert.match(route, /missing_https_image/);
+  assert.match(route, /duplicateTitles/);
+});
+
+test('Market Research is constrained to the connected CJ network', () => {
+  assert.match(route, /CJ-ONLY LIVE OFFICIAL PUBLISHER SOURCES/);
+  assert.match(route, /const officialPrograms=\[\s*\{name:'CJ Affiliate'/);
+  assert.doesNotMatch(route, /name:'Awin'|name:'impact\.com'|name:'Rakuten Advertising'/);
+});
+
+test('recurring and on-demand agents preserve separate scheduling responsibilities', () => {
+  assert.match(route, /scheduleMode:'on_demand'/);
+  assert.match(route, /intervalMinutes:4\*60/);
+  assert.match(route, /intervalMinutes:60/);
+  assert.match(route, /Daily CEO Growth & Operations Command/);
+  assert.match(route, /daily marketing execution planning, technical\/on-page SEO, and traffic\/funnel analytics/);
+});
+
+test('catalog ingestion and Product Quality remain separate and the publication gate is not weakened', () => {
+  assert.match(route, /CJ automatic sync/);
+  assert.match(route, /Publication is handled by the separate strict Product Quality Agent/);
+  assert.match(route, /hasCurrentMarketEvidence/);
+  assert.match(route, /hasApprovedAdvertiserProgram/);
+  assert.match(route, /No verification timestamp, market evidence, product fact or affiliate approval was fabricated/);
+});

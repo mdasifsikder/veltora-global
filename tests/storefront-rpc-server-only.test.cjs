@@ -9,7 +9,7 @@ const storefront = fs.readFileSync(path.join(root, 'app/api/storefront-products/
 const search = fs.readFileSync(path.join(root, 'app/api/smart-search/route.js'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261213100851_resecure_storefront_rpc_server_only_20261213.sql'), 'utf8');
 const pageMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261214150230_add_verified_catalog_keyset_pagination.sql'), 'utf8');
-const feedPriceMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261220143000_storefront_cj_feed_price.sql'), 'utf8');
+const feedPriceMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261220092129_storefront_cj_feed_price.sql'), 'utf8');
 
 test('public storefront routes invoke the catalog RPC only with the server-side service role client', () => {
   for (const source of [storefront, search]) {
@@ -34,7 +34,7 @@ test('storefront RPCs are invoker-only and executable only by the server service
 
 const discoveryRoute = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
 const discoveryPage = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
-const discoveryMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261221100000_global_catalog_discovery_fallback.sql'), 'utf8');
+const discoveryMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261220193555_global_catalog_discovery_fallback.sql'), 'utf8');
 
 test('global discovery fallback never exposes a purchase action without country evidence', () => {
   assert.match(discoveryRoute, /get_public_catalog_discovery_page_v1/);

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261220143000_storefront_cj_feed_price.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261220092129_storefront_cj_feed_price.sql'), 'utf8');
 const api = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
 const page = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
 

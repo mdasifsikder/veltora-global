@@ -17,10 +17,14 @@ const { shouldAutoScheduleAgent, getAgentScheduleIntervalMinutes } = agentSchedu
 import paginatedFetch from '../../../lib/paginated-fetch.cjs';
 const { fetchAllRows } = paginatedFetch;
 import geminiRouting from '../../../lib/gemini-model.cjs';
+import freeAiProviders from '../../../lib/free-ai-providers.cjs';
+const { generateTextWithFreeFallback } = freeAiProviders;
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt, failureDisposition } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
 import ceoDelegation from '../../../lib/ceo-delegation.cjs';
 const { buildCeoDelegationPlan } = ceoDelegation;
+import googleReadOnlyAnalytics from '../../../lib/google-readonly-analytics.cjs';
+const { getGoogleReadOnlyAnalytics } = googleReadOnlyAnalytics;
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import catalogUpsert from '../../../lib/catalog-upsert.cjs';
@@ -50,70 +54,85 @@ async function authorized(req){
  return secrets.some(secret=>safeEqual(auth,`Bearer ${secret}`));
 }
 
-async function buildMarketingDraft(products,clicks){
+async function generateConfiguredAiDraft(systemPrompt,userPrompt,maxTokens=900){
+ let providerError='';
+ try{
+  const free=await generateTextWithFreeFallback([
+   {role:'system',content:systemPrompt},
+   {role:'user',content:userPrompt}
+  ],{maxTokens,timeoutMs:18000});
+  if(free?.text)return {text:free.text,mode:'Free AI ('+free.provider+')'};
+ }catch(error){providerError=String(error?.message||'Free AI provider unavailable.').slice(0,140);}
  const key=process.env.ALLOW_PAID_AI === 'true' ? process.env.GEMINI_API_KEY : '';
- const safeProducts=products.slice(0,12).map(p=>({
-  title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),seller:p.partner_name||'Partner seller',market_eligibility:'UNVERIFIED — country-specific delivery/availability evidence is not present in the current product record'
- }));
  if(key){
   try{
    const client=new GoogleGenerativeAI(key);
-   const prompt=`You are Veltora Global's international, multi-market organic growth strategist. Veltora serves visitors in multiple countries; never treat Bangladesh as the only market or assume one product is deliverable worldwide.
-Create a practical daily marketing pack using ONLY the verified product facts below.
-Do not invent prices, discounts, ratings, reviews, shipping promises, product benefits, availability, certifications, seller claims, local taxes, delivery times, or country eligibility.
-Do not claim Veltora sells or fulfils products. The partner seller handles checkout and delivery.
-IMPORTANT MARKET RULE: the current product facts do not include verified country-by-country shipping eligibility. Explicitly mark product market availability as UNVERIFIED; do not recommend promoting a product as deliverable in a particular country unless an approved merchant/network source has confirmed it. You may propose country-market research as a hypothesis, but label it UNVERIFIED and never show it as product availability.
-Prepare an international plan: (1) global growth objective and country-market research priorities; (2) list the exact market evidence still needed for each product (eligible countries, local currency/price, merchant destination and restrictions); (3) English master SEO title and meta description; (4) region-specific localization drafts only when a real target market and language are supplied, otherwise label localization as pending; (5) social and short-video drafts that make no unsupported shipping or availability claims; (6) three free organic traffic actions and measurable KPIs.
-Mark every social item as DRAFT — DO NOT PUBLISH AUTOMATICALLY.
-Do not recommend paid ads or paid tools.
-Verified published products: ${JSON.stringify(safeProducts)}
-Outbound affiliate clicks in last 7 days: ${clicks}`;
-   const {result:response}=await geminiRouting.generateContentWithFallback(client,prompt);
-   const generated=String(response.response.text()||'').trim().slice(0,6000);
+   const {result:response}=await geminiRouting.generateContentWithFallback(client,systemPrompt+'\\n\\n'+userPrompt);
+   const generated=String(response.response.text()||'').trim().slice(0,7000);
    if(generated)return {text:generated,mode:'Gemini AI generated draft'};
-  }catch(e){
-   return {text:makeFallback(safeProducts,clicks)+`\n\nAI provider attempt failed; this is a template-based fallback. Error: ${String(e.message||'provider unavailable').slice(0,180)}`,mode:'Template fallback'};
-  }
+  }catch(error){providerError=String(error?.message||'Gemini provider unavailable.').slice(0,140);}
  }
- return {text:makeFallback(safeProducts,clicks)+'\n\nGemini API key is not configured; this is a template-based draft, not model-generated AI copy.',mode:'Template fallback'};
+ return {text:null,mode:'Template fallback',reason:providerError||'No free AI provider credential is configured; paid AI is disabled.'};
+}
+
+async function buildMarketingDraft(products,clicks,googleReport={}){
+ const safeProducts=products.slice(0,12).map(p=>({
+  title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),
+  seller:p.partner_name||'Partner seller',
+  market_eligibility:'UNVERIFIED — country-specific delivery/availability evidence is not present in the current product record'
+ }));
+ const systemPrompt="You are Veltora Global's senior international affiliate growth strategist. Be specific, evidence-led and commercially practical. Never invent product facts, market eligibility, search volumes, prices, discounts, ratings, reviews, stock, shipping, commissions or sales. Distinguish observed data from hypotheses. Do not recommend paid tools, ads, or external publishing.";
+ const userPrompt=`Create today's practical organic growth operating plan from these verified published products and measured outbound click count.
+Required sections:
+1) Executive diagnosis: what is known, what is not measurable, and the main current bottleneck.
+2) Product-by-product search-intent clusters and 3–5 long-tail keyword ideas per product. Mark them as ideas, NOT measured search-volume data.
+3) Page-level SEO actions: title, description, heading, FAQ and internal-link recommendations grounded in the product facts.
+4) Editorial calendar: three useful article/comparison guide concepts, each with target intent, evidence needed and CTA.
+5) Platform-specific organic creative drafts for Facebook, Instagram, TikTok/YouTube Shorts and Pinterest. Mark every item DRAFT — OWNER REVIEW; no fake testimonials or urgency.
+6) A 7-day execution sequence with a measurable KPI for each day: qualified organic sessions, engaged sessions, outbound clicks and confirmed approved commissions. Never equate clicks with sales.
+7) Country expansion research priorities. Product market availability is UNVERIFIED unless the supplied facts explicitly prove it; do not claim worldwide shipping.
+8) List the exact missing inputs that prevent a stronger decision.
+Veltora is an affiliate discovery site; the partner seller handles checkout and delivery.
+Products: ${JSON.stringify(safeProducts)}
+Tracked affiliate outbound clicks in the last 7 days: ${clicks}
+Google Analytics and Search Console read-only evidence (status, channels, landing pages, queries, impressions and clicks): ${JSON.stringify({status:googleReport.status,ga4:googleReport.ga4,searchConsole:googleReport.searchConsole,errors:googleReport.errors})}
+If Google metrics are unavailable, state that clearly and do not invent sessions, search volume or rankings.`;
+ const draft=await generateConfiguredAiDraft(systemPrompt,userPrompt,1100);
+ if(draft.text)return {text:draft.text,mode:draft.mode};
+ return {text:makeFallback(safeProducts,clicks)+'\\n\\n'+draft.reason,mode:draft.mode};
 }
 
 async function buildConsumerPsychologyDraft(products,clicks){
  const safeProducts=products.slice(0,12).map(p=>({
-  title:p.title,category:p.category||'General',
-  description:String(p.description||'').slice(0,240),
-  seller:p.partner_name||'Partner seller',
-  market_eligibility:'UNVERIFIED unless current merchant evidence exists'
+  title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),
+  seller:p.partner_name||'Partner seller',market_eligibility:'UNVERIFIED unless current merchant evidence exists'
  }));
- const key=process.env.ALLOW_PAID_AI === 'true' ? process.env.GEMINI_API_KEY : '';
+ const systemPrompt="You are Veltora Global's ethical consumer-insight and platform creative strategist. Separate measured evidence from hypotheses. Never infer sensitive personal traits or exploit vulnerabilities. Never invent product claims, reviews, price, shipping, availability, scarcity or social proof. Never use fake scarcity, fake testimonials, deceptive urgency or fabricated social proof. Paid AI generation is disabled or not configured unless the owner explicitly enables it. Draft only; no publishing or spend.";
+ const userPrompt=`Create a practical platform-by-platform buyer-journey and creative testing plan.
+Include non-sensitive hypotheses around convenience, clarity, trust, value comparison and risk reduction; Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search creative structures; sample hooks and low-pressure CTAs; affiliate disclosure placement; one-variable-at-a-time A/B tests; KPIs that distinguish visits, engaged sessions, outbound clicks and approved commissions; and country localization only after evidence.
+Treat every audience motivation as a hypothesis, not a fact. No sensitive profiling, deceptive urgency, fake testimonials or paid promotion.
+Products: ${JSON.stringify(safeProducts)}
+Measured outbound affiliate clicks in last 7 days: ${clicks}`;
+ const draft=await generateConfiguredAiDraft(systemPrompt,userPrompt,1100);
+ if(draft.text)return {text:draft.text,mode:draft.mode};
  const fallback=[
   'CONSUMER PSYCHOLOGY & PLATFORM CREATIVE PLAN — OWNER REVIEW DRAFT',
-  'Evidence: '+safeProducts.length+' published product records supplied; outbound clicks in last 7 days: '+clicks+'. No conversion or audience-demographic evidence was supplied.',
-  'AUDIENCE INSIGHT RULE: Treat every persona and motivation below as a hypothesis to test, not as a fact about an individual.',
-  'ETHICAL PRINCIPLES: Be clear about affiliate commissions; never invent reviews, ratings, discounts, scarcity, stock, shipping, endorsements or social proof. Do not exploit fear, shame, financial distress, children or sensitive traits. No dark patterns, hidden fees or deceptive urgency.',
-  'BUYER JOURNEY: 1) Need recognition — explain the problem the product may solve without overclaiming. 2) Evaluation — show verified features, limitations, seller identity and comparison criteria. 3) Confidence — provide transparent affiliate disclosure and seller checkout expectations. 4) Action — use a clear, non-pressuring seller link.',
-  'FACEBOOK: Community-first educational post, short hook, 2–3 verified benefits, one limitation, clear affiliate disclosure and a low-pressure CTA.',
-  'INSTAGRAM: Reels/carousel storyboard with visual-first opening, concise captions, alt text and product facts; no fabricated testimonials.',
-  'TIKTOK / YOUTUBE SHORTS: 15–30 second problem-to-evaluation script, show evidence, state what is unknown, end with seller-directed CTA and disclosure.',
-  'PINTEREST: Search-intent title, useful vertical creative concept and descriptive pin copy; no keyword stuffing.',
-  'GOOGLE / SEO: Match informational, comparison and purchase-intent queries with factual landing-page copy, FAQs and structured internal links.',
-  'TEST PLAN: A/B test one variable at a time (hook, format, comparison layout or CTA); measure qualified outbound clicks, engaged visits and confirmed approved commissions. Do not optimize on clicks alone.',
-  'LOCALIZATION: Adapt language, examples, units and cultural context only after selecting a real market and checking local platform rules. Product delivery and local pricing remain UNVERIFIED until seller evidence exists.',
+  'Evidence: '+safeProducts.length+' published products supplied; '+clicks+' tracked outbound clicks in the last 7 days. No visitor-session or demographic evidence supplied.',
+  'Observed facts and audience hypotheses must remain separate. Use non-sensitive hypotheses only: convenience, information clarity, trust, value comparison and risk reduction.',
+  'BUYER JOURNEY: Need recognition → factual evaluation → seller/affiliate transparency → low-pressure seller-directed action.',
+  'FACEBOOK: educational comparison post with verified facts, one limitation and affiliate disclosure.',
+  'INSTAGRAM: visual carousel/Reel storyboard with clear product context, alt text and seller disclosure.',
+  'TIKTOK / YOUTUBE SHORTS: 15–30 second factual demonstration or comparison; disclose unknowns and end with a low-pressure CTA.',
+  'PINTEREST: descriptive search-intent pin title and useful vertical guide concept; no keyword stuffing.',
+  'GOOGLE / SEO: answer informational and comparison intent with factual product pages, FAQs and internal links.',
+  'TEST PLAN: change one creative variable at a time; measure qualified sessions, engaged sessions, outbound clicks and confirmed commissions.',
+  'LOCALIZATION: no country availability or local price claim until merchant evidence is verified.',
   'PRODUCT INPUTS: '+JSON.stringify(safeProducts),
-  'OUTPUT STATUS: DRAFT ONLY. No social account posting, audience profiling, messaging, paid advertising or product updates.'
- ].join('\n\n');
- if(key){
-  try{
-   const client=new GoogleGenerativeAI(key);
-   const prompt='You are Veltora Global’s ethical consumer-insight and platform creative strategist. Produce a practical platform-by-platform marketing psychology brief using ONLY the verified product facts and click count below. Separate observed evidence from hypotheses. Explain buyer motivations in non-sensitive, non-stereotyping terms (convenience, information clarity, trust, value comparison, risk reduction). Tailor creative formats for Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search. Include hooks, storyboard/copy structure, CTA and disclosure for each platform. Include a simple A/B test plan and KPIs. Never infer sensitive personal traits or target people based on health, religion, race, politics, sexuality, financial distress or other sensitive attributes. Never use fear, shame, deception, fake scarcity, fake reviews, fabricated social proof, hidden sponsorship or manipulative dark patterns. Never invent product features, price, availability, shipping, ratings or benefits. Mark unverified country availability explicitly. All content must be marked DRAFT — OWNER REVIEW; do not publish or spend.\nPRODUCTS: '+JSON.stringify(safeProducts)+'\nOUTBOUND CLICKS LAST 7 DAYS: '+clicks;
-   const {result:response}=await geminiRouting.generateContentWithFallback(client,prompt);
-   const generated=String(response.response.text()||'').trim().slice(0,7000);
-   if(generated)return {text:generated,mode:'AI-generated ethical strategy draft'};
-  }catch(e){return {text:fallback+'\n\nAI provider unavailable; deterministic template used.',mode:'Template fallback'};}
- }
- return {text:fallback+'\n\nPaid AI generation is disabled or not configured; deterministic template used.',mode:'Template fallback'};
+  'OUTPUT STATUS: DRAFT ONLY. No social publishing, personal profiling, messaging, paid campaigns or product changes.',
+  draft.reason
+ ].join('\\n\\n');
+ return {text:fallback,mode:draft.mode};
 }
-
 
 function cjXmlValue(block,tag){
  const match=block.match(new RegExp('<'+tag+'>([\\s\\S]*?)</'+tag+'>','i'));
@@ -476,7 +495,7 @@ async function syncJoinedCjDrafts(db){
 }
 
 function makeFallback(products,clicks){
- const p=products.slice(0,3);
+ const p=products.slice(0,5);
  const lines=[
   'DAILY ORGANIC GROWTH PLAN — REVIEW BEFORE PUBLISHING',
   `Published products available: ${products.length}`,
@@ -485,8 +504,9 @@ function makeFallback(products,clicks){
   'SEO DRAFT'
  ];
  p.forEach(item=>{
-  lines.push(`Title: Discover ${item.title} | Veltora Global`);
-  lines.push(`Meta: Explore ${item.title} in ${item.category} from ${item.seller}. Review the seller's details and terms before purchasing.`);
+  lines.push(`Title idea: ${item.title} — features, use cases and seller details | Veltora Global`);
+  lines.push(`Meta idea: Explore verified details about ${item.title} in ${item.category}. Compare product information and review the partner seller's terms before purchasing.`);
+  lines.push(`Keyword ideas (not volume-validated): ${item.title}; ${item.title} features; ${item.title} review guide; ${item.category} comparison.`);
  });
  lines.push('','SOCIAL CAPTION DRAFT — DO NOT PUBLISH AUTOMATICALLY');
  lines.push(p.map(item=>`Discover ${item.title} in ${item.category}. Explore the details on Veltora Global and review the partner seller's information before you buy.`).join('\n\n'));
@@ -616,7 +636,8 @@ export async function POST(req){
      status='completed';
      result='Daily marketing review completed. No campaign was drafted because the store has no published products with verified HTTPS affiliate links. Next required action: add real affiliate partners and publish verified products. No external posts, messages or paid campaigns were made.';
     }else{
-     const draft=await buildMarketingDraft(valid,clickCount||0);
+     const googleReport=await getGoogleReadOnlyAnalytics();
+     const draft=await buildMarketingDraft(valid,clickCount||0,googleReport);
      status='completed';
      result=`Marketing review completed (${draft.mode}).\n\n${draft.text}\n\nAUTOMATION SAFETY: Drafts are saved for owner review only. No social account is connected for publishing; no emails were sent; no paid ads or spend were initiated; no product or affiliate records were changed.`;
     }
@@ -681,10 +702,7 @@ export async function POST(req){
     // Official publisher/affiliate landing pages only. This is public research,
     // not an application, login, or claim of publisher approval.
     const officialPrograms=[
-     {name:'Awin',url:'https://www.awin.com/gb/faqs',signup:'https://ui.awin.com/publisher-signup/en/awin/',note:'Publisher signup is available; Awin says publishers can promote international programmes, but individual advertiser terms may restrict publisher location.'},
-     {name:'CJ Affiliate',url:'https://www.cj.com/support',signup:'https://www.cj.com/join',note:'CJ states publisher signup is free and requires an active website with a valid complete URL. Advertiser access follows account creation and programme approval.'},
-     {name:'impact.com',url:'https://impact.com/partners/affiliate-partners/',signup:'https://app.impact.com/signup/none/create-new-mediapartner-account-flow.ihtml',note:'impact.com states affiliate partner signup is free; publishers connect media properties and apply to individual brand programmes. Marketplace eligibility is not guaranteed.'},
-     {name:'Rakuten Advertising',url:'https://pubhelp.rakutenadvertising.com/hc/en-us/articles/360060314292-Requirements-for-New-Publishers',signup:'https://rakutenadvertising.com/',note:'Rakuten requires online-presence details, tax information, a valid mailing address, and acceptance of policies/disclosures; publisher account signup is free.'}
+     {name:'CJ Affiliate',url:'https://www.cj.com/support',signup:'https://www.cj.com/join',note:'Only the already-connected CJ network is in scope. Confirm publisher account access, joined advertiser relationship, official tracking-link status and country-specific merchant evidence. This public page check does not submit an application or alter account relationships.'}
     ];
     const sourceChecks=await Promise.all(officialPrograms.map(async item=>{
      try{
@@ -695,7 +713,7 @@ export async function POST(req){
      }catch(error){return {...item,reachable:false,http_status:null,page_title:'Fetch unavailable',fetch_error:String(error?.message||'request failed').slice(0,120)};}
     }));
     const lines=[
-     'AFFILIATE NETWORK RESEARCH — LIVE OFFICIAL PUBLISHER SOURCES',
+     'AFFILIATE NETWORK RESEARCH — CJ-ONLY LIVE OFFICIAL PUBLISHER SOURCES',
      'This agent checked public official network pages at run time and compared them with Veltora account records. It does not log in, submit applications, accept terms, or claim approval.',
      'Official programme pages checked: '+sourceChecks.length+'. Reachable now: '+sourceChecks.filter(x=>x.reachable).length+'.',
      ...sourceChecks.map(x=>'\n'+x.name+' — '+(x.reachable?'OFFICIAL PAGE REACHABLE (HTTP '+x.http_status+')':'PAGE CHECK UNAVAILABLE')+'\nPublisher/signup entry: '+x.signup+'\nOfficial source: '+x.url+'\nPage title: '+x.page_title+'\nRequirements/notes: '+x.note),
@@ -802,20 +820,61 @@ export async function POST(req){
     ].join('\n');
    }else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
-    const {data:products,error:e}=await db.from('products').select('id,title,affiliate_url,is_published').limit(1000);if(e)throw e;
-    const invalid=(products||[]).filter(p=>!/^https:\/\//i.test(p.affiliate_url||''));
-    const drafts=(products||[]).filter(p=>p.is_published===false);
-    status='completed';result=`Affiliate link audit complete. Products checked: ${products?.length||0}. HTTPS affiliate links: ${(products||[]).length-invalid.length}. Invalid or missing links: ${invalid.length}. Draft products: ${drafts.length}. No product records were changed.`;
+    const [productResult,networkResult,partnerResult,markets]=await Promise.all([
+     db.from('products').select('id,title,description,category,image_url,affiliate_url,affiliate_network,partner_name,disclosure,link_verified_at,is_published').limit(2000),
+     db.from('affiliate_network_accounts').select('network_key,status,enabled'),
+     db.from('affiliate_partners').select('name,source_type,network_account_id,active,program_status'),
+     fetchAllRows((from,to)=>db.from('product_market_availability').select('product_id,country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,delivery_note,verified_at,expires_at').range(from,to),{pageSize:1000,maxRows:50000})
+    ]);
+    const failed=[productResult,networkResult,partnerResult].find(x=>x.error);if(failed)throw failed.error;
+    const products=productResult.data||[],networks=networkResult.data||[],partners=partnerResult.data||[];
+    const normalizeKey=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/affiliate$/,'');
+    const approvedNetworks=new Set(networks.filter(n=>n.status==='approved'&&n.enabled===true).map(n=>normalizeKey(n.network_key)));
+    const evidenceByProduct=new Map();for(const row of markets){const rows=evidenceByProduct.get(row.product_id)||[];rows.push(row);evidenceByProduct.set(row.product_id,rows);}
+    const blockers={unapproved_network:0,unapproved_advertiser_program:0,invalid_https_tracking_url:0,missing_or_stale_link_verification:0,missing_current_market_evidence:0,missing_disclosure:0};
+    const affected=[];
+    for(const p of products){
+     const reasons=[];
+     if(!approvedNetworks.has(normalizeKey(p.affiliate_network))){blockers.unapproved_network++;reasons.push('network not approved/enabled');}
+     if(!hasApprovedAdvertiserProgram(partners,p,networks)){blockers.unapproved_advertiser_program++;reasons.push('advertiser programme not approved');}
+     if(!isAcceptableHttpsUrl(String(p.affiliate_url||''))){blockers.invalid_https_tracking_url++;reasons.push('tracking URL invalid');}
+     if(!resolveVerifiedLinkTimestamp(p,p.affiliate_url)){blockers.missing_or_stale_link_verification++;reasons.push('exact tracking URL verification missing/stale');}
+     if(!hasCurrentMarketEvidence(evidenceByProduct.get(p.id)||[])){blockers.missing_current_market_evidence++;reasons.push('current country evidence missing');}
+     if(!/affiliate|commission/i.test(String(p.disclosure||''))){blockers.missing_disclosure++;reasons.push('affiliate disclosure missing');}
+     if(reasons.length&&affected.length<12)affected.push({title:p.title||'Untitled',published:p.is_published===true,reasons});
+    }
+    status='completed';result=[
+     'AFFILIATE DESTINATION & COMPLIANCE AUDIT — READ ONLY',
+     'Products checked: '+products.length+'. Published: '+products.filter(p=>p.is_published===true).length+'. Drafts: '+products.filter(p=>p.is_published!==true).length+'.',
+     'HTTPS tracking destinations: '+products.filter(p=>isAcceptableHttpsUrl(String(p.affiliate_url||''))).length+'.',
+     'Exact-link verification timestamps, network approval, advertiser programme approval, current country evidence and disclosure were checked separately.',
+     'Blocker counts (one product may have multiple blockers): '+JSON.stringify(blockers)+'.',
+     'First affected products: '+JSON.stringify(affected)+'.',
+     'No affiliate links were clicked, no external destination was fetched, and no product records were changed.'
+    ].join('\\n');
    }else if(agentId==='catalog-manager'){
-    agent='catalog-manager';const {data:p,error:e}=await db.from('products').select('id,is_published');if(e)throw e;
-    const total=p?.length||0,published=(p||[]).filter(x=>x.is_published===true).length;status='completed';result=`Catalog report complete. Total products: ${total}. Published: ${published}. Draft: ${total-published}. Read-only report; no records changed.`;
+    agent='catalog-manager';const {data:p,error:e}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,is_published').limit(2000);if(e)throw e;
+    const rows=p||[],published=rows.filter(x=>x.is_published===true),drafts=rows.filter(x=>x.is_published!==true);
+    const issues={missing_title:0,short_description:0,missing_category:0,missing_https_image:0,missing_https_affiliate_url:0};
+    for(const item of rows){if(!String(item.title||'').trim())issues.missing_title++;if(String(item.description||'').trim().length<80)issues.short_description++;if(!String(item.category||'').trim())issues.missing_category++;if(!isAcceptableHttpsUrl(String(item.image_url||'')))issues.missing_https_image++;if(!isAcceptableHttpsUrl(String(item.affiliate_url||'')))issues.missing_https_affiliate_url++;}
+    const titleCounts=new Map();for(const item of rows){const key=String(item.title||'').trim().toLowerCase();if(key)titleCounts.set(key,(titleCounts.get(key)||0)+1);}
+    const duplicateTitles=[...titleCounts].filter(([,count])=>count>1).map(([title,count])=>({title,count})).slice(0,10);
+    status='completed';result=[
+     'CATALOG INTEGRITY REPORT — READ ONLY',
+     'Total products: '+rows.length+'. Published: '+published.length+'. Draft: '+drafts.length+'.',
+     'Data-quality issues: '+JSON.stringify(issues)+'.',
+     'Duplicate title candidates: '+JSON.stringify(duplicateTitles)+'.',
+     'Priority: resolve product facts, images and seller tracking evidence before asking Marketing or Content to promote a product.',
+     'No product records were changed.'
+    ].join('\\n');
    }else if(agentId==='analytics-agent'){
     agent='analytics-agent';
     let commissionSync={status:'not_run',synced:0,message:'CJ commission sync was not run.'};
     try{commissionSync=await syncCjCommissions(db);}catch(error){commissionSync={status:'error',synced:0,message:String(error?.message||'CJ commission sync failed.').slice(0,220)};}
+    const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
     const [clickResult,conversionResult]=await Promise.all([
-     db.from('affiliate_clicks').select('id,clicked_at'),
-     db.from('affiliate_conversions').select('status,payout_status,commission_amount,currency,network_name')
+     db.from('affiliate_clicks').select('id,clicked_at,product_title,partner_name,destination_host').gte('clicked_at',since).limit(2000),
+     db.from('affiliate_conversions').select('status,payout_status,commission_amount,currency,network_name,occurred_at')
     ]);
     if(clickResult.error)throw clickResult.error;
     if(conversionResult.error)throw conversionResult.error;
@@ -826,12 +885,24 @@ export async function POST(req){
     const preparedForPayment=conversions.filter(row=>row.payout_status==='prepared_for_payment');
     const inPayoutCycle=conversions.filter(row=>row.payout_status==='in_payout_cycle');
     const approvedUsd=approved.filter(row=>row.currency==='USD').reduce((sum,row)=>sum+Number(row.commission_amount||0),0);
+    const googleReport=await getGoogleReadOnlyAnalytics();
+    const ga4Summary=googleReport.ga4
+     ?JSON.stringify(googleReport.ga4.rows.slice(0,8))
+     :'not available';
+    const searchSummary=googleReport.searchConsole
+     ?JSON.stringify(googleReport.searchConsole.rows.slice(0,12))
+     :'not available';
     status=commissionSync.status==='error'?'failed':'completed';
     result=[
      'AFFILIATE ANALYTICS & COMMISSION SYNC',
      'CJ Commission Detail API sync: '+commissionSync.status+'. Records processed: '+Number(commissionSync.synced||0)+'. Pages: '+Number(commissionSync.pages||0)+'.',
      commissionSync.message,
-     'Recorded outbound clicks: '+(clickResult.data?.length||0)+'.',
+     'Recorded outbound affiliate clicks in the last 7 days: '+(clickResult.data?.length||0)+'.',
+     'Top clicked product/seller pairs: '+JSON.stringify(Object.entries((clickResult.data||[]).reduce((acc,row)=>{const key=String(row.product_title||'Unknown product')+' — '+String(row.partner_name||'Unknown seller');acc[key]=(acc[key]||0)+1;return acc;},{})).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([label,count])=>({label,count})))+'.',
+     'Google read-only analytics connector status: '+googleReport.status+'. Missing configuration: '+(googleReport.missing||[]).join(', ')+'. Errors: '+(googleReport.errors||[]).join('; ')+'.',
+     'GA4 sessions/users/engagement by channel and landing page (last 7 completed days): '+ga4Summary+'.',
+     'Search Console queries/pages/countries (last 7 completed days; 3-day freshness buffer): '+searchSummary+'.',
+     'GA4 sessions and Search Console clicks/impressions are separate measurements from affiliate outbound clicks; do not equate any one of them with sales or commissions.',
      'Commission ledger: '+conversions.length+' total records; '+approved.length+' approved; '+pending.length+' pending; '+rejected.length+' rejected.',
      'Net approved USD commission recorded (including provider corrections): ' + approvedUsd.toFixed(2) + ' USD.',
      'Only accepted/locked/closed transactions count as approved. Pending transactions are not withdrawable income; actual payout timing and withdrawals remain controlled by CJ.',
@@ -968,13 +1039,24 @@ export async function POST(req){
     const missingLink=published.filter(p=>!/^https:\/\//.test(p.affiliate_url||''));
     const siteUrl=process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app';
     const technical=await runTechnicalSeoAudit(siteUrl);
+    const googleReport=await getGoogleReadOnlyAnalytics();
+    const searchRows=googleReport.searchConsole?.rows||[];
+    const searchOpportunities=searchRows.filter(row=>row.impressions>0&&row.clicks===0).slice(0,12);
+    const topSearchRows=searchRows.slice(0,12);
     status='completed';
+    const missingCategory=published.filter(p=>!String(p.category||'').trim());
+    const seoPriority=published.filter(p=>String(p.description||'').trim().length<80||!String(p.category||'').trim()).slice(0,10).map(p=>({id:p.id,title:p.title||'Untitled',descriptionLength:String(p.description||'').trim().length,categoryMissing:!String(p.category||'').trim()}));
     result=[
      technical.report,
      'Published products checked: '+published.length+'.',
-     'Missing titles: '+published.filter(p=>!String(p.title||'').trim()).length+'. Missing/short descriptions (<80 characters): '+missingDescription.length+'. Missing HTTPS images: '+missingImage.length+'. Missing HTTPS affiliate links: '+missingLink.length+'.',
+     'Missing titles: '+missingTitle.length+'. Missing/short descriptions (<80 characters): '+missingDescription.length+'. Missing categories: '+missingCategory.length+'. Missing HTTPS images: '+missingImage.length+'. Missing HTTPS affiliate links: '+missingLink.length+'.',
+     'PRIORITIZED ON-PAGE SEO FIX QUEUE (read-only recommendations): '+JSON.stringify(seoPriority)+'.',
+     'SEARCH CONSOLE READ-ONLY STATUS: '+googleReport.status+'. Missing configuration: '+(googleReport.missing||[]).join(', ')+'. Errors: '+(googleReport.errors||[]).join('; ')+'.',
+     'Top measured Search Console query/page/country rows: '+JSON.stringify(topSearchRows)+'.',
+     'High-impression queries with zero clicks (opportunities to inspect title/snippet match): '+JSON.stringify(searchOpportunities)+'.',
+     'Recommended next actions: improve short product descriptions using only provider facts; add useful FAQs that answer real product questions; ensure each category page links to relevant product pages; add descriptive image alt text; validate sitemap coverage and structured data. Keyword ideas must not be represented as search-volume data without Search Console evidence.',
      'No metadata, product, publishing or site settings were changed.'
-    ].join('\n');
+    ].join('\\n');
    }else if(agentId==='content-agent'){
     agent='content-agent';
     const {data:products,error:productError}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,partner_name').eq('is_published',true).limit(100);
@@ -987,7 +1069,8 @@ export async function POST(req){
      const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
      const {count,error:clickError}=await db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since);
      if(clickError)throw clickError;
-     const draft=await buildMarketingDraft(valid,count||0);
+     const googleReport=await getGoogleReadOnlyAnalytics();
+     const draft=await buildMarketingDraft(valid,count||0,googleReport);
      status='completed';
      result='CONTENT DRAFT — OWNER REVIEW REQUIRED\n\n'+draft.text+'\n\nNo content was published and no external account was accessed.';
     }
