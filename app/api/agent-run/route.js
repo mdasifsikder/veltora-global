@@ -51,7 +51,7 @@ export const runtime='nodejs';
 async function authorized(req){
  const cookieStore=await cookies();
  const token=cookieStore.get(adminCookieName())?.value;
- if(verifyAdminSession(token))return true;
+ if(await verifyAdminSession(token))return true;
  const auth=req.headers.get('authorization')||'';
  const secrets=[process.env.CRON_SECRET,process.env.SUPABASE_CRON_SECRET].filter(Boolean);
  return secrets.some(secret=>safeEqual(auth,`Bearer ${secret}`));
