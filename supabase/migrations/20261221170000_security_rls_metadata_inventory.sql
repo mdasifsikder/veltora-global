@@ -55,4 +55,4 @@ AS $function$
 $function$;
 
 REVOKE ALL ON FUNCTION public.security_rls_inventory() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.security_rls_inventory() TO service_role;
+GRANT EXECUTE ON FUNCTION public.security_rls_inventory() TO service_role;\n\nUPDATE public.agent_settings\nSET description = 'Runs daily read-only public-route HTTP/header checks and a service-role-only inventory of public-schema RLS/ACL exposure. Findings are sanitized and queued for private owner review. No active exploitation, private row access, blocking, code changes, deployment, or secret rotation is authorized.',\n    capabilities = '[\"allowlisted_passive_public_route_checks\",\"http_security_header_baseline\",\"daily_read_only_security_report\",\"sanitized_private_owner_review_handoff\",\"read_only_rls_acl_inventory\"]'::jsonb,\n    updated_at = now()\nWHERE id = 'security-auditor';
