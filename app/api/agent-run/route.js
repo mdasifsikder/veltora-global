@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { decryptAffiliateCredentials, encryptAffiliateCredentials } from '../../../lib/server-affiliate-credentials';
 import { cookies } from 'next/headers';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { adminCookieName, verifyAdminSession, adminDb, safeEqual } from '../../../lib/server-admin';
+import { adminCookieName, verifyAdminSession, adminDb, safeEqual, getAdminSessionSecurityMetadata } from '../../../lib/server-admin';
 import { discoverCjAdvertiserProspects, listCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
 import { buildCjProspectSummary, isOfficialCjPublisherSignupUrl } from '../../../lib/cj-prospect-report.cjs';
 import optionalProviderTask from '../../../lib/optional-provider-task.cjs';
@@ -1093,6 +1093,35 @@ export async function POST(req){
     }catch(error){
      databaseAudit={status:'error',message:String(error?.message||'Database policy inventory failed.').slice(0,180)};
     }
+    // Storage metadata inventory is read-only: bucket configuration, storage.objects
+    // RLS/ACL flags and policy names/roles/commands only. No objects or file contents.
+    let storageAudit={status:'unavailable',message:'Storage metadata inventory is not available.'};
+    try{
+     const {data:storageInventory,error:storageError}=await db.rpc('security_storage_inventory');
+     if(storageError)throw storageError;
+     const raw=storageInventory||{};
+     const safeName=value=>/^[a-z0-9][a-z0-9._-]{0,62}$/i.test(String(value||''))?String(value):null;
+     storageAudit={
+      status:raw.status==='completed'?'completed':'unavailable',
+      bucket_count:Number.isInteger(Number(raw.bucket_count))?Number(raw.bucket_count):0,
+      buckets:(Array.isArray(raw.buckets)?raw.buckets:[]).slice(0,50).map(item=>({name:safeName(item?.name),public:item?.public===true})).filter(item=>item.name),
+      public_buckets:(Array.isArray(raw.public_buckets)?raw.public_buckets:[]).map(safeName).filter(Boolean).slice(0,50),
+      storage_policy_count:Number.isInteger(Number(raw.storage_policy_count))?Number(raw.storage_policy_count):0,
+      storage_policies:(Array.isArray(raw.storage_policies)?raw.storage_policies:[]).slice(0,50).map(item=>({
+       name:safeName(item?.name),
+       roles:Array.isArray(item?.roles)?item.roles.map(String).filter(role=>/^[a-z_]{1,32}$/i.test(role)).slice(0,10):[],
+       command:['ALL','SELECT','INSERT','UPDATE','DELETE'].includes(String(item?.command))?String(item.command):'UNKNOWN'
+      })).filter(item=>item.name),
+      storage_objects_rls_enabled:raw.storage_objects_rls_enabled===true,
+      storage_objects_public_grant:raw.storage_objects_public_grant===true,
+      storage_objects_anon_grant:raw.storage_objects_anon_grant===true,
+      storage_objects_authenticated_grant:raw.storage_objects_authenticated_grant===true,
+      storage_objects_unprotected_public_access:raw.storage_objects_unprotected_public_access===true
+     };
+    }catch(error){
+     storageAudit={status:'error',message:String(error?.message||'Storage metadata inventory failed.').slice(0,180)};
+    }
+    const adminSessionAudit=getAdminSessionSecurityMetadata();
     const findings=[...(audit.findings||[])];
     const unprotectedTables=Array.isArray(databaseAudit.unprotected_public_tables)
      ?databaseAudit.unprotected_public_tables.filter(name=>/^[a-z0-9_]{1,63}$/.test(String(name))).slice(0,20)
@@ -1100,14 +1129,26 @@ export async function POST(req){
     if(unprotectedTables.length)findings.push({
      id:'database_public_access_without_rls',severity:'medium',tables:unprotectedTables
     });
+    if(storageAudit.storage_objects_unprotected_public_access)findings.push({
+     id:'storage_objects_public_access_without_rls',severity:'medium'
+    });
+    if(adminSessionAudit.server_side_revocation===false)findings.push({
+     id:'admin_session_no_server_side_revocation',severity:'low'
+    });
     const limitations=(audit.limitations||[]).filter(item=>!String(item).includes('does not inspect authentication, database RLS, storage, source code, or third-party systems.'));
     if(databaseAudit.status==='completed'){
      limitations.push('Database inspection is limited to public-schema table RLS/ACL metadata; no application rows or policy expressions were read.');
     }else{
      limitations.push('Database RLS/ACL metadata inventory was unavailable in this run and remains unverified.');
     }
-    limitations.push('Authentication/session flows, storage contents, source-code vulnerabilities and third-party systems were not tested.');
-    const completeAudit={...audit,databaseAudit,findings,limitations};
+    if(storageAudit.status==='completed'){
+     limitations.push('Storage inspection is limited to bucket settings and storage.objects RLS/ACL plus policy names, roles and commands; no object rows or file contents were read.');
+    }else{
+     limitations.push('Storage bucket and policy metadata inventory was unavailable in this run and remains unverified.');
+    }
+    limitations.push('Admin authentication was reviewed as code-owned session-design metadata only. No login attempts, tokens, cookies, Supabase Auth session rows or visitor data were accessed; live auth flows and third-party systems were not tested.');
+    limitations.push('Source-code vulnerability scanning, active penetration testing and third-party systems were not tested.');
+    const completeAudit={...audit,databaseAudit,storageAudit,adminSessionAudit,findings,limitations};
     const reviewRequest=buildSecurityReviewRequest(completeAudit,{taskId:task.id});
     if(reviewRequest){
      const {error:reviewError}=await db.from('agent_approval_requests').upsert({
