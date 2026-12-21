@@ -10,7 +10,7 @@ const allowedFields = new Set(['api_token','api_key','client_id','client_secret'
 async function context() {
   const cookieStore = await cookies();
   const token = cookieStore.get(adminCookieName())?.value;
-  if (!verifyAdminSession(token)) return { response: fail('Unauthorized', 401) };
+  if (!await verifyAdminSession(token)) return { response: fail('Unauthorized', 401) };
   try { return { db: adminDb() }; }
   catch (error) { return { response: fail(error.message || 'Database unavailable', 503) }; }
 }
