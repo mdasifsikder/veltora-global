@@ -21,8 +21,7 @@ import freeAiProviders from '../../../lib/free-ai-providers.cjs';
 const { generateTextWithFreeFallback } = freeAiProviders;
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt, failureDisposition } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
-import ceoDelegation from '../../../lib/ceo-delegation.cjs';
-const { buildCeoDelegationPlan } = ceoDelegation;
+import { runCeoDelegationWorkflow } from '../../../lib/ceo-delegation-graph.mjs';
 import googleReadOnlyAnalytics from '../../../lib/google-readonly-analytics.cjs';
 const { getGoogleReadOnlyAnalytics } = googleReadOnlyAnalytics;
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
@@ -962,7 +961,9 @@ export async function POST(req){
      'Priority: obtain a genuine approved affiliate relationship, verify provider-issued tracking and country-specific availability, publish only eligible products, then grow qualified organic traffic.',
      'No records or settings were changed by this CEO summary.'
     ].join('\n');
-    const delegationPlan=buildCeoDelegationPlan(String(task.command||''));
+    const delegationWorkflow=await runCeoDelegationWorkflow(String(task.command||''),[...settings.values()].map(agentSetting=>({agentId:agentSetting.id,enabled:agentSetting.enabled,integration_status:agentSetting.integration_status})));
+    const delegationPlan=delegationWorkflow.readyPlan;
+    const plannedDelegations=delegationWorkflow.plan;
     const delegated=[];
     for(const handoff of delegationPlan){
      const target=settings.get(handoff.agentId);
@@ -983,7 +984,7 @@ export async function POST(req){
     }
     if(delegated.length){
      result+='\n\nCEO SPECIALIST DELEGATION — queued '+delegated.length+' task(s): '+delegated.map(item=>item.agent+' (#'+item.task_id+')').join(', ')+'. Each specialist runs through the existing worker, permissions and retry controls.';
-    }else if(delegationPlan.length){
+    }else if(plannedDelegations.length){
      result+='\n\nCEO SPECIALIST DELEGATION — no new task queued: specialists are disabled/not ready or an equivalent task already exists within the last 6 hours.';
     }
    }else if(agentId==='product-research'||agentId==='catalog-ingestion-agent'){
