@@ -1100,7 +1100,14 @@ export async function POST(req){
     if(unprotectedTables.length)findings.push({
      id:'database_public_access_without_rls',severity:'medium',tables:unprotectedTables
     });
-    const completeAudit={...audit,databaseAudit,findings};
+    const limitations=(audit.limitations||[]).filter(item=>!String(item).includes('does not inspect authentication, database RLS, storage, source code, or third-party systems.'));
+    if(databaseAudit.status==='completed'){
+     limitations.push('Database inspection is limited to public-schema table RLS/ACL metadata; no application rows or policy expressions were read.');
+    }else{
+     limitations.push('Database RLS/ACL metadata inventory was unavailable in this run and remains unverified.');
+    }
+    limitations.push('Authentication/session flows, storage contents, source-code vulnerabilities and third-party systems were not tested.');
+    const completeAudit={...audit,databaseAudit,findings,limitations};
     const reviewRequest=buildSecurityReviewRequest(completeAudit,{taskId:task.id});
     if(reviewRequest){
      const {error:reviewError}=await db.from('agent_approval_requests').upsert({
