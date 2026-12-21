@@ -41,7 +41,9 @@ test('admin session metadata reflects the implemented server-backed revocable co
   assert.match(adminSessionSource, /max_lifetime_seconds: SESSION_SECONDS/);
   assert.match(authRouteSource, /httpOnly: true/);
   assert.match(authRouteSource, /secure: process\.env\.NODE_ENV === 'production'/);
-  assert.match(authRouteSource, /sameSite: 'strict'/);\n  assert.match(adminSessionSource, /server_side_session_store: true/);\n  assert.match(authRouteSource, /from\\('admin_sessions'\\)\\.update/);
+  assert.match(authRouteSource, /sameSite: 'strict'/);
+  assert.match(adminSessionSource, /server_side_session_store: true/);
+  assert.match(authRouteSource, /from\('admin_sessions'\)\.update/);
 });
 
 test('storage inventory RPC is service-role-only and never returns object contents', () => {
