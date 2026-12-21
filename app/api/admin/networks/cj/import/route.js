@@ -24,7 +24,7 @@ function xmlText(block, tag) {
 async function ownerDb() {
   const cookieStore = await cookies();
   const token = cookieStore.get(adminCookieName())?.value;
-  if (!verifyAdminSession(token)) return { response: fail('Unauthorized', 401) };
+  if (!await verifyAdminSession(token)) return { response: fail('Unauthorized', 401) };
   try { return { db: adminDb() }; }
   catch { return { response: fail('Admin database is unavailable.', 503) }; }
 }
