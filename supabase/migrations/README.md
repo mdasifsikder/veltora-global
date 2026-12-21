@@ -58,7 +58,7 @@ The connected Production project reports **41 applied migrations**. The exact ve
 - The discovery RPC returned 38 eligible product records at the last verification. Country-specific purchase eligibility remains separate and the strict Product Quality gate is unchanged.
 - PR #206 and PR #207 are merged. Their GitHub CI checks passed. The production deployment is still pending because the Vercel deployment API reported its daily deployment quota has been reached; do not claim the new code is live until a READY deployment and live endpoint checks pass.
 - `20261220204138_agent_capability_descriptions` is applied in Production; it updates Admin descriptions/capability metadata only.
-- `20261221023000_security_passive_baseline_capability` remains staged for review; it records the limited four-route read-only capability and must not be confused with the separate activation migration.
+- `20261221023000_security_passive_baseline_capability` remains staged for review; it records the limited four-route read-only capability.\n- `20261221170000_security_rls_metadata_inventory` is staged for review; it adds a service-role-only, read-only inventory of public-schema RLS/ACL metadata and does not read table rows or change policies.
 - `20261221131414_enable_security_auditor_passive_daily` is applied in Production and matches the live Security Auditor activation.
 
 ## Credential vault and integrations
