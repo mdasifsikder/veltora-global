@@ -18,8 +18,35 @@ function hardenPrivateResponse(response, { sameOriginFrame = false } = {}) {
   return response;
 }
 
+function isSameOriginMutation(request) {
+  const origin = request.headers.get('origin');
+  if (!origin) return false;
+  try {
+    return new URL(origin).origin === request.nextUrl.origin;
+  } catch {
+    return false;
+  }
+}
+
 export function middleware(request) {
   const pathname = request.nextUrl.pathname;
+
+  // Admin and authentication mutations are browser-only same-origin actions.
+  // Reject missing or cross-origin Origin headers before any private API route
+  // executes; SameSite cookies remain an additional, independent CSRF control.
+  const protectedMutationPath = pathname === '/api/auth' ||
+    pathname === '/api/admin' || pathname.startsWith('/api/admin/');
+  const mutationMethod = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method);
+  if (protectedMutationPath && mutationMethod && !isSameOriginMutation(request)) {
+    return new NextResponse('Forbidden', {
+      status: 403,
+      headers: {
+        'Cache-Control': 'no-store, private, max-age=0',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Robots-Tag': 'noindex, nofollow, noarchive'
+      }
+    });
+  }
 
   // AdSense must receive the ads.txt endpoint directly. Never rewrite,
   // redirect, or apply private-route handling to this public verification file.
