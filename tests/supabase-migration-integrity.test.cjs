@@ -18,11 +18,11 @@ const productionAppliedVersions = [
   '20261208132431','20261208132653','20261210071933','20261212134512',
   '20261212135616','20261213100851','20261214150230','20261214161734',
   '20261214162500','20261214173913','20261214200858','20261215115900',
-  '20261215132542','20261215151855','20261216075738','20261216080338','20261220071547','20261220092129','20261220193555','20261220204138','20261221131414','20261221132226','20261221140748'
+  '20261215132542','20261215151855','20261216075738','20261216080338','20261220071547','20261220092129','20261220193555','20261220204138','20261221131414','20261221132226','20261221140748','20261221145319'
 ];
 
 test('active migrations match Production history plus explicitly staged release migrations', () => {
-  const stagedReleaseVersions = ['20261221023000','20261221160000'];
+  const stagedReleaseVersions = ['20261221023000'];
   const expected = [...productionAppliedVersions, ...stagedReleaseVersions].sort();
   assert.deepEqual(versions, expected);
   assert.ok(files.some(name => name.startsWith('20261220071547_require_approved_advertiser_program_20261220')), 'the approved-advertiser gate must match its applied Supabase version');
@@ -80,7 +80,7 @@ test('affiliate-only database constraint is applied, explicit, and does not publ
 
 test('migration documentation records verified Production history and applied release gates', () => {
   const readme = fs.readFileSync(path.join(migrationsDir, 'README.md'), 'utf8');
-  assert.match(readme, /43 applied migrations/);
+  assert.match(readme, /44 applied migrations/);
   assert.match(readme, /20261212135616/);
   assert.match(readme, /legacy-unapplied-20261214100000_add_consumer_psychology_agent\.sql/);
   assert.match(readme, /20261216080338\s+enforce_affiliate_only_product_mode/);

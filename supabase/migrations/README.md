@@ -2,7 +2,7 @@
 
 ## Verified Production migration history — 2026-12-21
 
-The connected Production project reports **43 applied migrations**. The exact version/name pairs are recorded below. The active repository migration directory must contain exact version/name matches for every applied migration.
+The connected Production project reports **44 applied migrations**. The exact version/name pairs are recorded below. The active repository migration directory must contain exact version/name matches for every applied migration.
 
 ```text
 20261204161747  secure_affiliate_platform
@@ -61,7 +61,7 @@ The connected Production project reports **43 applied migrations**. The exact ve
 - PR #206 and PR #207 are merged. Their GitHub CI checks passed. The production deployment is still pending because the Vercel deployment API reported its daily deployment quota has been reached; do not claim the new code is live until a READY deployment and live endpoint checks pass.
 - `20261220204138_agent_capability_descriptions` is applied in Production; it updates Admin descriptions/capability metadata only.
 - `20261221023000_security_passive_baseline_capability` remains staged for review; it records the limited four-route read-only capability.
-- `20261221160000_admin_session_server_revocation` is staged for review; it adds private server-side admin session records so logout can revoke sessions immediately. It has not yet been applied to Production.
+- `20261221145319_admin_session_server_revocation` is applied in Production; it adds private server-side admin session records so logout can revoke sessions immediately. The table has RLS enabled and no browser-role privileges.
 - `20261221132226_security_rls_metadata_inventory` is applied in Production; it adds a service-role-only, read-only inventory of public-schema RLS/ACL metadata and does not read table rows or change policies.
 - `20261221140748_security_storage_auth_metadata_inventory` is applied in Production; it inventories Storage bucket configuration, `storage.objects` RLS/ACL and policy metadata only. The current audit found zero buckets, RLS enabled on `storage.objects`, and no unprotected public access. It also reports the custom admin session design (30-minute HMAC cookie backed by a server-side session record with immediate logout revocation, strict/HttpOnly, production Secure, no server-side revocation); it does not read Storage objects, Auth session rows, tokens or visitor data.
 - `20261221131414_enable_security_auditor_passive_daily` is applied in Production and matches the live Security Auditor activation.

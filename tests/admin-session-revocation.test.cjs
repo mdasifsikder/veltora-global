@@ -42,7 +42,7 @@ test('logout revokes active sessions before clearing the browser cookie', () => 
 });
 
 test('admin session storage is private and inaccessible to browser roles', () => {
-  const migration = read('supabase/migrations/20261221160000_admin_session_server_revocation.sql');
+  const migration = read('supabase/migrations/20261221145319_admin_session_server_revocation.sql');
   assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.admin_sessions/);
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
   assert.match(migration, /REVOKE ALL ON TABLE public\.admin_sessions FROM PUBLIC, anon, authenticated/);
