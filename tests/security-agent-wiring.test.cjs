@@ -34,14 +34,16 @@ const adminSessionSource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'se
 const authRouteSource = fs.readFileSync(path.join(__dirname, '..', 'app', 'api', 'auth', 'route.js'), 'utf8');
 const storageMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261221140748_security_storage_auth_metadata_inventory.sql'), 'utf8');
 
-test('admin session metadata reflects the implemented bounded stateless cookie design', () => {
+test('admin session metadata reflects the implemented server-backed revocable cookie design', () => {
   assert.match(adminSessionSource, /const SESSION_SECONDS = 30 \* 60/);
-  assert.match(adminSessionSource, /mechanism: 'stateless_hmac_signed_cookie'/);
-  assert.match(adminSessionSource, /server_side_revocation: false/);
+  assert.match(adminSessionSource, /mechanism: 'hmac_signed_cookie_with_server_side_session_store'/);
+  assert.match(adminSessionSource, /server_side_revocation: true/);
   assert.match(adminSessionSource, /max_lifetime_seconds: SESSION_SECONDS/);
   assert.match(authRouteSource, /httpOnly: true/);
   assert.match(authRouteSource, /secure: process\.env\.NODE_ENV === 'production'/);
   assert.match(authRouteSource, /sameSite: 'strict'/);
+  assert.match(adminSessionSource, /server_side_session_store: true/);
+  assert.match(authRouteSource, /from\('admin_sessions'\)\.update/);
 });
 
 test('storage inventory RPC is service-role-only and never returns object contents', () => {

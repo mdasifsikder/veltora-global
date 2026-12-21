@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 export async function GET(req) {
   const cookieStore = await cookies();
   const token = cookieStore.get(adminCookieName())?.value;
-  if (!verifyAdminSession(token)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!await verifyAdminSession(token)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const params = new URL(req.url).searchParams;
   const page = Math.max(1, Math.min(10000, Number.parseInt(params.get('page') || '1', 10) || 1));

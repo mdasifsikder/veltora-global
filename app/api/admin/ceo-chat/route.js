@@ -14,7 +14,7 @@ const fail = (message, status = 400) => NextResponse.json({ error: message }, { 
 export async function POST(req) {
   const cookieStore = await cookies();
   const token = cookieStore.get(adminCookieName())?.value;
-  if (!verifyAdminSession(token)) return fail('অনুগ্রহ করে Admin-এ আবার প্রবেশ করুন।', 401);
+  if (!await verifyAdminSession(token)) return fail('অনুগ্রহ করে Admin-এ আবার প্রবেশ করুন।', 401);
 
   let body;
   try { body = await req.json(); } catch { return fail('সঠিক বার্তা পাঠানো হয়নি।'); }
