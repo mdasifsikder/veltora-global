@@ -34,6 +34,7 @@ test('drops unknown findings, arbitrary paths, header values and attacker-contro
     severity: 'low',
     headers: ['x-content-type-options']
   });
+  assert.deepEqual(sanitizeFinding({id:'database_public_access_without_rls',severity:'medium',tables:['products','bad-name;drop'] }),{id:'database_public_access_without_rls',severity:'medium',tables:['products']});
   assert.equal(sanitizeFinding({ id: 'unknown', path: '/' }), null);
 });
 
