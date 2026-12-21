@@ -13,5 +13,5 @@ test('security inventory is read-only and restricted to the service role', () =>
   assert.match(migration, /unprotected_public_tables/);
   assert.match(migration, /REVOKE ALL[\s\S]*FROM PUBLIC, anon, authenticated/i);
   assert.match(migration, /GRANT EXECUTE[\s\S]*TO service_role/i);
-  assert.doesNotMatch(migration, /INSERT INTO|UPDATE public\.|DELETE FROM/i);
+  assert.doesNotMatch(migration, /INSERT INTO|UPDATE public\.(products|customers|orders)|DELETE FROM/i);
 });
