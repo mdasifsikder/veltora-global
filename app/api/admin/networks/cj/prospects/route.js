@@ -8,7 +8,7 @@ const fail = (message, status = 500) => NextResponse.json({ error: message }, { 
 
 async function ownerDb() {
   const cookieStore = await cookies();
-  if (!verifyAdminSession(cookieStore.get(adminCookieName())?.value)) {
+  if (!await verifyAdminSession(cookieStore.get(adminCookieName())?.value)) {
     return { response: fail('Unauthorized', 401) };
   }
   try { return { db: adminDb() }; }
