@@ -34,7 +34,11 @@ test('every admin verification checks the live unrevoked server record and fails
   for (const source of protectedRoutes) assert.match(source, /await verifyAdminSession\(/);
 });
 
-test('logout revokes active sessions before clearing the browser cookie', () => {
+test('logout requires an active admin session before revoking sessions or clearing the cookie', () => {
+  const authCheck = authRoute.indexOf("await verifyAdminSession(req.cookies.get(adminCookieName())?.value, db)");
+  const revoke = authRoute.indexOf("from('admin_sessions').update({ revoked_at: new Date().toISOString() })");
+  assert.ok(authCheck >= 0 && revoke > authCheck, 'session validation must precede revocation');
+  assert.match(authRoute, /if \(!activeAdmin\)[\s\S]*?status: 401/);
   assert.match(authRoute, /from\('admin_sessions'\)\.update\(\{ revoked_at: new Date\(\)\.toISOString\(\) \}\)\.is\('revoked_at', null\)/);
   assert.ok(authRoute.indexOf('Admin session revocation failed') < authRoute.indexOf("response.cookies.set(adminCookieName(), '',"));
   assert.match(authRoute, /await verifyAdminSession\(/);
