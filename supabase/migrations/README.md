@@ -2,7 +2,7 @@
 
 ## Verified Production migration history — 2026-12-21
 
-The connected Production project reports **42 applied migrations**. The exact version/name pairs are recorded below. The active repository migration directory must contain exact version/name matches for every applied migration.
+The connected Production project reports **43 applied migrations**. The exact version/name pairs are recorded below. The active repository migration directory must contain exact version/name matches for every applied migration.
 
 ```text
 20261204161747  secure_affiliate_platform
@@ -47,11 +47,12 @@ The connected Production project reports **42 applied migrations**. The exact ve
 20261220204138  agent_capability_descriptions
 20261221131414  enable_security_auditor_passive_daily
 20261221132226  security_rls_metadata_inventory
+20261221140748  security_storage_auth_metadata_inventory
 ```
 
 ## Reconciliation and release state
 
-- All 42 applied Production migrations are restored in the active repository migration directory with their exact remote versions and names.
+- All 43 applied Production migrations are restored in the active repository migration directory with their exact remote versions and names.
 - The old local-only baseline and compatibility copies remain under `supabase/migrations_archive/`; never run archived SQL.
 - The former pending Consumer Psychology seed `supabase/migrations_archive/legacy-unapplied-20261214100000_add_consumer_psychology_agent.sql` remains archived because its equivalent was already applied in Production as `20261215151855_add_consumer_psychology_agent`.
 - The affiliate-only product-mode constraint is applied. Product records must remain affiliate-only; merchants handle checkout and fulfilment.
@@ -61,6 +62,7 @@ The connected Production project reports **42 applied migrations**. The exact ve
 - `20261220204138_agent_capability_descriptions` is applied in Production; it updates Admin descriptions/capability metadata only.
 - `20261221023000_security_passive_baseline_capability` remains staged for review; it records the limited four-route read-only capability.
 - `20261221132226_security_rls_metadata_inventory` is applied in Production; it adds a service-role-only, read-only inventory of public-schema RLS/ACL metadata and does not read table rows or change policies.
+- `20261221140748_security_storage_auth_metadata_inventory` is applied in Production; it inventories Storage bucket configuration, `storage.objects` RLS/ACL and policy metadata only. The current audit found zero buckets, RLS enabled on `storage.objects`, and no unprotected public access. It also reports the custom admin session design (30-minute stateless HMAC cookie, strict/HttpOnly, production Secure, no server-side revocation); it does not read Storage objects, Auth session rows, tokens or visitor data.
 - `20261221131414_enable_security_auditor_passive_daily` is applied in Production and matches the live Security Auditor activation.
 
 ## Credential vault and integrations
