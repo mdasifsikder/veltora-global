@@ -27,6 +27,8 @@ import googleReadOnlyAnalytics from '../../../lib/google-readonly-analytics.cjs'
 const { getGoogleReadOnlyAnalytics } = googleReadOnlyAnalytics;
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
+import passiveSecurityAudit from '../../../lib/passive-security-audit.cjs';
+const { runPassiveSecurityAudit } = passiveSecurityAudit;
 import catalogUpsert from '../../../lib/catalog-upsert.cjs';
 import publicationGate from '../../../lib/product-publication-gate.cjs';
 import productResearchTaskStatus from '../../../lib/product-research-task-status.cjs';
@@ -567,6 +569,7 @@ export async function POST(req){
    {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'International daily growth review: prepare global and country-specific SEO, localization and organic campaign drafts from verified published product facts and measured clicks. Use country-specific shipping/availability only when a provider or merchant source verifies it; otherwise label the market UNVERIFIED and do not claim the product ships there. Do not publish or spend money.'},
    {id:'consumer-psychology-agent',scheduleMode:'on_demand',title:'On-demand Ethical Consumer Psychology & Platform Creative Review',command:'Consumer psychology and platform marketing review: analyze verified published product facts and measured click data; distinguish observed evidence from audience hypotheses; create ethical, platform-specific draft strategies for Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search. Focus on clarity, trust, comparison and user needs. Never profile sensitive traits, exploit vulnerabilities, fabricate social proof or use deceptive urgency. Draft only; do not publish, message users or spend money.'},
    {id:'product-quality-agent',intervalMinutes:60,title:'Continuous Product Quality & Publication Gate',command:'Recheck every product, including already published products, against all server-side publication requirements. Publish newly eligible products automatically. Immediately unpublish products whose network approval, provider-issued tracking link, product facts, disclosure or current country-specific merchant evidence has expired or failed. Never invent or infer evidence. Keep blocked products outside the live catalog and report exact blockers.'},
+   {id:'security-auditor',title:'Daily Veltora Passive Security Baseline',command:'Run the fixed-origin, read-only passive security baseline against Veltora public routes. Do not run active exploit probes, access private records, or change security settings.'},
    {id:'affiliate-auditor',title:'Daily Affiliate Destination Audit',command:'Affiliate link audit: inspect product affiliate destinations and identify missing or invalid HTTPS links. Read-only; do not alter product records.'},
    {id:'catalog-manager',scheduleMode:'on_demand',title:'On-demand Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
    {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
@@ -609,7 +612,7 @@ export async function POST(req){
    activeTaskId=task.id;activeAttemptCount=attemptCount;activeMaxAttempts=maxAttempts;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
-   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','ceo-orchestrator']);
+   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','ceo-orchestrator','security-auditor']);
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
    const agentId=agentRouting.resolveAgentId(task.agent_name,command,{mentionsSocialPlatform,requestsSocialAccount,configuredAgentIds});
@@ -1075,7 +1078,10 @@ export async function POST(req){
      result='CONTENT DRAFT — OWNER REVIEW REQUIRED\n\n'+draft.text+'\n\nNo content was published and no external account was accessed.';
     }
    }else if(agentId==='security-auditor'){
-    agent='security-auditor';status='needs_approval';result='Security review requires a separate verified database-policy inspection. No settings were changed.';
+    agent='security-auditor';
+    const audit=await runPassiveSecurityAudit();
+    status='completed';
+    result='VELTORA PASSIVE SECURITY BASELINE — READ ONLY\\n\\n'+JSON.stringify(audit,null,2)+'\\n\\nNo remediation, blocking, account changes, database access or secret operations were performed. This limited public-route baseline is not a penetration test.';
    }
    if(status==='needs_approval'){
     const {error:approvalError}=await db.from('agent_approval_requests').upsert({
