@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261221170000_security_rls_metadata_inventory.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261221132226_security_rls_metadata_inventory.sql'), 'utf8');
 
 test('security inventory is read-only and restricted to the service role', () => {
   assert.match(migration, /RETURNS jsonb[\s\S]*?LANGUAGE sql[\s\S]*?STABLE[\s\S]*?SECURITY INVOKER/i);
