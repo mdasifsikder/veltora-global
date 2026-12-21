@@ -35,6 +35,8 @@ test('drops unknown findings, arbitrary paths, header values and attacker-contro
     headers: ['x-content-type-options']
   });
   assert.deepEqual(sanitizeFinding({id:'database_public_access_without_rls',severity:'medium',tables:['products','bad-name;drop'] }),{id:'database_public_access_without_rls',severity:'medium',tables:['products']});
+  assert.deepEqual(sanitizeFinding({id:'admin_session_no_server_side_revocation',severity:'low'}),{id:'admin_session_no_server_side_revocation',severity:'low'});
+  assert.deepEqual(sanitizeFinding({id:'storage_objects_public_access_without_rls',severity:'medium'}),{id:'storage_objects_public_access_without_rls',severity:'medium'});
   assert.equal(sanitizeFinding({ id: 'unknown', path: '/' }), null);
 });
 
