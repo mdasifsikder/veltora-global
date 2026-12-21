@@ -80,7 +80,7 @@ test('affiliate-only database constraint is applied, explicit, and does not publ
 
 test('migration documentation records verified Production history and applied release gates', () => {
   const readme = fs.readFileSync(path.join(migrationsDir, 'README.md'), 'utf8');
-  assert.match(readme, /41 applied migrations/);
+  assert.match(readme, /42 applied migrations/);
   assert.match(readme, /20261212135616/);
   assert.match(readme, /legacy-unapplied-20261214100000_add_consumer_psychology_agent\.sql/);
   assert.match(readme, /20261216080338\s+enforce_affiliate_only_product_mode/);
