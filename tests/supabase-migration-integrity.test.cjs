@@ -22,7 +22,7 @@ const productionAppliedVersions = [
 ];
 
 test('active migrations match Production history plus explicitly staged release migrations', () => {
-  const stagedReleaseVersions = ['20261221013000','20261221023000'];
+  const stagedReleaseVersions = ['20261221013000','20261221023000','20261221131500'];
   const expected = [...productionAppliedVersions, ...stagedReleaseVersions].sort();
   assert.deepEqual(versions, expected);
   assert.ok(files.some(name => name.startsWith('20261220071547_require_approved_advertiser_program_20261220')), 'the approved-advertiser gate must match its applied Supabase version');
