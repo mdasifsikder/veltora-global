@@ -15,7 +15,7 @@ test('security auditor has a daily gated passive baseline job', () => {
 
 test('worker runs only the read-only allowlisted passive audit for Security Agent', () => {
   assert.match(route, /import passiveSecurityAudit from .*passive-security-audit\.cjs/);
-  assert.match(route, /const audit=await runPassiveSecurityAudit\(\)/);
+  assert.match(route, /const audit=await runPassiveSecurityAudit\(\)/);\n  assert.match(route, /db\.rpc\('security_rls_inventory'\)/);\n  assert.match(route, /database_public_access_without_rls/);
   assert.match(route, /No remediation, blocking, account changes, database access or secret operations were performed/);
   assert.match(route, /This limited public-route baseline is not a penetration test/);
 });
