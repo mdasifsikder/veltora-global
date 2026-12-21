@@ -34,7 +34,7 @@ test('drops unknown findings, arbitrary paths, header values and attacker-contro
     severity: 'low',
     headers: ['x-content-type-options']
   });
-  assert.equal(sanitizeFinding({ id: 'unknown', path: '/' }), null);
+  assert.deepEqual(sanitizeFinding({id:'database_public_access_without_rls',severity:'medium',tables:['products','bad-name;drop'] }),{id:'database_public_access_without_rls',severity:'medium',tables:['products']});\n  assert.equal(sanitizeFinding({ id: 'unknown', path: '/' }), null);
 });
 
 test('does not create handoff for clean scans or non-passive reports', () => {
