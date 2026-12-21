@@ -1083,7 +1083,25 @@ export async function POST(req){
    }else if(agentId==='security-auditor'){
     agent='security-auditor';
     const audit=await runPassiveSecurityAudit();
-    const reviewRequest=buildSecurityReviewRequest(audit,{taskId:task.id});
+    // Read-only inventory of public-schema table RLS and ACL metadata.
+    // The RPC exposes table names and privilege booleans only; never row data.
+    let databaseAudit={status:'unavailable',message:'Database policy inventory is not available.'};
+    try{
+     const {data:inventory,error:inventoryError}=await db.rpc('security_rls_inventory');
+     if(inventoryError)throw inventoryError;
+     databaseAudit=inventory||{status:'empty'};
+    }catch(error){
+     databaseAudit={status:'error',message:String(error?.message||'Database policy inventory failed.').slice(0,180)};
+    }
+    const findings=[...(audit.findings||[])];
+    const unprotectedTables=Array.isArray(databaseAudit.unprotected_public_tables)
+     ?databaseAudit.unprotected_public_tables.filter(name=>/^[a-z0-9_]{1,63}$/.test(String(name))).slice(0,20)
+     :[];
+    if(unprotectedTables.length)findings.push({
+     id:'database_public_access_without_rls',severity:'medium',tables:unprotectedTables
+    });
+    const completeAudit={...audit,databaseAudit,findings};
+    const reviewRequest=buildSecurityReviewRequest(completeAudit,{taskId:task.id});
     if(reviewRequest){
      const {error:reviewError}=await db.from('agent_approval_requests').upsert({
       task_id:task.id,agent_name:'security-auditor',action_type:'security_finding_developer_review',
@@ -1093,7 +1111,7 @@ export async function POST(req){
      if(reviewError)throw reviewError;
     }
     status='completed';
-    result='VELTORA PASSIVE SECURITY BASELINE — READ ONLY\\n\\n'+JSON.stringify(audit,null,2)+'\\n\\n'+(reviewRequest?'A private owner-review handoff was saved in agent_approval_requests. Developer remediation is not automated or authorized yet.':'No findings requiring owner review were detected.')+'\\n\\nNo remediation, blocking, account changes, database access or secret operations were performed. This limited public-route baseline is not a penetration test.';
+    result='VELTORA PASSIVE SECURITY BASELINE — READ ONLY\\n\\n'+JSON.stringify(completeAudit,null,2)+'\\n\\n'+(reviewRequest?'A private owner-review handoff was saved in agent_approval_requests. Developer remediation is not automated or authorized yet.':'No allowlisted security findings requiring owner review were detected.')+'\\n\\nNo remediation, blocking, account changes, visitor-data access or secret operations were performed. This is a bounded passive baseline, not a penetration test.';
    }
    if(status==='needs_approval'){
     const {error:approvalError}=await db.from('agent_approval_requests').upsert({
