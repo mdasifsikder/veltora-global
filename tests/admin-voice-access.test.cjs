@@ -29,7 +29,7 @@ test('CEO voice API validates audio and sends it to Gemini for transcription', (
   assert.match(source, /inlineData: \{ mimeType:/);
   assert.match(source, /responseMimeType: 'application\/json'/);
   assert.match(source, /voiceTranscript/);
-  assert.match(source, /verifyAdminSession\(token\)/);
+  assert.match(source, /await verifyAdminSession\(token\)/);
 });
 
 test('voice transcript must be reviewed before it enters the CEO conversation', () => {
