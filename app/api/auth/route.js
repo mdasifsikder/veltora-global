@@ -109,6 +109,10 @@ export async function DELETE(req) {
   let db;
   try {
     db = adminDb();
+    const activeAdmin = await verifyAdminSession(req.cookies.get(adminCookieName())?.value, db);
+    if (!activeAdmin) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: noStore });
+    }
     const { error } = await db.from('admin_sessions').update({ revoked_at: new Date().toISOString() }).is('revoked_at', null);
     if (error) throw new Error('Admin session revocation failed.');
   } catch {
