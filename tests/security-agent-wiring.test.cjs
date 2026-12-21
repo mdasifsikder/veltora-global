@@ -18,6 +18,6 @@ test('worker runs only the read-only allowlisted passive audit for Security Agen
   assert.match(route, /const audit=await runPassiveSecurityAudit\(\)/);
   assert.match(route, /db\.rpc\('security_rls_inventory'\)/);
   assert.match(route, /database_public_access_without_rls/);
-  assert.match(route, /No remediation, blocking, account changes, database access or secret operations were performed/);
-  assert.match(route, /This limited public-route baseline is not a penetration test/);
+  assert.match(route, /No remediation, blocking, account changes, visitor-data access or secret operations were performed/);
+  assert.match(route, /This is a bounded passive baseline, not a penetration test/);
 });
