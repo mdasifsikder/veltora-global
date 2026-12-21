@@ -28,6 +28,8 @@ import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import passiveSecurityAudit from '../../../lib/passive-security-audit.cjs';
 const { runPassiveSecurityAudit } = passiveSecurityAudit;
+import securityFindingHandoff from '../../../lib/security-finding-handoff.cjs';
+const { buildSecurityReviewRequest } = securityFindingHandoff;
 import catalogUpsert from '../../../lib/catalog-upsert.cjs';
 import publicationGate from '../../../lib/product-publication-gate.cjs';
 import productResearchTaskStatus from '../../../lib/product-research-task-status.cjs';
@@ -1081,8 +1083,17 @@ export async function POST(req){
    }else if(agentId==='security-auditor'){
     agent='security-auditor';
     const audit=await runPassiveSecurityAudit();
+    const reviewRequest=buildSecurityReviewRequest(audit,{taskId:task.id});
+    if(reviewRequest){
+     const {error:reviewError}=await db.from('agent_approval_requests').upsert({
+      task_id:task.id,agent_name:'security-auditor',action_type:'security_finding_developer_review',
+      title:reviewRequest.title,explanation:reviewRequest.explanation,risk_level:reviewRequest.riskLevel,
+      requested_payload:reviewRequest.payload,status:'pending'
+     },{onConflict:'task_id',ignoreDuplicates:true});
+     if(reviewError)throw reviewError;
+    }
     status='completed';
-    result='VELTORA PASSIVE SECURITY BASELINE — READ ONLY\\n\\n'+JSON.stringify(audit,null,2)+'\\n\\nNo remediation, blocking, account changes, database access or secret operations were performed. This limited public-route baseline is not a penetration test.';
+    result='VELTORA PASSIVE SECURITY BASELINE — READ ONLY\\n\\n'+JSON.stringify(audit,null,2)+'\\n\\n'+(reviewRequest?'A private owner-review handoff was saved in agent_approval_requests. Developer remediation is not automated or authorized yet.':'No findings requiring owner review were detected.')+'\\n\\nNo remediation, blocking, account changes, database access or secret operations were performed. This limited public-route baseline is not a penetration test.';
    }
    if(status==='needs_approval'){
     const {error:approvalError}=await db.from('agent_approval_requests').upsert({
