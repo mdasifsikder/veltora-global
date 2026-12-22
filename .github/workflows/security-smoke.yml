@@ -1,0 +1,24 @@
+name: Veltora Safe Production API Smoke Tests
+
+on:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: veltora-safe-production-smoke
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Credential-free production security smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Run bounded read-only and unauthenticated API checks
+        run: node scripts/security/production-smoke-test.cjs
