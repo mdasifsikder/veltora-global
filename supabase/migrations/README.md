@@ -2,7 +2,7 @@
 
 ## Verified Production migration history — 2026-12-21
 
-The connected Production project reports **44 applied migrations**. The exact version/name pairs are recorded below. The active repository migration directory must contain exact version/name matches for every applied migration.
+The connected Production project reports **45 applied migrations**. The exact version/name pairs are recorded below. The active repository migration directory must contain exact version/name matches for every applied migration.
 
 ```text
 20261204161747  secure_affiliate_platform
@@ -52,7 +52,7 @@ The connected Production project reports **44 applied migrations**. The exact ve
 
 ## Reconciliation and release state
 
-- All 44 applied Production migrations are restored in the active repository migration directory with their exact remote versions and names.
+- All 45 applied Production migrations are restored in the active repository migration directory with their exact remote versions and names.
 - The old local-only baseline and compatibility copies remain under `supabase/migrations_archive/`; never run archived SQL.
 - The former pending Consumer Psychology seed `supabase/migrations_archive/legacy-unapplied-20261214100000_add_consumer_psychology_agent.sql` remains archived because its equivalent was already applied in Production as `20261215151855_add_consumer_psychology_agent`.
 - The affiliate-only product-mode constraint is applied. Product records must remain affiliate-only; merchants handle checkout and fulfilment.
@@ -65,7 +65,7 @@ The connected Production project reports **44 applied migrations**. The exact ve
 - `20261221132226_security_rls_metadata_inventory` is applied in Production; it adds a service-role-only, read-only inventory of public-schema RLS/ACL metadata and does not read table rows or change policies.
 - `20261221140748_security_storage_auth_metadata_inventory` is applied in Production; it inventories Storage bucket configuration, `storage.objects` RLS/ACL and policy metadata only. The current audit found zero buckets, RLS enabled on `storage.objects`, and no unprotected public access. It also reports the custom admin session design (30-minute HMAC cookie backed by a server-side session record with immediate logout revocation, strict/HttpOnly, production Secure, server-side revocation); it does not read Storage objects, Auth session rows, tokens or visitor data.
 - `20261221131414_enable_security_auditor_passive_daily` is applied in Production and matches the live Security Auditor activation.
-- `20261222083500_security_definer_function_metadata_inventory` is staged in the repository for CI and owner review. It inventories public-schema SECURITY DEFINER function names, execute grants and safe search_path metadata only; it does not read function bodies or application data. Apply it to Production only after PR review and successful CI.
+- `20261222113941_security_definer_function_metadata_inventory` is applied in Production. It inventories public-schema SECURITY DEFINER function names, execute grants and safe search_path metadata only; it does not read function bodies or application data. The service-role-only RPC was verified: 2 SECURITY DEFINER functions found, 0 executable by PUBLIC/anon/authenticated, and 0 exposed without the required safe search_path.
 
 ## Credential vault and integrations
 
