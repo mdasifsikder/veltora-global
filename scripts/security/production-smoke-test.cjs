@@ -44,7 +44,10 @@ try {
   record('GET /api/auth reports unauthenticated', auth.status === 200 &&
     authBody?.authenticated === false, 'HTTP ' + auth.status);
   
-  const logout = await request('/api/auth', { method: 'DELETE' });
+  const logout = await request('/api/auth', {
+    method: 'DELETE',
+    headers: { Origin: ORIGIN }
+  });
   record('unauthenticated DELETE /api/auth cannot revoke sessions',
     logout.status === 401, 'HTTP ' + logout.status);
   await logout.body?.cancel().catch(() => {});
