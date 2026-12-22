@@ -1130,13 +1130,13 @@ export async function POST(req){
       status:raw.status==='completed'?'completed':'unavailable',
       security_definer_count:Number.isInteger(Number(raw.security_definer_count))?Number(raw.security_definer_count):0,
       browser_role_executable_count:Number.isInteger(Number(raw.browser_role_executable_count))?Number(raw.browser_role_executable_count):0,
-      executable_without_fixed_search_path:Number.isInteger(Number(raw.executable_without_fixed_search_path))?Number(raw.executable_without_fixed_search_path):0,
+      executable_without_safe_search_path:Number.isInteger(Number(raw.executable_without_fixed_search_path))?Number(raw.executable_without_fixed_search_path):0,
       exposed_security_definer_functions:(Array.isArray(raw.exposed_security_definer_functions)?raw.exposed_security_definer_functions:[]).slice(0,50).map(item=>({
        function:/^[a-z0-9_]{1,63}$/i.test(String(item?.function||''))?String(item.function):null,
        public_execute:item?.public_execute===true,
        anon_execute:item?.anon_execute===true,
        authenticated_execute:item?.authenticated_execute===true,
-       fixed_search_path:item?.fixed_search_path===true
+       safe_search_path:item?.safe_search_path===true
       })).filter(item=>item.function)
      };
     }catch(error){
@@ -1154,10 +1154,10 @@ export async function POST(req){
      id:'storage_objects_public_access_without_rls',severity:'medium'
     });
     const unsafeFunctionNames=functionAudit.exposed_security_definer_functions
-     .filter(item=>(item.public_execute||item.anon_execute||item.authenticated_execute)&&!item.fixed_search_path)
+     .filter(item=>(item.public_execute||item.anon_execute||item.authenticated_execute)&&!item.safe_search_path)
      .map(item=>item.function).filter(Boolean).slice(0,20);
     if(unsafeFunctionNames.length)findings.push({
-     id:'security_definer_function_public_execute_without_fixed_search_path',severity:'medium',functions:unsafeFunctionNames
+     id:'security_definer_function_public_execute_without_safe_search_path',severity:'medium',functions:unsafeFunctionNames
     });
     if(adminSessionAudit.server_side_revocation===false)findings.push({
      id:'admin_session_no_server_side_revocation',severity:'low'
@@ -1174,7 +1174,7 @@ export async function POST(req){
      limitations.push('Storage bucket and policy metadata inventory was unavailable in this run and remains unverified.');
     }
     if(functionAudit.status==='completed'){
-     limitations.push('SECURITY DEFINER inspection is limited to public-schema function names, execution grants and fixed search_path metadata; function bodies and application data were not read.');
+     limitations.push('SECURITY DEFINER inspection is limited to public-schema function names, execution grants and safe search_path metadata; function bodies and application data were not read.');
     }else{
      limitations.push('SECURITY DEFINER function metadata inventory was unavailable in this run and remains unverified.');
     }
