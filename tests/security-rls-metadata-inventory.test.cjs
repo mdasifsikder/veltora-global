@@ -25,7 +25,7 @@ test('SECURITY DEFINER inventory is metadata-only and service-role-only', () => 
   assert.match(functionMigration, /public_execute/);
   assert.match(functionMigration, /anon_execute/);
   assert.match(functionMigration, /authenticated_execute/);
-  assert.match(functionMigration, /fixed_search_path/);
+  assert.match(functionMigration, /safe_search_path/);
   assert.match(functionMigration, /REVOKE ALL ON FUNCTION public\.security_function_inventory\(\) FROM PUBLIC, anon, authenticated/i);
   assert.match(functionMigration, /GRANT EXECUTE ON FUNCTION public\.security_function_inventory\(\) TO service_role/i);
   assert.doesNotMatch(functionMigration, /pg_get_functiondef|prosrc|INSERT INTO|UPDATE public\.products|DELETE FROM/i);
