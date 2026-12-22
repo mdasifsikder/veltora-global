@@ -33,3 +33,9 @@ test('CJ provider-generated tracking links receive a timestamp without self-clic
   assert.match(source, /link_verified_at:new Date\(\)\.toISOString\(\)/);
   assert.doesNotMatch(source, /fetch\(clickUrl/);
 });
+
+
+test('market research builds official CJ publisher signup URLs from verified advertiser IDs', () => {
+  assert.match(source, /buildCjPublisherSignupUrl\(item\.advertiser_id\)/);
+  assert.match(source, /isOfficialCjPublisherSignupUrl\(item\.program_url,item\.advertiser_id\)/);
+});
