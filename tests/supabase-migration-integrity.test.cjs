@@ -29,6 +29,7 @@ test('active migrations match Production history plus explicitly staged release 
   assert.ok(files.some(name => name.startsWith('20261220092129_storefront_cj_feed_price')), 'the CJ feed-price migration must match its applied Supabase version');
   assert.ok(files.some(name => name.startsWith('20261220193555_global_catalog_discovery_fallback')), 'the global discovery fallback migration must match its applied Supabase version');
   assert.ok(files.some(name => name.startsWith('20261220204138_agent_capability_descriptions')), 'the agent capability metadata migration must be staged for review');
+  assert.ok(files.some(name => name.startsWith('20261222083500_security_definer_function_metadata_inventory')), 'the SECURITY DEFINER metadata inventory migration must be staged for review');
   assert.equal(new Set(versions).size, versions.length, 'migration timestamp versions must be unique');
   assert.ok(versions.every(version => /^\d{14}$/.test(version)), 'every migration must use a 14-digit timestamp');
 });
