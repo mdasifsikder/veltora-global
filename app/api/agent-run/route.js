@@ -1121,6 +1121,27 @@ export async function POST(req){
     }catch(error){
      storageAudit={status:'error',message:String(error?.message||'Storage metadata inventory failed.').slice(0,180)};
     }
+    let functionAudit={status:'unavailable',message:'SECURITY DEFINER function metadata inventory is not available.'};
+    try{
+     const {data:functionInventory,error:functionError}=await db.rpc('security_function_inventory');
+     if(functionError)throw functionError;
+     const raw=functionInventory||{};
+     functionAudit={
+      status:raw.status==='completed'?'completed':'unavailable',
+      security_definer_count:Number.isInteger(Number(raw.security_definer_count))?Number(raw.security_definer_count):0,
+      browser_role_executable_count:Number.isInteger(Number(raw.browser_role_executable_count))?Number(raw.browser_role_executable_count):0,
+      executable_without_safe_search_path:Number.isInteger(Number(raw.executable_without_safe_search_path))?Number(raw.executable_without_safe_search_path):0,
+      exposed_security_definer_functions:(Array.isArray(raw.exposed_security_definer_functions)?raw.exposed_security_definer_functions:[]).slice(0,50).map(item=>({
+       function:/^[a-z0-9_]{1,63}$/i.test(String(item?.function||''))?String(item.function):null,
+       public_execute:item?.public_execute===true,
+       anon_execute:item?.anon_execute===true,
+       authenticated_execute:item?.authenticated_execute===true,
+       safe_search_path:item?.safe_search_path===true
+      })).filter(item=>item.function)
+     };
+    }catch(error){
+     functionAudit={status:'error',message:String(error?.message||'SECURITY DEFINER function metadata inventory failed.').slice(0,180)};
+    }
     const adminSessionAudit=getAdminSessionSecurityMetadata();
     const findings=[...(audit.findings||[])];
     const unprotectedTables=Array.isArray(databaseAudit.unprotected_public_tables)
@@ -1131,6 +1152,12 @@ export async function POST(req){
     });
     if(storageAudit.storage_objects_unprotected_public_access)findings.push({
      id:'storage_objects_public_access_without_rls',severity:'medium'
+    });
+    const unsafeFunctionNames=functionAudit.exposed_security_definer_functions
+     .filter(item=>(item.public_execute||item.anon_execute||item.authenticated_execute)&&!item.safe_search_path)
+     .map(item=>item.function).filter(Boolean).slice(0,20);
+    if(unsafeFunctionNames.length)findings.push({
+     id:'security_definer_function_public_execute_without_safe_search_path',severity:'medium',functions:unsafeFunctionNames
     });
     if(adminSessionAudit.server_side_revocation===false)findings.push({
      id:'admin_session_no_server_side_revocation',severity:'low'
@@ -1146,9 +1173,14 @@ export async function POST(req){
     }else{
      limitations.push('Storage bucket and policy metadata inventory was unavailable in this run and remains unverified.');
     }
+    if(functionAudit.status==='completed'){
+     limitations.push('SECURITY DEFINER inspection is limited to public-schema function names, execution grants and safe search_path metadata; function bodies and application data were not read.');
+    }else{
+     limitations.push('SECURITY DEFINER function metadata inventory was unavailable in this run and remains unverified.');
+    }
     limitations.push('Admin authentication was reviewed as code-owned session-design metadata only. No login attempts, tokens, cookies, Supabase Auth session rows or visitor data were accessed; live auth flows and third-party systems were not tested.');
     limitations.push('Source-code vulnerability scanning, active penetration testing and third-party systems were not tested.');
-    const completeAudit={...audit,databaseAudit,storageAudit,adminSessionAudit,findings,limitations};
+    const completeAudit={...audit,databaseAudit,storageAudit,functionAudit,adminSessionAudit,findings,limitations};
     const reviewRequest=buildSecurityReviewRequest(completeAudit,{taskId:task.id});
     if(reviewRequest){
      const {error:reviewError}=await db.from('agent_approval_requests').upsert({
