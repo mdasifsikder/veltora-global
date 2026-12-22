@@ -39,12 +39,54 @@ const { isProductResearchTaskFailure } = productResearchTaskStatus;
 import joinedAdvertiserPartner from '../../../lib/cj-joined-advertiser-partner.cjs';
 import cjMarketEvidence from '../../../lib/cj-market-evidence.cjs';
 import cjCatalogState from '../../../lib/cj-catalog-state.cjs';
+import trendOpportunityCollector from '../../../lib/trend-opportunity-collector.cjs';
+const { collectGoogleTrendsRss, buildTrendKey, matchTrendToJoinedProduct, DEFAULT_GEOGRAPHIES } = trendOpportunityCollector;
 const { upsertAffiliateProductDraft } = catalogUpsert;
 const { resolveVerifiedLinkTimestamp, hasCurrentMarketEvidence, hasApprovedAdvertiserProgram } = publicationGate;
 const { buildJoinedAdvertiserPartnerRow } = joinedAdvertiserPartner;
 const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
 const { nextCatalogOffset, buildProviderCategoryPath } = cjCatalogState;
+
+async function collectAndPersistTrendOpportunities(db) {
+ const collected=await collectGoogleTrendsRss({geographies:DEFAULT_GEOGRAPHIES});
+ const [productResult,partnerResult,accountResult]=await Promise.all([
+  db.from('products').select('id,title,category,partner_name,affiliate_network,network_product_id,network_advertiser_id,network_catalog_id,affiliate_url').limit(2000),
+  db.from('affiliate_partners').select('name,network_account_id,active,program_status'),
+  db.from('affiliate_network_accounts').select('id,network_key,status,enabled')
+ ]);
+ const failed=[productResult,partnerResult,accountResult].find(item=>item.error);
+ if(failed)throw failed.error;
+ const products=productResult.data||[],partners=partnerResult.data||[],accounts=accountResult.data||[];
+ let matched=0,eligible=0,researchOnly=0,stored=0;
+ const failures=[];
+ for(const trend of collected.trends){
+  const match=matchTrendToJoinedProduct(trend,products,partners,accounts);
+  if(match)matched++;
+  const evaluation=match?.evaluation||{status:'research_only',reasons:['No exact provider product/model phrase matched an existing CJ catalog item.'],may_publish:false};
+  if(evaluation.status==='eligible_for_catalog_draft')eligible++;else researchOnly++;
+  const row={
+   trend_key:buildTrendKey(trend),trend_title:trend.title,signal_type:trend.signal_type,
+   geography:trend.geography,observed_at:trend.observed_at,sources:trend.sources,
+   network_key:match?.account?.network_key||null,
+   network_advertiser_id:match?.product?.network_advertiser_id||null,
+   network_catalog_id:match?.product?.network_catalog_id||null,
+   network_product_id:match?.product?.network_product_id||null,
+   advertiser_joined:Boolean(match?.partner),
+   advertiser_active:Boolean(match?.partner&&match?.account?.enabled===true),
+   product_id:match?.product?.id||null,product_title:match?.product?.title||null,
+   category:match?.product?.category||null,affiliate_url:match?.product?.affiliate_url||null,
+   evaluation_status:evaluation.status,evaluation_reasons:evaluation.reasons,
+   may_publish:false,updated_at:new Date().toISOString()
+  };
+  const {error}=await db.from('trend_opportunities').upsert(row,{onConflict:'trend_key'});
+  if(error)failures.push(String(error.message||'Trend row could not be saved.').slice(0,180));
+  else stored++;
+ }
+ return {source:'Google Trends public Trending Now RSS',geographies_checked:collected.geographies_checked,
+  trends_collected:collected.trends.length,rows_saved:stored,exact_product_matches:matched,
+  eligible_for_quality_review:eligible,research_only:researchOnly,feed_errors:collected.errors,persistence_errors:failures};
+}
 
 export const runtime='nodejs';
 
@@ -636,14 +678,15 @@ export async function POST(req){
     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
     const {count:clickCount,error:clickError}=await db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since);
     if(clickError)throw clickError;
+    const trendReport=await collectAndPersistTrendOpportunities(db);
     if(!valid.length){
      status='completed';
-     result='Daily marketing review completed. No campaign was drafted because the store has no published products with verified HTTPS affiliate links. Next required action: add real affiliate partners and publish verified products. No external posts, messages or paid campaigns were made.';
+     result='Daily marketing review completed. No campaign was drafted because the store has no published products with verified HTTPS affiliate links.\n\nTREND RESEARCH / CJ CATALOG MATCH: '+JSON.stringify(trendReport)+'.\nNo trend was converted into a new product; unmatched trends remain private research records. No social posts, messages or paid campaigns were made.';
     }else{
      const googleReport=await getGoogleReadOnlyAnalytics();
      const draft=await buildMarketingDraft(valid,clickCount||0,googleReport);
      status='completed';
-     result=`Marketing review completed (${draft.mode}).\n\n${draft.text}\n\nAUTOMATION SAFETY: Drafts are saved for owner review only. No social account is connected for publishing; no emails were sent; no paid ads or spend were initiated; no product or affiliate records were changed.`;
+     result='Marketing review completed ('+draft.mode+').\n\nTREND RESEARCH / CJ CATALOG MATCH: '+JSON.stringify(trendReport)+'\n\n'+draft.text+'\n\nAUTOMATION SAFETY: Drafts are saved for owner review only. No social account is connected for publishing; no emails were sent; no paid ads or spend were initiated. Trend records are private research only; Product Quality remains the only publication gate.';
     }
    }else if(agentId==='consumer-psychology-agent'){
     agent='consumer-psychology-agent';
