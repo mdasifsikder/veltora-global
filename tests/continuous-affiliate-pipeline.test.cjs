@@ -39,3 +39,9 @@ test('CJ catalog report distinguishes a successful duplicate-safe refresh from a
   assert.match(source, /NO NEW PRODUCTS — '\+Number\(cjSync\.refreshed\)\+' existing provider product records were refreshed/);
   assert.match(source, /Number\(cjSync\.imported\|\|0\)>0\?'REAL PRODUCT DRAFTS IMPORTED'/);
 });
+
+
+test('market research builds official CJ publisher signup URLs from verified advertiser IDs', () => {
+  assert.match(source, /buildCjPublisherSignupUrl\(item\.advertiser_id\)/);
+  assert.match(source, /isOfficialCjPublisherSignupUrl\(item\.program_url,item\.advertiser_id\)/);
+});
