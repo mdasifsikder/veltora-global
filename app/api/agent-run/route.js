@@ -1130,7 +1130,7 @@ export async function POST(req){
       status:raw.status==='completed'?'completed':'unavailable',
       security_definer_count:Number.isInteger(Number(raw.security_definer_count))?Number(raw.security_definer_count):0,
       browser_role_executable_count:Number.isInteger(Number(raw.browser_role_executable_count))?Number(raw.browser_role_executable_count):0,
-      executable_without_safe_search_path:Number.isInteger(Number(raw.executable_without_fixed_search_path))?Number(raw.executable_without_fixed_search_path):0,
+      executable_without_safe_search_path:Number.isInteger(Number(raw.executable_without_safe_search_path))?Number(raw.executable_without_safe_search_path):0,
       exposed_security_definer_functions:(Array.isArray(raw.exposed_security_definer_functions)?raw.exposed_security_definer_functions:[]).slice(0,50).map(item=>({
        function:/^[a-z0-9_]{1,63}$/i.test(String(item?.function||''))?String(item.function):null,
        public_execute:item?.public_execute===true,
