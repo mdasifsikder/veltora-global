@@ -33,3 +33,9 @@ test('CJ provider-generated tracking links receive a timestamp without self-clic
   assert.match(source, /link_verified_at:new Date\(\)\.toISOString\(\)/);
   assert.doesNotMatch(source, /fetch\(clickUrl/);
 });
+
+
+test('CJ catalog report distinguishes a successful duplicate-safe refresh from a blocked import', () => {
+  assert.match(source, /NO NEW PRODUCTS — '\+Number\(cjSync\.refreshed\)\+' existing provider product records were refreshed/);
+  assert.match(source, /Number\(cjSync\.imported\|\|0\)>0\?'REAL PRODUCT DRAFTS IMPORTED'/);
+});
