@@ -21,8 +21,8 @@ AS $function$
       EXISTS (
         SELECT 1
         FROM pg_catalog.unnest(COALESCE(p.proconfig, ARRAY[]::text[])) AS cfg(setting)
-        WHERE setting ILIKE 'search_path=%'
-      ) AS fixed_search_path
+        WHERE setting = 'search_path=pg_catalog'
+      ) AS safe_search_path
     FROM pg_catalog.pg_proc p
     JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
     CROSS JOIN role_ids
@@ -49,8 +49,8 @@ AS $function$
     'checked_at', pg_catalog.now(),
     'security_definer_count', (SELECT pg_catalog.count(*) FROM functions),
     'browser_role_executable_count', (SELECT pg_catalog.count(*) FROM exposed),
-    'executable_without_fixed_search_path',
-      (SELECT pg_catalog.count(*) FROM exposed WHERE NOT fixed_search_path),
+    'executable_without_safe_search_path',
+      (SELECT pg_catalog.count(*) FROM exposed WHERE NOT safe_search_path),
     'exposed_security_definer_functions',
       COALESCE((
         SELECT pg_catalog.jsonb_agg(
@@ -59,7 +59,7 @@ AS $function$
             'public_execute', public_execute,
             'anon_execute', anon_execute,
             'authenticated_execute', authenticated_execute,
-            'fixed_search_path', fixed_search_path
+            'safe_search_path', safe_search_path
           ) ORDER BY function_name
         )
         FROM exposed
