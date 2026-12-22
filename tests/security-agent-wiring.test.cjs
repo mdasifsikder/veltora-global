@@ -18,6 +18,8 @@ test('worker runs only the read-only allowlisted passive audit for Security Agen
   assert.match(route, /const audit=await runPassiveSecurityAudit\(\)/);
   assert.match(route, /db\.rpc\('security_rls_inventory'\)/);
   assert.match(route, /db\.rpc\('security_storage_inventory'\)/);
+  assert.match(route, /db\.rpc\('security_function_inventory'\)/);
+  assert.match(route, /security_definer_function_public_execute_without_fixed_search_path/);
   assert.match(route, /getAdminSessionSecurityMetadata\(\)/);
   assert.match(route, /storage_objects_public_access_without_rls/);
   assert.match(route, /admin_session_no_server_side_revocation/);
