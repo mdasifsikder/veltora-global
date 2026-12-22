@@ -20,7 +20,7 @@ AS $function$
       COALESCE(acl.authenticated_execute, false) AS authenticated_execute,
       EXISTS (
         SELECT 1
-        FROM pg_catalog.unnest(COALESCE(p.proconfig, ARRAY[]::text[])) AS setting
+        FROM pg_catalog.unnest(COALESCE(p.proconfig, ARRAY[]::text[])) AS cfg(setting)
         WHERE setting ILIKE 'search_path=%'
       ) AS fixed_search_path
     FROM pg_catalog.pg_proc p
