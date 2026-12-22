@@ -1,6 +1,9 @@
 name: Veltora Safe Production API Smoke Tests
 
 on:
+  push:
+    branches:
+      - main
   schedule:
     - cron: '41 4 * * *'
   workflow_dispatch:
