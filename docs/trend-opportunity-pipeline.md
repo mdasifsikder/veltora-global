@@ -1,6 +1,6 @@
 # Evidence-backed trend opportunity pipeline
 
-The Marketing Growth Agent runs a bounded daily trend collection using Google's public Trending Now RSS feed for US, GB, DE, FR, JP, IN, CA and AU. This is a free, public feed; it supplies a small country-specific snapshot, approximate traffic buckets and optional related news links. Traffic buckets are not exact search volumes, sales or purchase intent.
+The Marketing Growth Agent runs a bounded daily trend collection using Google's public Trending Now RSS feed for US, GB, DE, FR, JP, IN, BD, AE, SG, CA and AU. This is a free, public feed; it supplies a small country-specific snapshot, approximate traffic buckets and optional related news links. Traffic buckets are not exact search volumes, sales or purchase intent.
 
 ## Runtime flow
 
