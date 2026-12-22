@@ -27,6 +27,7 @@ test('worker runs only the read-only allowlisted passive audit for Security Agen
   assert.match(route, /Database inspection is limited to public-schema table RLS.*ACL metadata/);
   assert.match(route, /Admin authentication was reviewed as code-owned session-design metadata only/);
   assert.match(route, /Storage inspection is limited to bucket settings and storage\.objects RLS\/ACL/);
+  assert.match(route, /SECURITY DEFINER inspection is limited to public-schema function names, execution grants and fixed search_path metadata/);
   assert.match(route, /Source-code vulnerability scanning, active penetration testing and third-party systems were not tested/);
   assert.match(route, /No remediation, blocking, account changes, visitor-data access or secret operations were performed/);
   assert.match(route, /This is a bounded passive baseline, not a penetration test/);
