@@ -16,7 +16,7 @@ test('security inventory is read-only and restricted to the service role', () =>
   assert.doesNotMatch(migration, /INSERT INTO|UPDATE public\.(products|customers|orders)|DELETE FROM/i);
 });
 
-const functionMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261222083500_security_definer_function_metadata_inventory.sql'), 'utf8');
+const functionMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261222123544_security_definer_function_metadata_inventory.sql'), 'utf8');
 
 test('SECURITY DEFINER inventory is metadata-only and service-role-only', () => {
   assert.match(functionMigration, /CREATE OR REPLACE FUNCTION public\.security_function_inventory\(\)/);
