@@ -870,7 +870,7 @@ export async function POST(req){
     agent='affiliate-auditor';
     const [productResult,networkResult,partnerResult,markets]=await Promise.all([
      db.from('products').select('id,title,description,category,image_url,affiliate_url,affiliate_network,partner_name,disclosure,link_verified_at,is_published').limit(2000),
-     db.from('affiliate_network_accounts').select('network_key,status,enabled'),
+     db.from('affiliate_network_accounts').select('id,network_key,status,enabled'),
      db.from('affiliate_partners').select('name,source_type,network_account_id,active,program_status'),
      fetchAllRows((from,to)=>db.from('product_market_availability').select('product_id,country_code,availability_status,merchant_destination_url,evidence_url,evidence_type,delivery_note,verified_at,expires_at').range(from,to),{pageSize:1000,maxRows:50000})
     ]);

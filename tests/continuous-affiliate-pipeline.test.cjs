@@ -45,3 +45,11 @@ test('market research builds official CJ publisher signup URLs from verified adv
   assert.match(source, /buildCjPublisherSignupUrl\(item\.advertiser_id\)/);
   assert.match(source, /isOfficialCjPublisherSignupUrl\(item\.program_url,item\.advertiser_id\)/);
 });
+
+test('affiliate auditor loads affiliate network account IDs for the shared advertiser approval gate', () => {
+  const start = source.indexOf("}else if(agentId==='affiliate-auditor'){");
+  const end = source.indexOf("}else if(agentId==='catalog-manager'){", start);
+  assert.ok(start >= 0 && end > start, 'affiliate auditor branch should exist');
+  const branch = source.slice(start, end);
+  assert.match(branch, /from\('affiliate_network_accounts'\)\.select\('id,network_key,status,enabled'\)/);
+});
