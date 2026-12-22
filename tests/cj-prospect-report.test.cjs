@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildCjProspectSummary, isOfficialCjPublisherSignupUrl } = require('../lib/cj-prospect-report.cjs');
+const { buildCjProspectSummary, isOfficialCjPublisherSignupUrl, buildCjPublisherSignupUrl } = require('../lib/cj-prospect-report.cjs');
 
 test('CJ prospect report includes shortlist and clearly labels EPC limitations', () => {
   const report = buildCjProspectSummary({
@@ -64,4 +64,11 @@ test('CJ application proposals accept only official publisher signup URLs tied t
   assert.equal(isOfficialCjPublisherSignupUrl('http://signup.cj.com/member/signup/publisher/?cid=7951124', '7951124'), false);
   assert.equal(isOfficialCjPublisherSignupUrl('https://signup.cj.com.evil.example/member/signup/publisher/?cid=7951124', '7951124'), false);
   assert.equal(isOfficialCjPublisherSignupUrl('https://signup.cj.com/member/signup/publisher/?cid=7951124&next=https://evil.example', '7951124'), false);
+});
+
+
+test('CJ advertiser IDs are converted only into exact official publisher signup URLs', () => {
+  assert.equal(buildCjPublisherSignupUrl('7951124'), 'https://signup.cj.com/member/signup/publisher/?cid=7951124');
+  assert.equal(buildCjPublisherSignupUrl('not-an-id'), '');
+  assert.equal(buildCjPublisherSignupUrl(''), '');
 });
