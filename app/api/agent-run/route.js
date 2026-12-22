@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { adminCookieName, verifyAdminSession, adminDb, safeEqual, getAdminSessionSecurityMetadata } from '../../../lib/server-admin';
 import { discoverCjAdvertiserProspects, listCjAdvertiserProspects } from '../../../lib/server-cj-prospects';
-import { buildCjProspectSummary, isOfficialCjPublisherSignupUrl } from '../../../lib/cj-prospect-report.cjs';
+import { buildCjProspectSummary, isOfficialCjPublisherSignupUrl, buildCjPublisherSignupUrl } from '../../../lib/cj-prospect-report.cjs';
 import optionalProviderTask from '../../../lib/optional-provider-task.cjs';
 const { runOptionalProviderTask } = optionalProviderTask;
 import { syncCjCommissions } from '../../../lib/server-cj-commissions';
@@ -680,7 +680,8 @@ export async function POST(req){
       .select('requested_payload').eq('action_type','cj_advertiser_application')
       .in('status',['pending','approved','rejected']).range(from,to),{pageSize:1000,maxRows:50000});
      const candidates=buildCjApplicationCandidates(
-      cjProspectSnapshot.prospects.filter(item=>isOfficialCjPublisherSignupUrl(item.program_url,item.advertiser_id)),
+      cjProspectSnapshot.prospects.map(item=>({...item,program_url:buildCjPublisherSignupUrl(item.advertiser_id)}))
+       .filter(item=>isOfficialCjPublisherSignupUrl(item.program_url,item.advertiser_id)),
       priorApprovalRequests,isOfficialCjPublisherSignupUrl,5
      );
      if(candidates.length){
