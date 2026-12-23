@@ -138,13 +138,14 @@ export async function POST(req) {
       return NextResponse.json({ error: 'CJ product search is temporarily unavailable.' }, { status: 503 });
     }
 
-    const terms = term.toLocaleLowerCase().split(/\s+/).filter(Boolean);
-    const byId = new Map(advertisers.map(item => [item.id, item]));
+    const byId = new Map(rankedAdvertisers.map(item => [item.id, item]));
     const products = payload.data.products.resultList.flatMap(item => {
       const advertiser = byId.get(String(item.advertiserId || ''));
       const title = String(item.title || '').trim();
       const description = String(item.description || '').trim();
-      if (!advertiser || !title || (terms.length && !terms.every(word => (title + ' ' + description + ' ' + advertiser.name + ' ' + advertiser.category).toLocaleLowerCase().includes(word))) || (category !== 'All' && !categoryMatches(advertiser.category, category))) return [];
+      const searchableText = (title + ' ' + description + ' ' + advertiser?.name + ' ' + advertiser?.category).normalize('NFKC').toLocaleLowerCase();
+      // A buyer phrase is a relevance hint, not an AND gate.
+      if (!advertiser || !title || (searchTokens.length && !searchTokens.some(word => searchableText.includes(word))) || (category !== 'All' && !categoryMatches(advertiser.category, category))) return [];
       const clickUrl = httpsUrl(item?.linkCode?.clickUrl);
       if (!clickUrl) return [];
       const amount = Number(item?.price?.amount);
