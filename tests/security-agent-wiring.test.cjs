@@ -5,9 +5,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const route = fs.readFileSync(path.join(__dirname, '..', 'app', 'api', 'agent-run', 'route.js'), 'utf8');
+const events = fs.readFileSync(path.join(__dirname, '..', 'lib', 'agent-event-catalog.cjs'), 'utf8');
 
 test('security auditor has a daily gated passive baseline job', () => {
-  assert.match(route, /id:'security-auditor',title:'Daily Veltora Passive Security Baseline'/);
+  assert.match(events, /security-auditor.*Daily Veltora Passive Security Baseline/);
   assert.match(route, /shouldAutoScheduleAgent\(job\)/);
   assert.match(route, /if\(!control\?\.enabled\|\|control\.integration_status!=='ready'\)continue/);
   assert.match(route, /'security-auditor'\]\)/);
