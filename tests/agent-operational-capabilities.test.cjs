@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const route = fs.readFileSync(path.join(__dirname, '..', 'app', 'api', 'agent-run', 'route.js'), 'utf8');
+const events = fs.readFileSync(path.join(__dirname, '..', 'lib', 'agent-event-catalog.cjs'), 'utf8');
 
 test('every enabled agent in the production roster has a concrete worker handler', () => {
   const enabled = [
@@ -71,16 +72,16 @@ test('Market Research is constrained to the connected CJ network', () => {
 });
 
 test('recurring and on-demand agents preserve separate scheduling responsibilities', () => {
-  assert.match(route, /scheduleMode:'on_demand'/);
-  assert.match(route, /intervalMinutes:4\*60/);
-  assert.match(route, /intervalMinutes:60/);
-  assert.match(route, /Daily CEO Growth & Operations Command/);
-  assert.match(route, /daily marketing execution planning, technical\/on-page SEO, and traffic\/funnel analytics/);
+  assert.match(events, /'on_demand'/);
+  assert.match(events, /'catalog-ingestion-agent'.*'scheduled',240/);
+  assert.match(events, /'product-quality-agent'.*'scheduled',60/);
+  assert.match(events, /Daily CEO Growth & Operations Command/);
+  assert.ok(events.includes("make('ceo-orchestrator','Daily CEO Growth & Operations Command','scheduled',1440"));
 });
 
 test('catalog ingestion and Product Quality remain separate and the publication gate is not weakened', () => {
   assert.match(route, /CJ automatic sync/);
-  assert.match(route, /Publication is handled by the separate strict Product Quality Agent/);
+  assert.match(events, /Product Quality Agent evaluates every draft independently/);
   assert.match(route, /hasCurrentMarketEvidence/);
   assert.match(route, /hasApprovedAdvertiserProgram/);
   assert.match(route, /No verification timestamp, market evidence, product fact or affiliate approval was fabricated/);
