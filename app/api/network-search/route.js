@@ -167,6 +167,17 @@ export async function POST(req) {
         purchase_enabled: false,
         affiliate_url: clickUrl
       }];
+    }).sort((a, b) => {
+      const relevance = product => {
+        const titleText = product.title.normalize('NFKC').toLocaleLowerCase();
+        const descriptionText = String(product.description || '').normalize('NFKC').toLocaleLowerCase();
+        const partnerText = (product.partner_name + ' ' + product.category).normalize('NFKC').toLocaleLowerCase();
+        const phrase = term.normalize('NFKC').toLocaleLowerCase();
+        return (phrase && titleText.includes(phrase) ? 12 : 0)
+          + searchTokens.reduce((score, word) => score
+            + (titleText.includes(word) ? 5 : descriptionText.includes(word) ? 2 : partnerText.includes(word) ? 1 : 0), 0);
+      };
+      return relevance(b) - relevance(a) || a.title.localeCompare(b.title);
     }).slice(0, 20);
 
     return NextResponse.json({
