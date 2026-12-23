@@ -14,6 +14,8 @@ import agentReadinessReport from '../../../lib/agent-readiness-report.cjs';
 const { buildAgentReadinessReport } = agentReadinessReport;
 import agentSchedulePolicy from '../../../lib/agent-schedule-policy.cjs';
 const { shouldAutoScheduleAgent, getAgentScheduleIntervalMinutes } = agentSchedulePolicy;
+import agentEventCatalog from '../../../lib/agent-event-catalog.cjs';
+const { AGENT_EVENTS, buildAgentEventCommand } = agentEventCatalog;
 import paginatedFetch from '../../../lib/paginated-fetch.cjs';
 const { fetchAllRows } = paginatedFetch;
 import geminiRouting from '../../../lib/gemini-model.cjs';
@@ -603,21 +605,7 @@ export async function POST(req){
   // Recurring queue: only agents with a genuine recurring responsibility are auto-enqueued.
   // On-demand specialists are activated by CEO delegation or an Admin-created task.
   // The worker only executes capabilities implemented below; external account actions remain gated.
-  const dailyJobs=[
-   {id:'market-research',intervalMinutes:7*24*60,title:'Weekly Partner & Network Readiness Review',command:'Affiliate partner recruitment planner: review global network account statuses, new advertiser prospects from all available markets, partner readiness and catalog opportunities. Prepare factual next-step recommendations and outreach drafts. Do not contact brands or submit applications.'},
-   {id:'catalog-ingestion-agent',intervalMinutes:4*60,title:'Recurring Affiliate Network Product Ingestion',command:'Run the real provider catalog ingestion workflow: verify saved network connections, scan all available pages from approved and joined advertiser programs, refresh existing products and import newly available products only with provider-issued tracking links, deduplicate by provider identity, save source evidence and images, and create drafts. Report exact provider errors and missing owner-only credentials. Publication is handled by the separate strict Product Quality Agent.'},
-   {id:'product-research',intervalMinutes:24*60,title:'Daily Global Affiliate Advertiser Discovery',command:'Discover new non-joined advertiser prospects across the connected CJ catalogue daily. Save only source-confirmed advertiser records and official application URLs as research prospects. Refresh changed relationships, identify genuinely new categories and partner opportunities from verified advertiser metadata, and report exact blockers. Do not import non-joined products, infer approval, or publish anything.'},
-   {id:'seo-agent',title:'Daily SEO Catalog Audit',command:'SEO audit: review published product metadata, descriptions, images and affiliate destination readiness. Provide actionable recommendations; do not change records.'},
-   {id:'content-agent',scheduleMode:'on_demand',title:'On-demand Product Content Draft Review',command:'Content draft: create factual product content drafts from published products with HTTPS affiliate links. Draft only; do not publish.'},
-   {id:'marketing-agent',title:'Daily Organic Marketing Growth Review',command:'International daily growth review: prepare global and country-specific SEO, localization and organic campaign drafts from verified published product facts and measured clicks. Use country-specific shipping/availability only when a provider or merchant source verifies it; otherwise label the market UNVERIFIED and do not claim the product ships there. Do not publish or spend money.'},
-   {id:'consumer-psychology-agent',scheduleMode:'on_demand',title:'On-demand Ethical Consumer Psychology & Platform Creative Review',command:'Consumer psychology and platform marketing review: analyze verified published product facts and measured click data; distinguish observed evidence from audience hypotheses; create ethical, platform-specific draft strategies for Facebook, Instagram, TikTok, YouTube Shorts, Pinterest and Google Search. Focus on clarity, trust, comparison and user needs. Never profile sensitive traits, exploit vulnerabilities, fabricate social proof or use deceptive urgency. Draft only; do not publish, message users or spend money.'},
-   {id:'product-quality-agent',intervalMinutes:60,title:'Continuous Product Quality & Publication Gate',command:'Recheck every product, including already published products, against all server-side publication requirements. Publish newly eligible products automatically. Immediately unpublish products whose network approval, provider-issued tracking link, product facts, disclosure or current country-specific merchant evidence has expired or failed. Never invent or infer evidence. Keep blocked products outside the live catalog and report exact blockers.'},
-   {id:'security-auditor',title:'Daily Veltora Passive Security Baseline',command:'Run the fixed-origin, read-only passive security baseline against Veltora public routes. Do not run active exploit probes, access private records, or change security settings.'},
-   {id:'affiliate-auditor',title:'Daily Affiliate Destination Audit',command:'Affiliate link audit: inspect product affiliate destinations and identify missing or invalid HTTPS links. Read-only; do not alter product records.'},
-   {id:'catalog-manager',scheduleMode:'on_demand',title:'On-demand Catalog Integrity Report',command:'Catalog report: review product inventory, published and draft status, and catalog completeness. Read-only; do not alter records.'},
-   {id:'analytics-agent',title:'Daily Affiliate Analytics & Commission Sync',command:'Sync the latest CJ publisher commission transactions through the official Commission Detail API, preserve pending/approved/rejected statuses and corrections, then report tracked clicks and commission totals. Never treat pending transactions as withdrawable income.'},
-   {id:'ceo-orchestrator',title:'Daily CEO Growth & Operations Command',command:'CEO growth and operations review: inspect product catalog, partner approvals, marketing performance, SEO, organic traffic, clicks, conversions, funnel drop-offs, queued tasks and blockers. Diagnose why visitors do not arrive, why visitors do not click, and why clicks do not convert using measured evidence. Delegate product and affiliate checks, daily marketing execution planning, technical/on-page SEO, and traffic/funnel analytics to the relevant specialists. Prioritize safe no-cost actions, track each handoff to completion, and report blockers. Do not publish, spend money, contact advertisers or change approval relationships.'}
-  ];
+  const dailyJobs=AGENT_EVENTS;
   for(const job of dailyJobs){
    if(!shouldAutoScheduleAgent(job))continue;
    const control=settings.get(job.id);
@@ -629,7 +617,7 @@ export async function POST(req){
    if(recentError)throw recentError;
    if(recent?.length)continue;
    const {error:insertError}=await db.from('ai_tasks').insert({
-    title:job.title,command:job.command,agent_name:job.id,status:'queued'
+    title:job.title,command:buildAgentEventCommand(job)+'\n\nOriginal task: '+String(job.command||''),agent_name:job.id,status:'queued'
    });
    if(insertError)throw insertError;
   }
