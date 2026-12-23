@@ -165,7 +165,7 @@ export async function POST(req) {
         network_price: Number.isFinite(amount) && amount > 0 && /^[A-Z]{3}$/.test(currency) ? amount : null,
         network_currency: Number.isFinite(amount) && amount > 0 && /^[A-Z]{3}$/.test(currency) ? currency : null,
         purchase_enabled: false,
-        affiliate_url: clickUrl
+        tracking_link_available: true
       }];
     }).sort((a, b) => {
       const relevance = product => {
