@@ -116,7 +116,7 @@ export async function POST(req) {
       return NextResponse.json({ products: [], networks: [{ network: 'CJ Affiliate', status }], market_code: market, message });
     }
 
-    const searchTokens = term.normalize('NFKC').toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+    const searchTokens = term.normalize('NFKC').toLocaleLowerCase().split(/\s+/).filter(Boolean);
     const advertiserRelevance = advertiser => {
       const text = (advertiser.name + ' ' + advertiser.category).normalize('NFKC').toLocaleLowerCase();
       return searchTokens.reduce((score, word) => score + (text.includes(word) ? 2 : 0), 0);
