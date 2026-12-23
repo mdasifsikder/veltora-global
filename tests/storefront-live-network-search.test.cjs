@@ -35,3 +35,11 @@ test('network search never enables checkout for unverified country candidates', 
   assert.match(networkSearch, /purchase_enabled: false/);
   assert.match(networkSearch, /const clickUrl = httpsUrl\(item\?\.linkCode\?\.clickUrl\)/);
 });
+
+
+test('CJ advertiser discovery is narrowed by the buyer product query and cached per query', () => {
+  assert.match(networkSearch, /function buildAdvertiserLookupKeywords\\(term\\)/);
+  assert.match(networkSearch, /lookupUrl\\.searchParams\\.set\\('keywords', keywords\\)/);
+  assert.match(networkSearch, /getJoinedActiveAdvertisers\\(cid, token, term\\)/);
+  assert.match(networkSearch, /const cacheKey = cid \\+ ':' \\+ \\(keywords \\|\\| 'all'\\)/);
+});
