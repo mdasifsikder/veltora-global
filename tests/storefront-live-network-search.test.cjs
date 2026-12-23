@@ -62,3 +62,9 @@ test('an empty keyword lookup is not misreported as zero joined programmes', () 
   assert.ok(networkSearch.includes("const status = term ? 'no_matching_joined_active_advertisers' : 'no_joined_active_advertisers'"));
   assert.ok(networkSearch.includes('No joined and active CJ advertiser programme matched this product search.'));
 });
+
+test('indexed search results are scoped to the selected market and query', () => {
+  assert.ok(storefront.includes("serverSearchTerm===marketCountry+'|'+query.trim()"));
+  assert.ok(storefront.includes("setServerSearchTerm(marketCountry+'|'+term)"));
+  assert.ok(storefront.includes("serverSearchTerm!==marketCountry+'|'+term"));
+});
