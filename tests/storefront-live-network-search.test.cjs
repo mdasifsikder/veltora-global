@@ -26,7 +26,7 @@ test('category-only discovery is supported without inventing product matches', (
 
 test('joined and active advertiser eligibility is cached briefly and concurrent lookups are deduplicated', () => {
   assert.match(networkSearch, /ADVERTISER_CACHE_TTL_MS = 5 \* 60 \* 1000/);
-  assert.match(networkSearch, /advertiserInFlight\.has\(cid\)/);
+  assert.match(networkSearch, /advertiserInFlight\.has\(cacheKey\)/);
   assert.match(networkSearch, /item\.relationship === 'joined' && item\.status === 'active'/);
 });
 
@@ -34,4 +34,18 @@ test('network search never enables checkout for unverified country candidates', 
   assert.match(networkSearch, /market_status: 'unverified'/);
   assert.match(networkSearch, /purchase_enabled: false/);
   assert.match(networkSearch, /const clickUrl = httpsUrl\(item\?\.linkCode\?\.clickUrl\)/);
+});
+
+
+test('CJ advertiser discovery is narrowed by the buyer product query and cached per query', () => {
+  assert.ok(networkSearch.includes('function buildAdvertiserLookupKeywords(term)'));
+  assert.ok(networkSearch.includes("lookupUrl.searchParams.set('keywords', keywords)"));
+  assert.ok(networkSearch.includes('getJoinedActiveAdvertisers(cid, token, term)'));
+  assert.ok(networkSearch.includes("const cacheKey = cid + ':' + (keywords || 'all')"));
+});
+
+
+test('an empty keyword-filtered lookup is not misreported as zero joined programmes', () => {
+  assert.ok(networkSearch.includes("const status = term ? 'no_matching_joined_active_advertisers' : 'no_joined_active_advertisers'"));
+  assert.ok(networkSearch.includes('No joined and active CJ advertiser programme matched this product search.'));
 });

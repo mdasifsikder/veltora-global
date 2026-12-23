@@ -10,16 +10,28 @@ const advertiserCache = new Map();
 const advertiserInFlight = new Map();
 const ADVERTISER_CACHE_TTL_MS = 5 * 60 * 1000;
 
-async function getJoinedActiveAdvertisers(cid, token) {
-  const cached = advertiserCache.get(cid);
+function buildAdvertiserLookupKeywords(term) {
+  const tokens = String(term || '').normalize('NFKC').toLowerCase().split(/\s+/)
+    .map(token => token.replace(/[^\p{L}\p{N}-]/gu, ''))
+    .filter(token => token.length >= 2).slice(0, 5);
+  // CJ defaults to OR matching; prefix each token with + so a product search
+  // narrows advertiser lookup to programmes whose catalogue text contains all terms.
+  return tokens.map(token => '+' + token).join(' ');
+}
+
+async function getJoinedActiveAdvertisers(cid, token, term) {
+  const keywords = buildAdvertiserLookupKeywords(term);
+  const cacheKey = cid + ':' + (keywords || 'all');
+  const cached = advertiserCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.advertisers;
-  if (advertiserInFlight.has(cid)) return advertiserInFlight.get(cid);
+  if (advertiserInFlight.has(cacheKey)) return advertiserInFlight.get(cacheKey);
   const pending = (async () => {
     const lookupUrl = new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
     lookupUrl.searchParams.set('requestor-cid', cid);
     lookupUrl.searchParams.set('advertiser-ids', 'joined');
     lookupUrl.searchParams.set('page-number', '1');
     lookupUrl.searchParams.set('records-per-page', '100');
+    if (keywords) lookupUrl.searchParams.set('keywords', keywords);
     const lookup = await fetch(lookupUrl, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/xml' }, signal: AbortSignal.timeout(4500), cache: 'no-store' });
     const xml = await lookup.text();
     if (!lookup.ok) throw new Error('CJ advertiser eligibility could not be verified right now.');
@@ -28,11 +40,11 @@ async function getJoinedActiveAdvertisers(cid, token) {
       const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
       return { id: xmlValue(block, 'advertiser-id'), name: xmlValue(block, 'advertiser-name'), status: xmlValue(block, 'account-status').toLowerCase(), relationship: xmlValue(block, 'relationship-status').toLowerCase(), category: xmlValue(categoryBlock, 'child') || xmlValue(categoryBlock, 'parent') || 'Other' };
     }).filter(item => /^\d+$/.test(item.id) && item.relationship === 'joined' && item.status === 'active');
-    advertiserCache.set(cid, { advertisers, expiresAt: Date.now() + ADVERTISER_CACHE_TTL_MS });
+    advertiserCache.set(cacheKey, { advertisers, expiresAt: Date.now() + ADVERTISER_CACHE_TTL_MS });
     return advertisers;
   })();
-  advertiserInFlight.set(cid, pending);
-  try { return await pending; } finally { advertiserInFlight.delete(cid); }
+  advertiserInFlight.set(cacheKey, pending);
+  try { return await pending; } finally { advertiserInFlight.delete(cacheKey); }
 }
 
 export const runtime = 'nodejs';
@@ -94,10 +106,14 @@ export async function POST(req) {
       });
     }
 
-    const advertisers = await getJoinedActiveAdvertisers(cid, token);
+    const advertisers = await getJoinedActiveAdvertisers(cid, token, term);
 
     if (!advertisers.length) {
-      return NextResponse.json({ products: [], networks: [{ network: 'CJ Affiliate', status: 'no_joined_active_advertisers' }], message: 'CJ reports no joined and active advertiser programmes. No products can be offered.' });
+      const status = term ? 'no_matching_joined_active_advertisers' : 'no_joined_active_advertisers';
+      const message = term
+        ? 'No joined and active CJ advertiser programme matched this product search. Try a broader product term or another category.'
+        : 'CJ reports no joined and active advertiser programmes. No products can be offered.';
+      return NextResponse.json({ products: [], networks: [{ network: 'CJ Affiliate', status }], market_code: market, message });
     }
 
     const partnerIds = advertisers.slice(0, 20).map(item => '"' + item.id + '"').join(', ');
