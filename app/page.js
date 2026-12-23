@@ -96,17 +96,17 @@ export default function Storefront(){
   })];
  },[products,networkProducts,verifiedCategories]);
  const partnerOptions=useMemo(()=>['All',...Array.from(new Set(products.map(p=>p.partner_name).filter(Boolean))).sort((a,b)=>a.localeCompare(b))],[products]);
- const filtered=useMemo(()=>{const q=normalizeSearch(query);const source=q.length>=2&&serverSearchTerm===query.trim()&&Array.isArray(serverSearchResults)?serverSearchResults:products;const rows=source.filter(p=>categoryMatches(p.category,category)&&(partnerFilter==='All'||p.partner_name===partnerFilter)&&(!q||(q.length>=2&&serverSearchTerm===query.trim()&&Array.isArray(serverSearchResults))||[p.title,p.description,p.category,p.partner_name].some(v=>normalizeSearch(v).includes(q))));return rows.sort((a,b)=>sortBy==='az'?String(a.title||'').localeCompare(String(b.title||'')):new Date(b.created_at||0)-new Date(a.created_at||0));},[products,serverSearchResults,serverSearchTerm,category,partnerFilter,query,sortBy]);
+ const filtered=useMemo(()=>{const q=normalizeSearch(query);const source=q.length>=2&&serverSearchTerm===marketCountry+'|'+query.trim()&&Array.isArray(serverSearchResults)?serverSearchResults:products;const rows=source.filter(p=>categoryMatches(p.category,category)&&(partnerFilter==='All'||p.partner_name===partnerFilter)&&(!q||(q.length>=2&&serverSearchTerm===marketCountry+'|'+query.trim()&&Array.isArray(serverSearchResults))||[p.title,p.description,p.category,p.partner_name].some(v=>normalizeSearch(v).includes(q))));return rows.sort((a,b)=>sortBy==='az'?String(a.title||'').localeCompare(String(b.title||'')):new Date(b.created_at||0)-new Date(a.created_at||0));},[products,serverSearchResults,serverSearchTerm,category,partnerFilter,query,sortBy,marketCountry]);
  const visibleProducts=useMemo(()=>filtered.slice(0,visibleCount),[filtered,visibleCount]);
  useEffect(()=>{setVisibleCount(24);},[query,category,partnerFilter,sortBy,marketCountry]);
  useEffect(()=>{
   const term=query.trim();
   if(!marketResolved||loading||!marketCountry||term.length<2){
-   if(term.length<2||(filtered.length>0&&serverSearchTerm!==term)){setServerSearchResults(null);setServerSearchTerm('');}
+   if(term.length<2||(filtered.length>0&&serverSearchTerm!==marketCountry+'|'+term)){setServerSearchResults(null);setServerSearchTerm('');}
    setServerSearchLoading(false);
    return;
   }
-  if(serverSearchTerm===term){setServerSearchLoading(false);return;}
+  if(serverSearchTerm===marketCountry+'|'+term){setServerSearchLoading(false);return;}
   const controller=new AbortController();
   setServerSearchLoading(true);
   const debounce=setTimeout(async()=>{
@@ -114,20 +114,21 @@ export default function Storefront(){
     const response=await fetch('/api/smart-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:term,market:marketCountry}),signal:controller.signal});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data.error||'Indexed catalog search is temporarily unavailable.');
-    if(!controller.signal.aborted){setServerSearchResults(Array.isArray(data.products)?data.products:[]);setServerSearchTerm(term);}
+    if(!controller.signal.aborted){setServerSearchResults(Array.isArray(data.products)?data.products:[]);setServerSearchTerm(marketCountry+'|'+term);}
    }catch{
-    if(!controller.signal.aborted){setServerSearchResults(null);setServerSearchTerm(term);}
+    if(!controller.signal.aborted){setServerSearchResults(null);setServerSearchTerm(marketCountry+'|'+term);}
    }finally{if(!controller.signal.aborted)setServerSearchLoading(false);}
   },180);
   return()=>{clearTimeout(debounce);controller.abort();};
  },[query,marketCountry,marketResolved,loading,filtered.length,serverSearchTerm,serverSearchResults]);
  useEffect(()=>{
   const term=query.trim();
-  if(!marketResolved||loading||!marketCountry||filtered.length>0||serverSearchLoading||(term.length>=2&&serverSearchTerm!==term)||(term.length<2&&category==='All')){
+  if(!marketResolved||loading||!marketCountry||filtered.length>0||serverSearchLoading||(term.length>=2&&serverSearchTerm!==marketCountry+'|'+term)||(term.length<2&&category==='All')){
    if(filtered.length>0||(term.length<2&&category==='All')){setNetworkProducts([]);setNetworkMessage('');setNetworkError('');}
    setNetworkLoading(false);
    return;
   }
+  setNetworkProducts([]);setNetworkMessage('');setNetworkError('');
   const controller=new AbortController();
   let timedOut=false;
   const debounce=setTimeout(async()=>{
