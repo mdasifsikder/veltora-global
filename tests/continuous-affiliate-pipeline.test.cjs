@@ -9,7 +9,7 @@ const events = fs.readFileSync(path.join(__dirname, '..', 'lib/agent-event-catal
 
 test('catalog ingestion and advertiser discovery run on separate recurring schedules', () => {
   assert.match(events, /catalog-ingestion-agent.*'scheduled',240/);
-  assert.match(events, /product-research.*'scheduled',24\\*60/);
+  assert.match(events, /make\\('product-research'.*'scheduled',1440/);
   assert.match(source, /NOT APPLICABLE — this agent discovers advertiser prospects/);
   assert.match(source, /Daily Global Affiliate Advertiser Discovery/);
   assert.match(source, /if\(agentId==='catalog-ingestion-agent'\)/);
