@@ -43,3 +43,9 @@ test('CJ advertiser discovery is narrowed by the buyer product query and cached 
   assert.ok(networkSearch.includes('getJoinedActiveAdvertisers(cid, token, term)'));
   assert.ok(networkSearch.includes("const cacheKey = cid + ':' + (keywords || 'all')"));
 });
+
+
+test('an empty keyword-filtered lookup is not misreported as zero joined programmes', () => {
+  assert.ok(networkSearch.includes("const status = term ? 'no_matching_joined_active_advertisers' : 'no_joined_active_advertisers'"));
+  assert.ok(networkSearch.includes('No joined and active CJ advertiser programme matched this product search.'));
+});
