@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const route = fs.readFileSync(path.join(__dirname, '..', 'app', 'api', 'agent-run', 'route.js'), 'utf8');
-const events = fs.readFileSync(path.join(__dirname, '..', 'lib', 'agent-event-catalog.cjs'), 'utf8');
+const { AGENT_EVENTS } = require('../lib/agent-event-catalog.cjs');
 
 test('every enabled agent in the production roster has a concrete worker handler', () => {
   const enabled = [
@@ -72,16 +72,16 @@ test('Market Research is constrained to the connected CJ network', () => {
 });
 
 test('recurring and on-demand agents preserve separate scheduling responsibilities', () => {
-  assert.match(events, /'on_demand'/);
-  assert.match(events, /'catalog-ingestion-agent'.*'scheduled',240/);
-  assert.match(events, /'product-quality-agent'.*'scheduled',60/);
-  assert.match(events, /Daily CEO Growth & Operations Command/);
+  assert.ok(AGENT_EVENTS.some((event) => event.scheduleMode === 'on_demand'));
+  assert.equal(AGENT_EVENTS.find((event) => event.id === 'catalog-ingestion-agent')?.intervalMinutes, 240);
+  assert.equal(AGENT_EVENTS.find((event) => event.id === 'product-quality-agent')?.intervalMinutes, 60);
+  assert.equal(AGENT_EVENTS.find((event) => event.id === 'ceo-orchestrator')?.title, 'Daily CEO Growth & Operations Command');
   assert.ok(events.includes("make('ceo-orchestrator','Daily CEO Growth & Operations Command','scheduled',1440"));
 });
 
 test('catalog ingestion and Product Quality remain separate and the publication gate is not weakened', () => {
   assert.match(route, /CJ automatic sync/);
-  assert.match(events, /Product Quality Agent evaluates every draft independently/);
+  assert.match(AGENT_EVENTS.find((event) => event.id === 'catalog-ingestion-agent')?.handoff || '', /Product Quality Agent/);
   assert.match(route, /hasCurrentMarketEvidence/);
   assert.match(route, /hasApprovedAdvertiserProgram/);
   assert.match(route, /No verification timestamp, market evidence, product fact or affiliate approval was fabricated/);
