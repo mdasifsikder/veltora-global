@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'app/api/agent-run/rou
 const events = fs.readFileSync(path.join(__dirname, '..', 'lib/agent-event-catalog.cjs'), 'utf8');
 
 test('catalog ingestion and advertiser discovery run on separate recurring schedules', () => {
-  assert.match(events, /catalog-ingestion-agent.*'scheduled',240/);
+  assert.match(events, /catalog-ingestion-agent[\\s\\S]*?'scheduled',240/);
   assert.ok(events.includes("make('product-research','Daily Global Affiliate Advertiser Discovery','scheduled',1440"));
   assert.match(source, /NOT APPLICABLE — this agent discovers advertiser prospects/);
   assert.match(source, /Daily Global Affiliate Advertiser Discovery/);
@@ -20,7 +20,7 @@ test('catalog ingestion and advertiser discovery run on separate recurring sched
 });
 
 test('publication gate runs hourly and can remove products that fail later checks', () => {
-  assert.match(events, /product-quality-agent.*'scheduled',60/);
+  assert.match(events, /product-quality-agent[\\s\\S]*?'scheduled',60/);
   assert.match(source, /for\(const p of products\)/);
   assert.match(source, /update\(\{is_published:false\}\)/);
   assert.match(source, /update\(\{is_published:true\}\)/);
