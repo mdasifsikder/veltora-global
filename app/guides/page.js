@@ -24,6 +24,12 @@ const guides = [
     summary: 'Simple steps for checking retailer websites, protecting account details and keeping a clear record of a purchase.',
     label: 'Shopping safety',
   },
+  {
+    slug: 'windows-software-checklist',
+    title: 'How to choose Windows utility software',
+    summary: 'Check compatibility, licences, privacy, updates and support before installing or paying for a Windows tool.',
+    label: 'Software buying',
+  },
 ];
 
 export default function GuidesPage() {
@@ -39,7 +45,7 @@ export default function GuidesPage() {
             These guides are general information—not a substitute for the seller’s current product details, policies or terms.
           </p>
         </header>
-        <section aria-label="Shopping guides" className="mt-10 grid gap-5 md:grid-cols-3">
+        <section aria-label="Shopping guides" className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
           {guides.map((guide) => (
             <article key={guide.slug} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">{guide.label}</p>

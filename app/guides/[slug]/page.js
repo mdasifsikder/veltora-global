@@ -82,6 +82,43 @@ const guides = {
       },
     ],
   },
+  'windows-software-checklist': {
+    title: 'How to choose Windows utility software',
+    description: 'A practical checklist for choosing Windows utility software: compatibility, licence terms, privacy, updates, support and safe installation.',
+    intro: 'A Windows utility can help with a specific task, but the product name alone does not tell you whether it is suitable for your computer. Before installing or purchasing software, confirm exactly what it does, which Windows versions it supports and what the licence includes. Use the publisher’s current documentation as the final source for technical and commercial details.',
+    sections: [
+      {
+        heading: '1. Start with the task you need to solve',
+        paragraphs: ['Describe the job before comparing tools. File organisation, PDF editing, screen recording, storage analysis and system maintenance are different tasks; a product designed for one should not be assumed to perform another.', 'Prefer software with a clearly explained feature set and documentation that matches your actual use case. Be cautious of broad promises such as making every computer faster or fixing every problem.'],
+        bullets: ['Write down the exact task and the result you expect.', 'Check the listed features against that task.', 'Look for screenshots, documentation or a trial when offered.', 'Avoid paying for overlapping features you will not use.'],
+      },
+      {
+        heading: '2. Confirm Windows and device compatibility',
+        paragraphs: ['Check the publisher’s system requirements before downloading. Windows version, 32-bit or 64-bit support, processor architecture, available storage and required permissions can affect whether an application installs and works correctly.', 'Do not assume that a Windows edition is compatible with macOS, or that a Windows product supports every Windows release. Check the exact edition and version shown on the seller’s current page.'],
+        bullets: ['Confirm supported Windows versions and system requirements.', 'Check whether the download is for Windows or a separate Mac edition.', 'Review processor, memory and storage requirements.', 'Check language, regional and administrator-permission requirements.'],
+      },
+      {
+        heading: '3. Understand the licence and renewal terms',
+        paragraphs: ['Software licences can differ significantly. A payment may cover one device, multiple devices, a fixed term or a recurring subscription. A free trial may have feature limits or convert to a paid plan, depending on the publisher’s terms.', 'Before paying, read the current licence, renewal, cancellation, refund and upgrade conditions. Do not rely on a price or licence description copied from an older comparison page.'],
+        bullets: ['Check whether the licence is perpetual or time-limited.', 'Confirm the number of devices and users covered.', 'Look for automatic renewal and cancellation rules.', 'Review trial limits, upgrade costs and refund conditions.'],
+      },
+      {
+        heading: '4. Review privacy and installation details',
+        paragraphs: ['Read the publisher’s privacy information to understand what data the application collects and whether processing happens locally or through an online service. Check whether the software needs access to files, network connections or other permissions that are not essential to your intended task.', 'Download installers only from the publisher or a clearly authorised seller. During installation, read each screen and decline optional bundled software or settings you do not want.'],
+        bullets: ['Read the privacy policy and data-handling explanation.', 'Check requested permissions against the software’s purpose.', 'Use the publisher’s official download or authorised seller link.', 'Review optional components before accepting installation.'],
+      },
+      {
+        heading: '5. Check updates, support and recovery options',
+        paragraphs: ['Useful software should explain how updates are delivered and where users can find release notes or support. For tools that modify files or system settings, understand how to undo changes and keep a separate backup of important data before using them.', 'Check whether help is available in a language and channel you can use. A clear support policy is more valuable than an unsupported promise of instant results.'],
+        bullets: ['Look for update history and a stated support channel.', 'Check the publisher’s help pages and documentation.', 'Back up important files before system or storage changes.', 'Understand how to uninstall the application and restore settings.'],
+      },
+      {
+        heading: '6. Make the final comparison',
+        paragraphs: ['Compare products using the same checklist: task fit, compatibility, licence, privacy, update policy and total cost. If an important detail is missing, verify it with the publisher before purchasing.', 'Veltora is a product discovery and referral website. Product details and purchase terms can change; the seller’s current listing and checkout are authoritative.'],
+        bullets: ['Choose the tool that best fits the task—not the longest feature list.', 'Compare the complete licence cost, including renewals.', 'Confirm the exact edition and download source.', 'Keep the receipt, licence details and support information.'],
+      },
+    ],
+  },
 };
 
 export async function generateMetadata({ params }) {
