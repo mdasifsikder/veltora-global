@@ -11,7 +11,7 @@ const advertiserInFlight = new Map();
 const ADVERTISER_CACHE_TTL_MS = 5 * 60 * 1000;
 
 function buildAdvertiserLookupKeywords(term) {
-  const tokens = String(term || '').normalize('NFKC').toLowerCase().split(/\\s+/)
+  const tokens = String(term || '').normalize('NFKC').toLowerCase().split(/\s+/)
     .map(token => token.replace(/[^\\p{L}\\p{N}-]/gu, ''))
     .filter(token => token.length >= 2).slice(0, 5);
   // CJ defaults to OR matching; prefix each token with + so a product search
