@@ -21,6 +21,7 @@ export default async function sitemap() {
     ["/guides/product-research", "monthly", 0.7],
     ["/guides/compare-sellers", "monthly", 0.7],
     ["/guides/shop-safely", "monthly", 0.7],
+    ["/guides/windows-software-checklist", "monthly", 0.7],
   ];
   const entries = staticRoutes.map(([path, changeFrequency, priority]) => ({
     url: base + path,
