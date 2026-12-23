@@ -76,7 +76,7 @@ test('recurring and on-demand agents preserve separate scheduling responsibiliti
   assert.match(events, /'catalog-ingestion-agent'.*'scheduled',240/);
   assert.match(events, /'product-quality-agent'.*'scheduled',60/);
   assert.match(events, /Daily CEO Growth & Operations Command/);
-  assert.match(events, /daily marketing execution planning, technical\/on-page SEO, and traffic\/funnel analytics/);
+  assert.match(events, /ceo-orchestrator.*'scheduled',1440/);
 });
 
 test('catalog ingestion and Product Quality remain separate and the publication gate is not weakened', () => {
