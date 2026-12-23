@@ -109,7 +109,11 @@ export async function POST(req) {
     const advertisers = await getJoinedActiveAdvertisers(cid, token, term);
 
     if (!advertisers.length) {
-      return NextResponse.json({ products: [], networks: [{ network: 'CJ Affiliate', status: 'no_joined_active_advertisers' }], message: 'CJ reports no joined and active advertiser programmes. No products can be offered.' });
+      const status = term ? 'no_matching_joined_active_advertisers' : 'no_joined_active_advertisers';
+      const message = term
+        ? 'No joined and active CJ advertiser programme matched this product search. Try a broader product term or another category.'
+        : 'CJ reports no joined and active advertiser programmes. No products can be offered.';
+      return NextResponse.json({ products: [], networks: [{ network: 'CJ Affiliate', status }], market_code: market, message });
     }
 
     const partnerIds = advertisers.slice(0, 20).map(item => '"' + item.id + '"').join(', ');
