@@ -34,7 +34,7 @@ async function getMarketProduct(id, countryCode) {
 
     const { data: product, error } = await db
       .from("products")
-      .select("id,title,description,category,image_url,partner_name,affiliate_network,is_published,affiliate_url,link_verified_at")
+      .select("id,title,description,category,image_url,partner_name,affiliate_network,is_published,affiliate_url,link_verified_at,supplier_price,currency")
       .eq("id", id)
       .eq("is_published", true)
       .maybeSingle();
@@ -101,7 +101,10 @@ export default async function ProductDetailPage({ params, searchParams }) {
   const product = marketCode ? await getMarketProduct(id, marketCode) : null;
   if (!product) notFound();
   const embedded = product.checkout_embed_enabled === true && /^https:\/\//i.test(product.checkout_url || "");
-  const price = formatPrice(product.market.local_price, product.market.currency);
+  const hasVerifiedLocalPrice = product.market.local_price != null && Number.isFinite(Number(product.market.local_price));
+  const price = hasVerifiedLocalPrice
+    ? formatPrice(product.market.local_price, product.market.currency)
+    : formatPrice(product.supplier_price, product.currency);
   return (
     <main className="min-h-screen bg-[#fafaf9] text-slate-900">
       <ProductAnalytics product={product} />
@@ -125,7 +128,10 @@ export default async function ProductDetailPage({ params, searchParams }) {
           <p className="mt-3 text-sm text-slate-500">Offered by {product.partner_name || "an independent partner seller"}</p>
           <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
             <p className="text-xs font-bold text-emerald-900">Availability evidence verified for {countryName(marketCode)}</p>
-            {price && <p className="mt-1 text-lg font-black text-emerald-950">{price}</p>}
+            {price && <>
+              <p className="mt-1 text-lg font-black text-emerald-950">{price}</p>
+              <p className="mt-1 text-xs leading-5 text-emerald-800">{hasVerifiedLocalPrice ? "Verified market price in the seller feed." : "Latest seller-feed listing price; the seller may change the final price, currency or taxes before checkout."}</p>
+            </>}
             {product.market.delivery_note && <p className="mt-1 text-xs leading-5 text-emerald-800">{product.market.delivery_note}</p>}
           </div>
           <p className="mt-6 whitespace-pre-line text-base leading-7 text-slate-600">{product.description || "Review the seller's listing for current product details."}</p>
