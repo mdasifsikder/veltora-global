@@ -49,6 +49,9 @@ test('CJ product search ranks joined advertisers and accepts partial phrase matc
   assert.ok(networkSearch.includes('const rankedAdvertisers = [...advertisers].sort'));
   assert.ok(networkSearch.includes('advertiserRelevance(b) - advertiserRelevance(a)'));
   assert.ok(networkSearch.includes('searchTokens.some(word => searchableText.includes(word))'));
+  assert.ok(networkSearch.includes('const relevance = product =>'));
+  assert.ok(networkSearch.includes('titleText.includes(phrase) ? 12 : 0'));
+  assert.ok(networkSearch.includes('return relevance(b) - relevance(a)'));
   assert.ok(!networkSearch.includes('terms.every(word =>'));
 });
 
