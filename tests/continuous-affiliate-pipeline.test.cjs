@@ -5,10 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'app/api/agent-run/route.js'), 'utf8');
+const events = fs.readFileSync(path.join(__dirname, '..', 'lib/agent-event-catalog.cjs'), 'utf8');
 
 test('catalog ingestion and advertiser discovery run on separate recurring schedules', () => {
-  assert.match(source, /id:'catalog-ingestion-agent',intervalMinutes:4\*60/);
-  assert.match(source, /id:'product-research',intervalMinutes:24\*60/);
+  assert.match(events, /catalog-ingestion-agent.*'scheduled',240/);
+  assert.match(events, /product-research.*'scheduled',1440/);
   assert.match(source, /NOT APPLICABLE — this agent discovers advertiser prospects/);
   assert.match(source, /Daily Global Affiliate Advertiser Discovery/);
   assert.match(source, /if\(agentId==='catalog-ingestion-agent'\)/);
@@ -19,7 +20,7 @@ test('catalog ingestion and advertiser discovery run on separate recurring sched
 });
 
 test('publication gate runs hourly and can remove products that fail later checks', () => {
-  assert.match(source, /id:'product-quality-agent',intervalMinutes:60/);
+  assert.match(events, /product-quality-agent.*'scheduled',60/);
   assert.match(source, /for\(const p of products\)/);
   assert.match(source, /update\(\{is_published:false\}\)/);
   assert.match(source, /update\(\{is_published:true\}\)/);
