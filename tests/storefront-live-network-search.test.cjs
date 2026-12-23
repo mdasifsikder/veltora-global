@@ -34,6 +34,8 @@ test('network search never enables checkout for unverified country candidates', 
   assert.match(networkSearch, /market_status: 'unverified'/);
   assert.match(networkSearch, /purchase_enabled: false/);
   assert.match(networkSearch, /const clickUrl = httpsUrl\(item\?\.linkCode\?\.clickUrl\)/);
+  assert.match(networkSearch, /tracking_link_available: true/);
+  assert.doesNotMatch(networkSearch, /affiliate_url: clickUrl/);
 });
 
 
