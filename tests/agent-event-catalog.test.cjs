@@ -34,7 +34,7 @@ test('event task commands persist a readable runbook and guardrails', () => {
   for (const expected of ['EVENT RUNBOOK', 'Trigger:', 'Cadence:', 'Inputs:', 'Expected outputs:', 'Success criteria:', 'Failure handling:', 'Safety gates:', 'Handoff:']) {
     assert.ok(command.includes(expected), 'runbook missing ' + expected);
   }
-  assert.match(command, /provider-issued tracking URLs/);
+  assert.match(command, /Never import from unapproved networks/);
   assert.match(command, /non-joined advertisers/);
 });
 
