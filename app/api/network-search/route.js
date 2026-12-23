@@ -14,9 +14,9 @@ function buildAdvertiserLookupKeywords(term) {
   const tokens = String(term || '').normalize('NFKC').toLowerCase().split(/\s+/)
     .map(token => token.replace(/[^\p{L}\p{N}-]/gu, ''))
     .filter(token => token.length >= 2).slice(0, 5);
-  // CJ defaults to OR matching; prefix each token with + so a product search
-  // narrows advertiser lookup to programmes whose catalogue text contains all terms.
-  return tokens.map(token => '+' + token).join(' ');
+  // Keep CJ's default OR matching: requiring every word hides valid catalogue
+  // matches when buyers use a broader, multi-word phrase.
+  return tokens.join(' ');
 }
 
 async function getJoinedActiveAdvertisers(cid, token, term) {
@@ -116,7 +116,17 @@ export async function POST(req) {
       return NextResponse.json({ products: [], networks: [{ network: 'CJ Affiliate', status }], market_code: market, message });
     }
 
-    const partnerIds = advertisers.slice(0, 20).map(item => '"' + item.id + '"').join(', ');
+    const searchTokens = term.normalize('NFKC').toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+    const advertiserRelevance = advertiser => {
+      const text = (advertiser.name + ' ' + advertiser.category).normalize('NFKC').toLocaleLowerCase();
+      return searchTokens.reduce((score, word) => score + (text.includes(word) ? 2 : 0), 0);
+    };
+    // CJ's product query accepts a bounded partner list. Rank relevant joined
+    // advertisers first rather than silently searching an arbitrary first 20.
+    const rankedAdvertisers = [...advertisers].sort((a, b) =>
+      advertiserRelevance(b) - advertiserRelevance(a) || a.name.localeCompare(b.name)
+    );
+    const partnerIds = rankedAdvertisers.slice(0, 20).map(item => '"' + item.id + '"').join(', ');
     const query = '{ products: products(companyId: "' + cid + '", partnerIds: [' + partnerIds + '], limit: 100) { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "' + pid + '") { clickUrl } ... on Shopping { imageLink } } } }';
     const response = await fetch('https://ads.api.cj.com/query', {
       method: 'POST',
