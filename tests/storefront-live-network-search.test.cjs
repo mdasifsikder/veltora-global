@@ -37,15 +37,23 @@ test('network search never enables checkout for unverified country candidates', 
 });
 
 
-test('CJ advertiser discovery is narrowed by the buyer product query and cached per query', () => {
+test('CJ advertiser discovery uses OR keywords and caches each buyer query', () => {
   assert.ok(networkSearch.includes('function buildAdvertiserLookupKeywords(term)'));
+  assert.ok(networkSearch.includes("return tokens.join(' ')"));
   assert.ok(networkSearch.includes("lookupUrl.searchParams.set('keywords', keywords)"));
   assert.ok(networkSearch.includes('getJoinedActiveAdvertisers(cid, token, term)'));
   assert.ok(networkSearch.includes("const cacheKey = cid + ':' + (keywords || 'all')"));
 });
 
+test('CJ product search ranks joined advertisers and accepts partial phrase matches', () => {
+  assert.ok(networkSearch.includes('const rankedAdvertisers = [...advertisers].sort'));
+  assert.ok(networkSearch.includes('advertiserRelevance(b) - advertiserRelevance(a)'));
+  assert.ok(networkSearch.includes('searchTokens.some(word => searchableText.includes(word))'));
+  assert.ok(!networkSearch.includes('terms.every(word =>'));
+});
 
-test('an empty keyword-filtered lookup is not misreported as zero joined programmes', () => {
+
+test('an empty keyword lookup is not misreported as zero joined programmes', () => {
   assert.ok(networkSearch.includes("const status = term ? 'no_matching_joined_active_advertisers' : 'no_joined_active_advertisers'"));
   assert.ok(networkSearch.includes('No joined and active CJ advertiser programme matched this product search.'));
 });
