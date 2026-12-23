@@ -11,7 +11,6 @@ test('catalog ingestion and advertiser discovery run on separate recurring sched
   assert.match(events, /catalog-ingestion-agent[\\s\\S]*?'scheduled',240/);
   assert.ok(events.includes("make('product-research','Daily Global Affiliate Advertiser Discovery','scheduled',1440"));
   assert.match(source, /NOT APPLICABLE — this agent discovers advertiser prospects/);
-  assert.match(source, /Daily Global Affiliate Advertiser Discovery/);
   assert.match(source, /if\(agentId==='catalog-ingestion-agent'\)/);
   assert.match(source, /if\(agentId==='product-research'\)/);
   assert.match(source, /cj_catalog_sync_state/);
