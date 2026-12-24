@@ -657,8 +657,10 @@ export async function POST(req){
     if(failed)throw failed.error;
     const products=productResult.data||[];
     const valid=products.filter(p=>/^https:\/\//i.test(String(p.affiliate_url||'')));
-    const googleReport=await getGoogleReadOnlyAnalytics();
-    const trendReport=await collectAndPersistTrendOpportunities(db);
+    let googleReport={status:'unavailable',missing:['Google read-only analytics could not be queried.'],errors:[]};
+    try{googleReport=await getGoogleReadOnlyAnalytics();}catch(error){googleReport={status:'error',missing:['Google read-only analytics request failed.'],errors:[String(error?.message||'Analytics unavailable.').slice(0,180)]};}
+    let trendReport={source:'Google Trends public RSS',trends_collected:0,exact_product_matches:0,feed_errors:['Trend research was unavailable in this run.']};
+    try{trendReport=await collectAndPersistTrendOpportunities(db);}catch(error){trendReport.feed_errors=[String(error?.message||'Trend research unavailable.').slice(0,180)];}
     const plan=buildTrafficGrowthPlan({
      products:valid,
      clicks7d:click7Result.count||0,
@@ -668,6 +670,14 @@ export async function POST(req){
      trendReport,
      siteUrl:process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app'
     });
+    const aiDraft=await generateConfiguredAiDraft(
+     'You are Veltora Global Traffic Growth Agent. Produce a practical, prioritized organic visitor acquisition plan. Use only the supplied facts. Never invent traffic, rankings, keyword volume, product facts, country eligibility, prices, sales or commissions. No paid spend, spam, scraping, unsolicited messages, fabricated backlinks or automatic publishing. Keep all external content as owner-review drafts.',
+     'Expand this deterministic evidence-based operating plan into actionable platform-native tasks and concise content drafts. Keep every metric definition and source limitation intact. Do not create products or claim worldwide availability.\n\n'+plan,
+     1600
+    );
+    const finalPlan=aiDraft.text
+     ?'TRAFFIC GROWTH PLAN — '+aiDraft.mode+'\\n\\n'+aiDraft.text+'\\n\\nEvidence baseline:\\n'+plan
+     :plan+'\\n\\nAI status: '+aiDraft.mode+'. '+String(aiDraft.reason||'');
     const handoffs=[];
     for(const handoff of SPECIALIST_HANDOFFS){
      const target=settings.get(handoff.agentId);
@@ -690,7 +700,7 @@ export async function POST(req){
     }
     status='completed';
     result=[
-     plan,
+     finalPlan,
      '',
      'SPECIALIST WORK QUEUE: '+(handoffs.length?JSON.stringify(handoffs):'No new handoff was needed; specialists are disabled/not ready or a matching task already exists within the last 24 hours.'),
      'RUN MODE: This agent runs every six hours while enabled. Specialist handoffs are deduplicated for 24 hours.',
