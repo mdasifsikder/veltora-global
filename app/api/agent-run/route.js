@@ -21,6 +21,8 @@ const { fetchAllRows } = paginatedFetch;
 import geminiRouting from '../../../lib/gemini-model.cjs';
 import freeAiProviders from '../../../lib/free-ai-providers.cjs';
 const { generateTextWithFreeFallback } = freeAiProviders;
+import organicGrowthFallback from '../../../lib/organic-growth-fallback.cjs';
+const { buildOrganicGrowthFallback } = organicGrowthFallback;
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt, failureDisposition } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
 import { runCeoDelegationWorkflow } from '../../../lib/ceo-delegation-graph.mjs';
@@ -541,25 +543,8 @@ async function syncJoinedCjDrafts(db){
    : 'IMPORT BLOCKED: CJ returned '+productResult.resultList.length+' candidate(s), but none passed validation. Exact skip reasons are included. No products were published.'};
 }
 
-function makeFallback(products,clicks){
- const p=products.slice(0,5);
- const lines=[
-  'DAILY ORGANIC GROWTH PLAN — REVIEW BEFORE PUBLISHING',
-  `Published products available: ${products.length}`,
-  `Tracked outbound clicks in the last 7 days: ${clicks}`,
-  '',
-  'SEO DRAFT'
- ];
- p.forEach(item=>{
-  lines.push(`Title idea: ${item.title} — features, use cases and seller details | Veltora Global`);
-  lines.push(`Meta idea: Explore verified details about ${item.title} in ${item.category}. Compare product information and review the partner seller's terms before purchasing.`);
-  lines.push(`Keyword ideas (not volume-validated): ${item.title}; ${item.title} features; ${item.title} review guide; ${item.category} comparison.`);
- });
- lines.push('','SOCIAL CAPTION DRAFT — DO NOT PUBLISH AUTOMATICALLY');
- lines.push(p.map(item=>`Discover ${item.title} in ${item.category}. Explore the details on Veltora Global and review the partner seller's information before you buy.`).join('\n\n'));
- lines.push('','SHORT VIDEO SCRIPT DRAFT','Hook: Looking for your next good find?','Show: Display the real product listing and its published details.','CTA: Explore the collection on Veltora Global and check the seller terms.');
- lines.push('','TODAY’S ORGANIC ACTIONS','1. Review product titles, descriptions and image quality.','2. Share one approved product draft through an owner-connected social account.','3. Check outbound clicks and compare with the previous 7-day period.','KPI: qualified outbound clicks; do not treat clicks as sales or commissions.');
- return lines.join('\n');
+function makeFallback(products,clicks,googleReport={}){
+ return buildOrganicGrowthFallback(products,clicks,googleReport);
 }
 
 export async function GET(){
