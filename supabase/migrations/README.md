@@ -61,6 +61,7 @@ The connected Production project reports **46 applied migrations**. The exact ve
 - The affiliate-only product-mode constraint is applied. Product records must remain affiliate-only; merchants handle checkout and fulfilment.
 - The global discovery RPC migration is applied as `20261220193555_global_catalog_discovery_fallback`. It exposes approved published product facts only and never returns affiliate or checkout URLs.
 - The discovery RPC returned 38 eligible product records at the last verification. Country-specific purchase eligibility remains separate and the strict Product Quality gate is unchanged.
+- `20261223180000_restore_storefront_affiliate_tracking_urls` is staged in PR #259 only; it has not been applied to Production. It restores the stored CJ tracking destination as the storefront outbound URL while keeping the merchant destination as separate market evidence. Merge/deploy remains blocked until CI passes and the migration is explicitly reviewed.
 - PR #206 and PR #207 are merged. Their GitHub CI checks passed. The production deployment is still pending because the Vercel deployment API reported its daily deployment quota has been reached; do not claim the new code is live until a READY deployment and live endpoint checks pass.
 - `20261220204138_agent_capability_descriptions` is applied in Production; it updates Admin descriptions/capability metadata only.
 - `20261221023000_security_passive_baseline_capability` remains staged for review; it records the limited four-route read-only capability.
