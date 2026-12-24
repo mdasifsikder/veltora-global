@@ -9,6 +9,7 @@ test('explicit traffic acquisition requests route to the dedicated agent', () =>
   const configured = new Set(['traffic-growth', 'marketing-agent', 'ceo-orchestrator']);
   assert.equal(resolveAgentId('ceo-orchestrator', 'Create the traffic-growth agent for qualified site traffic', { configuredAgentIds: configured }), 'traffic-growth');
   assert.equal(resolveAgentId('ceo-orchestrator', 'Run organic traffic acquisition for the website', { configuredAgentIds: configured }), 'traffic-growth');
+  assert.equal(resolveAgentId('ceo-orchestrator', 'Bring more visitors and traffic to the site', { configuredAgentIds: configured }), 'traffic-growth');
   assert.equal(resolveAgentId('ceo-orchestrator', 'Create a social marketing campaign', { configuredAgentIds: configured }), 'marketing-agent');
 });
 
