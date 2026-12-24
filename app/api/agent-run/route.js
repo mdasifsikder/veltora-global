@@ -21,6 +21,10 @@ const { fetchAllRows } = paginatedFetch;
 import geminiRouting from '../../../lib/gemini-model.cjs';
 import freeAiProviders from '../../../lib/free-ai-providers.cjs';
 const { generateTextWithFreeFallback } = freeAiProviders;
+import organicGrowthFallback from '../../../lib/organic-growth-fallback.cjs';
+const { buildOrganicGrowthFallback } = organicGrowthFallback;
+import trafficGrowthAgent from '../../../lib/traffic-growth-agent.cjs';
+const { buildTrafficGrowthPlan, SPECIALIST_HANDOFFS } = trafficGrowthAgent;
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt, failureDisposition } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
 import { runCeoDelegationWorkflow } from '../../../lib/ceo-delegation-graph.mjs';
@@ -146,7 +150,7 @@ Google Analytics and Search Console read-only evidence (status, channels, landin
 If Google metrics are unavailable, state that clearly and do not invent sessions, search volume or rankings.`;
  const draft=await generateConfiguredAiDraft(systemPrompt,userPrompt,1100);
  if(draft.text)return {text:draft.text,mode:draft.mode};
- return {text:makeFallback(safeProducts,clicks)+'\\n\\n'+draft.reason,mode:draft.mode};
+ return {text:makeFallback(products,clicks,googleReport)+'\n\n'+draft.reason,mode:draft.mode};
 }
 
 async function buildConsumerPsychologyDraft(products,clicks){
@@ -541,25 +545,8 @@ async function syncJoinedCjDrafts(db){
    : 'IMPORT BLOCKED: CJ returned '+productResult.resultList.length+' candidate(s), but none passed validation. Exact skip reasons are included. No products were published.'};
 }
 
-function makeFallback(products,clicks){
- const p=products.slice(0,5);
- const lines=[
-  'DAILY ORGANIC GROWTH PLAN — REVIEW BEFORE PUBLISHING',
-  `Published products available: ${products.length}`,
-  `Tracked outbound clicks in the last 7 days: ${clicks}`,
-  '',
-  'SEO DRAFT'
- ];
- p.forEach(item=>{
-  lines.push(`Title idea: ${item.title} — features, use cases and seller details | Veltora Global`);
-  lines.push(`Meta idea: Explore verified details about ${item.title} in ${item.category}. Compare product information and review the partner seller's terms before purchasing.`);
-  lines.push(`Keyword ideas (not volume-validated): ${item.title}; ${item.title} features; ${item.title} review guide; ${item.category} comparison.`);
- });
- lines.push('','SOCIAL CAPTION DRAFT — DO NOT PUBLISH AUTOMATICALLY');
- lines.push(p.map(item=>`Discover ${item.title} in ${item.category}. Explore the details on Veltora Global and review the partner seller's information before you buy.`).join('\n\n'));
- lines.push('','SHORT VIDEO SCRIPT DRAFT','Hook: Looking for your next good find?','Show: Display the real product listing and its published details.','CTA: Explore the collection on Veltora Global and check the seller terms.');
- lines.push('','TODAY’S ORGANIC ACTIONS','1. Review product titles, descriptions and image quality.','2. Share one approved product draft through an owner-connected social account.','3. Check outbound clicks and compare with the previous 7-day period.','KPI: qualified outbound clicks; do not treat clicks as sales or commissions.');
- return lines.join('\n');
+function makeFallback(products,clicks,googleReport={}){
+ return buildOrganicGrowthFallback(products,clicks,googleReport);
 }
 
 export async function GET(){
@@ -643,7 +630,7 @@ export async function POST(req){
    activeTaskId=task.id;activeAttemptCount=attemptCount;activeMaxAttempts=maxAttempts;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
-   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','ceo-orchestrator','security-auditor']);
+   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','traffic-growth','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','ceo-orchestrator','security-auditor']);
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
    const agentId=agentRouting.resolveAgentId(task.agent_name,command,{mentionsSocialPlatform,requestsSocialAccount,configuredAgentIds});
@@ -656,6 +643,69 @@ export async function POST(req){
     }else{
      result=`${control?.display_name||agentId} is disabled or not integration-ready in Admin > AI Agent Management. The task was not executed.`;
     }
+   }else if(agentId==='traffic-growth'){
+    agent='traffic-growth';
+    const since7=new Date(Date.now()-7*24*60*60*1000).toISOString();
+    const since28=new Date(Date.now()-28*24*60*60*1000).toISOString();
+    const [productResult,click7Result,click28Result,conversionResult]=await Promise.all([
+     db.from('products').select('id,title,description,category,image_url,affiliate_url,partner_name,is_published').eq('is_published',true).limit(500),
+     db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since7),
+     db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since28),
+     db.from('affiliate_conversions').select('status,commission_amount,currency,occurred_at').gte('occurred_at',since28).limit(2000)
+    ]);
+    const failed=[productResult,click7Result,click28Result,conversionResult].find(x=>x.error);
+    if(failed)throw failed.error;
+    const products=productResult.data||[];
+    const valid=products.filter(p=>/^https:\/\//i.test(String(p.affiliate_url||'')));
+    let googleReport={status:'unavailable',missing:['Google read-only analytics could not be queried.'],errors:[]};
+    try{googleReport=await getGoogleReadOnlyAnalytics();}catch(error){googleReport={status:'error',missing:['Google read-only analytics request failed.'],errors:[String(error?.message||'Analytics unavailable.').slice(0,180)]};}
+    let trendReport={source:'Google Trends public RSS',trends_collected:0,exact_product_matches:0,feed_errors:['Trend research was unavailable in this run.']};
+    try{trendReport=await collectAndPersistTrendOpportunities(db);}catch(error){trendReport.feed_errors=[String(error?.message||'Trend research unavailable.').slice(0,180)];}
+    const plan=buildTrafficGrowthPlan({
+     products:valid,
+     clicks7d:click7Result.count||0,
+     clicks28d:click28Result.count||0,
+     conversions:conversionResult.data||[],
+     googleReport,
+     trendReport,
+     siteUrl:process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app'
+    });
+    const aiDraft=await generateConfiguredAiDraft(
+     'You are Veltora Global Traffic Growth Agent. Produce a practical, prioritized organic visitor acquisition plan. Use only the supplied facts. Never invent traffic, rankings, keyword volume, product facts, country eligibility, prices, sales or commissions. No paid spend, spam, scraping, unsolicited messages, fabricated backlinks or automatic publishing. Keep all external content as owner-review drafts.',
+     'Expand this deterministic evidence-based operating plan into actionable platform-native tasks and concise content drafts. Keep every metric definition and source limitation intact. Do not create products or claim worldwide availability.\n\n'+plan,
+     1600
+    );
+    const finalPlan=aiDraft.text
+     ?'TRAFFIC GROWTH PLAN — '+aiDraft.mode+'\\n\\n'+aiDraft.text+'\n\nEvidence baseline:\n'+plan
+     :plan+'\n\nAI status: '+aiDraft.mode+'. '+String(aiDraft.reason||'');
+    const handoffs=[];
+    for(const handoff of SPECIALIST_HANDOFFS){
+     const target=settings.get(handoff.agentId);
+     if(!target||!target.enabled||target.integration_status!=='ready')continue;
+     const cutoff=new Date(Date.now()-24*60*60*1000).toISOString();
+     const {data:recent,error:recentError}=await db.from('ai_tasks')
+      .select('id').eq('agent_name',handoff.agentId)
+      .in('status',['queued','running','completed','failed','needs_approval'])
+      .gte('created_at',cutoff).ilike('command','%TRAFFIC GROWTH HANDOFF%').limit(1);
+     if(recentError)throw recentError;
+     if(recent?.length)continue;
+     const {data:queued,error:queueError}=await db.from('ai_tasks').insert({
+      title:handoff.title,
+      command:handoff.command,
+      agent_name:handoff.agentId,
+      status:'queued'
+     }).select('id').single();
+     if(queueError)throw queueError;
+     handoffs.push({agent:handoff.agentId,task_id:queued.id});
+    }
+    status='completed';
+    result=[
+     finalPlan,
+     '',
+     'SPECIALIST WORK QUEUE: '+(handoffs.length?JSON.stringify(handoffs):'No new handoff was needed; specialists are disabled/not ready or a matching task already exists within the last 24 hours.'),
+     'RUN MODE: This agent runs every six hours while enabled. Specialist handoffs are deduplicated for 24 hours.',
+     'AUTOMATION SAFETY: It did not create products, change product publication, send messages, publish external posts, buy traffic, launch paid ads or spend money.'
+    ].join('\n');
    }else if(agentId==='marketing-agent'){
     agent='marketing-agent';
     const {data:products,error:productError}=await db.from('products')

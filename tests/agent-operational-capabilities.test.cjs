@@ -11,7 +11,7 @@ test('every enabled agent in the production roster has a concrete worker handler
   const enabled = [
     'affiliate-auditor','analytics-agent','catalog-ingestion-agent','catalog-manager',
     'ceo-orchestrator','consumer-psychology-agent','content-agent','market-research',
-    'marketing-agent','product-quality-agent','product-research','seo-agent'
+    'marketing-agent','traffic-growth','product-quality-agent','product-research','seo-agent'
   ];
   const missing = enabled.filter(id => !route.includes("agentId==='" + id + "'"));
   assert.deepEqual(missing, []);
@@ -77,6 +77,10 @@ test('recurring and on-demand agents preserve separate scheduling responsibiliti
   assert.match(events, /'product-quality-agent'.*'scheduled',60/);
   assert.match(events, /Daily CEO Growth & Operations Command/);
   assert.ok(events.includes("make('ceo-orchestrator','Daily CEO Growth & Operations Command','scheduled',1440"));
+  assert.ok(events.includes("make('traffic-growth','Continuous Organic Traffic Acquisition','scheduled',360"));
+  assert.match(route, /agentId==='traffic-growth'/);
+  assert.match(route, /SPECIALIST WORK QUEUE/);
+  assert.match(route, /launch paid ads or spend money/);
 });
 
 test('catalog ingestion and Product Quality remain separate and the publication gate is not weakened', () => {
