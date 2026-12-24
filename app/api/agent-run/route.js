@@ -676,8 +676,8 @@ export async function POST(req){
      1600
     );
     const finalPlan=aiDraft.text
-     ?'TRAFFIC GROWTH PLAN — '+aiDraft.mode+'\\n\\n'+aiDraft.text+'\\n\\nEvidence baseline:\\n'+plan
-     :plan+'\\n\\nAI status: '+aiDraft.mode+'. '+String(aiDraft.reason||'');
+     ?'TRAFFIC GROWTH PLAN — '+aiDraft.mode+'\\n\\n'+aiDraft.text+'\n\nEvidence baseline:\n'+plan
+     :plan+'\n\nAI status: '+aiDraft.mode+'. '+String(aiDraft.reason||'');
     const handoffs=[];
     for(const handoff of SPECIALIST_HANDOFFS){
      const target=settings.get(handoff.agentId);
