@@ -23,6 +23,8 @@ import freeAiProviders from '../../../lib/free-ai-providers.cjs';
 const { generateTextWithFreeFallback } = freeAiProviders;
 import organicGrowthFallback from '../../../lib/organic-growth-fallback.cjs';
 const { buildOrganicGrowthFallback } = organicGrowthFallback;
+import trafficGrowthAgent from '../../../lib/traffic-growth-agent.cjs';
+const { buildTrafficGrowthPlan, SPECIALIST_HANDOFFS } = trafficGrowthAgent;
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt, failureDisposition } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
 import { runCeoDelegationWorkflow } from '../../../lib/ceo-delegation-graph.mjs';
@@ -628,7 +630,7 @@ export async function POST(req){
    activeTaskId=task.id;activeAttemptCount=attemptCount;activeMaxAttempts=maxAttempts;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
-   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','ceo-orchestrator','security-auditor']);
+   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','traffic-growth','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','ceo-orchestrator','security-auditor']);
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
    const agentId=agentRouting.resolveAgentId(task.agent_name,command,{mentionsSocialPlatform,requestsSocialAccount,configuredAgentIds});
@@ -641,6 +643,59 @@ export async function POST(req){
     }else{
      result=`${control?.display_name||agentId} is disabled or not integration-ready in Admin > AI Agent Management. The task was not executed.`;
     }
+   }else if(agentId==='traffic-growth'){
+    agent='traffic-growth';
+    const since7=new Date(Date.now()-7*24*60*60*1000).toISOString();
+    const since28=new Date(Date.now()-28*24*60*60*1000).toISOString();
+    const [productResult,click7Result,click28Result,conversionResult]=await Promise.all([
+     db.from('products').select('id,title,description,category,image_url,affiliate_url,partner_name,is_published').eq('is_published',true).limit(500),
+     db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since7),
+     db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since28),
+     db.from('affiliate_conversions').select('status,commission_amount,currency,occurred_at').gte('occurred_at',since28).limit(2000)
+    ]);
+    const failed=[productResult,click7Result,click28Result,conversionResult].find(x=>x.error);
+    if(failed)throw failed.error;
+    const products=productResult.data||[];
+    const valid=products.filter(p=>/^https:\/\//i.test(String(p.affiliate_url||'')));
+    const googleReport=await getGoogleReadOnlyAnalytics();
+    const trendReport=await collectAndPersistTrendOpportunities(db);
+    const plan=buildTrafficGrowthPlan({
+     products:valid,
+     clicks7d:click7Result.count||0,
+     clicks28d:click28Result.count||0,
+     conversions:conversionResult.data||[],
+     googleReport,
+     trendReport,
+     siteUrl:process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app'
+    });
+    const handoffs=[];
+    for(const handoff of SPECIALIST_HANDOFFS){
+     const target=settings.get(handoff.agentId);
+     if(!target||!target.enabled||target.integration_status!=='ready')continue;
+     const cutoff=new Date(Date.now()-24*60*60*1000).toISOString();
+     const {data:recent,error:recentError}=await db.from('ai_tasks')
+      .select('id').eq('agent_name',handoff.agentId)
+      .in('status',['queued','running','completed','failed','needs_approval'])
+      .gte('created_at',cutoff).ilike('command','%TRAFFIC GROWTH HANDOFF%').limit(1);
+     if(recentError)throw recentError;
+     if(recent?.length)continue;
+     const {data:queued,error:queueError}=await db.from('ai_tasks').insert({
+      title:handoff.title,
+      command:handoff.command,
+      agent_name:handoff.agentId,
+      status:'queued'
+     }).select('id').single();
+     if(queueError)throw queueError;
+     handoffs.push({agent:handoff.agentId,task_id:queued.id});
+    }
+    status='completed';
+    result=[
+     plan,
+     '',
+     'SPECIALIST WORK QUEUE: '+(handoffs.length?JSON.stringify(handoffs):'No new handoff was needed; specialists are disabled/not ready or a matching task already exists within the last 24 hours.'),
+     'RUN MODE: This agent runs every six hours while enabled. Specialist handoffs are deduplicated for 24 hours.',
+     'AUTOMATION SAFETY: It did not create products, change product publication, send messages, publish external posts, buy traffic, launch paid ads or spend money.'
+    ].join('\n');
    }else if(agentId==='marketing-agent'){
     agent='marketing-agent';
     const {data:products,error:productError}=await db.from('products')
