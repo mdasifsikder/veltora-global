@@ -80,7 +80,7 @@ test('recurring and on-demand agents preserve separate scheduling responsibiliti
   assert.ok(events.includes("make('traffic-growth','Continuous Organic Traffic Acquisition','scheduled',360"));
   assert.match(route, /agentId==='traffic-growth'/);
   assert.match(route, /SPECIALIST WORK QUEUE/);
-  assert.match(route, /No paid ads or spend were initiated/);
+  assert.match(route, /launch paid ads or spend money/);
 });
 
 test('catalog ingestion and Product Quality remain separate and the publication gate is not weakened', () => {
