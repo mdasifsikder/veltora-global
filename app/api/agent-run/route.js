@@ -148,7 +148,7 @@ Google Analytics and Search Console read-only evidence (status, channels, landin
 If Google metrics are unavailable, state that clearly and do not invent sessions, search volume or rankings.`;
  const draft=await generateConfiguredAiDraft(systemPrompt,userPrompt,1100);
  if(draft.text)return {text:draft.text,mode:draft.mode};
- return {text:makeFallback(safeProducts,clicks,googleReport)+'\\n\\n'+draft.reason,mode:draft.mode};
+ return {text:makeFallback(safeProducts,clicks,googleReport)+'\n\n'+draft.reason,mode:draft.mode};
 }
 
 async function buildConsumerPsychologyDraft(products,clicks){
