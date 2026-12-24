@@ -8,6 +8,8 @@ test('CJ parent and child categories form a dynamic hierarchical catalog path', 
   assert.equal(buildProviderCategoryPath('Software','software'), 'Software');
   assert.equal(buildProviderCategoryPath('Other',''), 'Other');
   assert.equal(buildProviderCategoryPath('Home & Garden','Kitchen Appliances'), 'Home & Garden > Kitchen Appliances');
+  assert.equal(buildProviderCategoryPath('Computer & Electronics  Computer SW',''), 'Computer & Electronics > Computer SW');
+  assert.equal(buildProviderCategoryPath('Computers > Software','Utilities'), 'Computers > Software > Utilities');
 });
 
 test('catalog pagination advances across runs and resets only after the feed cycle is complete', () => {
