@@ -4,11 +4,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const page = fs.readFileSync(path.join(__dirname, '..', 'app/page.js'), 'utf8');
+const page = fs.readFileSync(path.join(__dirname, '..', 'components/StorefrontClient.js'), 'utf8');
 const route = fs.readFileSync(path.join(__dirname, '..', 'app/api/storefront-products/route.js'), 'utf8');
+const serverPage = fs.readFileSync(path.join(__dirname, '..', 'app/page.js'), 'utf8');
 
 test('initial storefront load obtains market and products in one request', () => {
-  assert.ok(page.includes("fetch('/api/storefront-products',{cache:'no-store'})"));
+  assert.match(serverPage, /get_verified_storefront_products_page_v2/);
+  assert.match(serverPage, /x-vercel-ip-country/);
+  assert.ok(page.includes('initialProducts = []'));
+  assert.ok(page.includes('if(Array.isArray(initialProducts))return;'));
   assert.ok(!page.includes("fetch('/api/market-context'"));
   assert.ok(page.includes('initialMarketRef.current===marketCountry'));
   assert.ok(route.includes("'Cache-Control': 'private, no-store, max-age=0'"));
