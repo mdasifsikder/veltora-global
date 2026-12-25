@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 test('CJ service-area evidence is not described as guaranteed stock or delivery', () => {
   const productPage = read('app/product/[id]/page.js');
-  const storefront = read('app/page.js');
+  const storefront = read('components/StorefrontClient.js');
 
   assert.match(productPage, /Seller-feed country eligibility confirmed for/);
   assert.match(productPage, /\}\{" "\}\{countryName\(marketCode\)\}/);
