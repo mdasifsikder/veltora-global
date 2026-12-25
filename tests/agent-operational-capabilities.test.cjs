@@ -38,7 +38,7 @@ test('Marketing and Consumer Psychology try configured free inference before opt
 test('Analytics reports a rolling seven-day click window and does not equate affiliate clicks with visitors', () => {
   assert.match(route, /\.gte\('clicked_at',since\)/);
   assert.match(route, /Recorded outbound affiliate clicks in the last 7 days/);
-  assert.match(route, /Google read-only analytics connector status/);
+  assert.match(route, /Google analytics source/);
   assert.match(route, /GA4 sessions\/users\/engagement by channel and landing page/);
   assert.match(route, /do not equate any one of them with sales or commissions/);
 });
