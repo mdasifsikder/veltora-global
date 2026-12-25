@@ -1,154 +1,75 @@
-/* Veltora Owner Control Center — premium visual layer. Functional components and permissions remain unchanged. */
-.veltora-admin {
-  --va-bg: #070b14;
-  --va-panel: rgba(17, 25, 42, .82);
-  --va-line: rgba(148, 163, 184, .16);
-  --va-gold: #e8bd67;
-  background:
-    radial-gradient(ellipse at 12% -10%, rgba(30, 64, 110, .32), transparent 42%),
-    radial-gradient(ellipse at 92% 5%, rgba(180, 125, 45, .13), transparent 35%),
-    var(--va-bg) !important;
-  color: #f4f6fb;
-  min-height: 100vh;
-}
-.veltora-admin > header {
-  background: rgba(7, 11, 20, .88) !important;
-  border-color: var(--va-line) !important;
-  box-shadow: 0 12px 36px rgba(0,0,0,.22);
-  backdrop-filter: blur(18px);
-}
-.veltora-admin > header > div { max-width: 1480px; padding-top: 18px; padding-bottom: 18px; }
-.veltora-admin > header p:first-child { color: var(--va-gold) !important; letter-spacing: .28em; }
-.veltora-admin > header h1 { font-size: clamp(1.08rem, 2vw, 1.4rem); letter-spacing: -.025em; }
-.veltora-admin > header button, .veltora-admin > header a {
-  border: 1px solid rgba(148,163,184,.13);
-  border-radius: 12px;
-  transition: transform .18s ease, border-color .18s ease, filter .18s ease;
-}
-.veltora-admin > header button:hover, .veltora-admin > header a:hover { transform: translateY(-1px); filter: brightness(1.08); }
-.veltora-admin > div {
-  max-width: 1480px;
-  gap: 24px;
-  padding-top: 26px;
-}
-.veltora-admin aside {
-  align-self: start;
-  position: sticky;
-  top: 116px;
-  max-height: calc(100vh - 136px);
-  overflow-y: auto;
-  padding: 10px;
-  border: 1px solid var(--va-line);
-  border-radius: 20px;
-  background: rgba(13, 20, 34, .78);
-  box-shadow: 0 18px 45px rgba(0,0,0,.2);
-  scrollbar-width: thin;
-}
-.veltora-admin aside button {
-  min-height: 44px;
-  border: 1px solid transparent;
-  border-radius: 12px !important;
-  line-height: 1.35;
-  transition: background .18s ease, border-color .18s ease, transform .18s ease;
-}
-.veltora-admin aside button:hover { transform: translateX(2px); border-color: var(--va-line); }
-.veltora-admin aside button[class*="bg-amber-400"] {
-  background: linear-gradient(135deg, #f2d18b, #dca94e) !important;
-  color: #17130b !important;
-  box-shadow: 0 7px 20px rgba(220,169,78,.18);
-}
-.veltora-admin aside button[class*="bg-slate-900"] { background: rgba(30,41,59,.48); }
-.veltora-admin section { min-width: 0; }
-.veltora-admin section > div,
-.veltora-admin section article,
-.veltora-admin section form,
-.veltora-admin section iframe {
-  border-color: var(--va-line) !important;
-}
-.veltora-admin section article,
-.veltora-admin section form,
-.veltora-admin section > div[class*="rounded-2xl"] {
-  border-radius: 18px !important;
-  box-shadow: 0 12px 32px rgba(0,0,0,.14);
-}
-.veltora-admin section form,
-.veltora-admin section article { background: linear-gradient(145deg, rgba(20,30,49,.94), rgba(12,19,32,.94)) !important; }
-.veltora-admin section h2 { letter-spacing: -.035em; line-height: 1.18; }
-.veltora-admin section h3 { letter-spacing: -.015em; }
-.veltora-admin input:not([type="checkbox"]), .veltora-admin select, .veltora-admin textarea {
-  border: 1px solid rgba(148,163,184,.15);
-  border-radius: 11px !important;
-  background-color: rgba(5,10,19,.72) !important;
-  color: #f1f5f9;
-  min-height: 42px;
-  transition: border-color .18s ease, box-shadow .18s ease;
-}
-.veltora-admin input:focus, .veltora-admin select:focus, .veltora-admin textarea:focus {
-  outline: none;
-  border-color: rgba(232,189,103,.72);
-  box-shadow: 0 0 0 3px rgba(232,189,103,.12);
-}
-.veltora-admin input[type="checkbox"] { accent-color: #e8bd67; }
-.veltora-admin button:not(:disabled) { transition: transform .16s ease, filter .16s ease, box-shadow .16s ease; }
-.veltora-admin button:not(:disabled):hover { filter: brightness(1.08); }
-.veltora-admin section button[class*="bg-amber-400"],
-.veltora-admin section button[class*="bg-amber-500"] {
-  background: linear-gradient(135deg, #f1d18d, #dca94e) !important;
-  color: #17130b !important;
-  box-shadow: 0 6px 18px rgba(220,169,78,.14);
-}
-.veltora-admin section a { text-underline-offset: 3px; }
-.veltora-admin section table { width: 100%; }
-.veltora-admin section img { border: 1px solid var(--va-line); }
-@media (max-width: 1023px) {
-  .veltora-admin > div { gap: 14px; padding-top: 16px; }
-  .veltora-admin aside {
-    position: sticky;
-    top: 104px;
-    z-index: 15;
-    max-height: none;
-    flex-direction: row;
-    overflow-x: auto;
-    padding: 8px;
-    border-radius: 15px;
-    background: rgba(9,15,26,.96);
-    backdrop-filter: blur(14px);
-  }
-  .veltora-admin aside button { min-height: 40px; padding: 10px 13px; white-space: nowrap; }
-}
-@media (max-width: 640px) {
-  .veltora-admin > header > div { padding: 13px 14px; }
-  .veltora-admin > header > div > div:last-child { gap: 7px; }
-  .veltora-admin > header button, .veltora-admin > header a { min-height: 38px; padding: 9px 10px; font-size: 10px; }
-  .veltora-admin > div { padding-left: 12px; padding-right: 12px; }
-  .veltora-admin section { gap: 14px; }
-  .veltora-admin section form, .veltora-admin section article { padding: 13px; }
-  .veltora-admin section h2 { font-size: 1.35rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .veltora-admin *, .veltora-admin *::before, .veltora-admin *::after { transition-duration: .01ms !important; scroll-behavior: auto !important; }
-}
+/* Veltora Global owner workspace — consistent premium dark dashboard skin; UI behavior is unchanged. */
+.veltora-admin{--va-bg:#081326;--va-panel:#101f36;--va-panel-2:#142744;--va-line:rgba(157,184,224,.15);--va-blue:#6f9bff;--va-gold:#e8bd67;min-height:100vh;background:radial-gradient(ellipse at 12% -8%,rgba(43,92,160,.28),transparent 42%),radial-gradient(ellipse at 92% 6%,rgba(43,110,175,.12),transparent 34%),#081326!important;color:#edf3ff!important}
+.veltora-admin>header{position:sticky;top:0;z-index:30;background:rgba(7,17,33,.94)!important;border-bottom:1px solid var(--va-line)!important;box-shadow:0 10px 32px rgba(0,0,0,.22);backdrop-filter:blur(18px)}
+.veltora-admin>header>div{max-width:1540px;min-height:86px;padding:16px 24px}
+.veltora-admin>header p:first-child{color:#9fc0ff!important;font-size:10px;letter-spacing:.3em!important}
+.veltora-admin>header h1{font-size:clamp(1.2rem,2.2vw,1.65rem);font-weight:850;letter-spacing:-.045em;color:#f7faff}
+.veltora-admin>header button,.veltora-admin>header a{border:1px solid rgba(157,184,224,.16);border-radius:12px;transition:transform .18s ease,filter .18s ease}
+.veltora-admin>header button:hover,.veltora-admin>header a:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.veltora-admin>div{max-width:1540px;grid-template-columns:245px minmax(0,1fr);gap:26px;padding:28px 24px 48px}
+.veltora-admin aside{position:sticky;top:112px;align-self:start;max-height:calc(100vh - 132px);overflow-y:auto;padding:11px;border:1px solid var(--va-line);border-radius:21px;background:linear-gradient(165deg,rgba(20,39,67,.97),rgba(10,22,40,.98));box-shadow:0 20px 54px rgba(0,0,0,.2);scrollbar-width:thin}
+.veltora-admin aside:before{content:"WORKSPACE";display:block;padding:8px 12px 13px;color:#8fa8ca;font-size:9px;font-weight:900;letter-spacing:.24em}
+.veltora-admin aside button{display:flex;align-items:center;min-height:45px;border:1px solid transparent;border-radius:12px!important;padding:11px 13px;font-size:12px!important;font-weight:700;line-height:1.35;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+.veltora-admin aside button:hover{transform:translateX(2px);border-color:var(--va-line)}
+.veltora-admin aside button[class*="bg-amber-400"]{background:linear-gradient(120deg,#7da6ff,#4778ed)!important;color:#fff!important;box-shadow:0 8px 20px rgba(64,111,226,.22)!important}
+.veltora-admin aside button[class*="bg-slate-900"]{background:rgba(255,255,255,.035)!important;color:#c4d3e9!important}
+.veltora-admin section{display:flex;min-width:0;flex-direction:column;gap:19px}
+.veltora-admin section>div:first-child p:first-child{color:#9fc0ff}
+.veltora-admin section h2{font-size:clamp(1.5rem,2.4vw,2.1rem)!important;font-weight:850;letter-spacing:-.05em!important;line-height:1.18;color:#f5f8ff}
+.veltora-admin section h3{font-size:14px;font-weight:800;letter-spacing:-.015em;color:#edf3ff}
+.veltora-admin section article,.veltora-admin section form,.veltora-admin section>div[class*="rounded-2xl"]{border:1px solid var(--va-line)!important;border-radius:19px!important;background:linear-gradient(145deg,rgba(20,37,62,.96),rgba(12,25,44,.97))!important;box-shadow:0 12px 32px rgba(0,0,0,.15)!important}
+.veltora-admin section article:hover{border-color:rgba(128,169,236,.27)!important}
+.veltora-admin section p,.veltora-admin section label,.veltora-admin section span{overflow-wrap:anywhere}
+.veltora-admin section .text-slate-400{color:#9aabc3!important}
+.veltora-admin section .text-slate-500{color:#8295b0!important}
+.veltora-admin section .text-slate-300{color:#c2cee0!important}
+.veltora-admin section .text-slate-200{color:#d8e2f1!important}
+.veltora-admin section .text-slate-100{color:#edf3ff!important}
+.veltora-admin section input:not([type="checkbox"]),.veltora-admin section select,.veltora-admin section textarea{width:100%;max-width:100%;min-height:44px;border:1px solid rgba(157,184,224,.2)!important;border-radius:12px!important;background:rgba(4,13,26,.72)!important;color:#edf3ff!important;padding:11px 13px!important;outline:none;transition:border-color .18s ease,box-shadow .18s ease}
+.veltora-admin section input::placeholder,.veltora-admin section textarea::placeholder{color:#7386a2}
+.veltora-admin section input:focus,.veltora-admin section select:focus,.veltora-admin section textarea:focus{border-color:rgba(111,155,255,.75)!important;box-shadow:0 0 0 3px rgba(80,127,235,.14)}
+.veltora-admin section input[type="checkbox"]{accent-color:#6f9bff}
+.veltora-admin section button{border-radius:11px!important;transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
+.veltora-admin section button:not(:disabled):hover{filter:brightness(1.1);transform:translateY(-1px)}
+.veltora-admin section button:disabled{cursor:not-allowed;opacity:.48}
+.veltora-admin section button[class*="bg-amber-400"],.veltora-admin section button[class*="bg-amber-500"]{background:linear-gradient(120deg,#7da6ff,#4778ed)!important;color:#fff!important;box-shadow:0 7px 18px rgba(64,111,226,.2)}
+.veltora-admin section button[class*="bg-slate-800"],.veltora-admin section button[class*="bg-slate-700"]{border:1px solid rgba(157,184,224,.13);background:rgba(255,255,255,.06)!important;color:#d5e1f2!important}
+.veltora-admin section table{width:100%;border-collapse:separate;border-spacing:0}
+.veltora-admin section th{color:#a9c2e8;text-align:left;font-size:11px}
+.veltora-admin section td{border-top:1px solid rgba(157,184,224,.1);color:#d4deed}
+.veltora-admin section img{border:1px solid var(--va-line);border-radius:10px}
+.veltora-admin-login{background:radial-gradient(ellipse at 15% 15%,rgba(54,104,174,.34),transparent 44%),radial-gradient(ellipse at 90% 80%,rgba(34,103,154,.18),transparent 36%),#081326!important}
+.veltora-admin-login form{max-width:430px!important;padding:38px!important;border:1px solid rgba(157,184,224,.22)!important;border-radius:26px!important;background:linear-gradient(150deg,#172b49,#0d1b31)!important;box-shadow:0 30px 90px rgba(0,0,0,.4)!important}
+.veltora-admin-login h1{font-size:23px!important;letter-spacing:-.04em!important}
+.veltora-admin-login input{min-height:50px!important;border:1px solid rgba(157,184,224,.22)!important;border-radius:13px!important;background:rgba(4,13,26,.75)!important;color:#f3f7ff!important}
+.veltora-admin-login button{min-height:50px;border-radius:13px!important;background:linear-gradient(120deg,#7da6ff,#4778ed)!important;color:#fff!important;box-shadow:0 10px 24px rgba(64,111,226,.22)}
+@media(max-width:1023px){.veltora-admin>div{grid-template-columns:minmax(0,1fr);gap:14px;padding:16px 16px 32px}.veltora-admin aside{position:sticky;top:0;z-index:25;display:flex;flex-direction:row;max-height:none;overflow-x:auto;gap:6px;padding:8px;border-radius:15px;background:rgba(8,19,38,.97);backdrop-filter:blur(14px)}.veltora-admin aside:before{display:none}.veltora-admin aside button{min-height:40px;white-space:nowrap;padding:9px 12px}}
+@media(max-width:640px){.veltora-admin>header>div{min-height:0;padding:13px 14px}.veltora-admin>header>div>div:last-child{gap:7px}.veltora-admin>header button,.veltora-admin>header a{min-height:38px;padding:9px 10px;font-size:10px}.veltora-admin>div{padding:12px 11px 26px}.veltora-admin section{gap:13px}.veltora-admin section article,.veltora-admin section form{padding:13px}.veltora-admin section h2{font-size:1.35rem!important}.veltora-admin-login form{padding:25px!important}}
+@media(prefers-reduced-motion:reduce){.veltora-admin *,.veltora-admin *:before,.veltora-admin *:after{transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
-/* Owner workspace visual refinements */
-.veltora-admin-login {
- background: radial-gradient(ellipse at 15% 15%, #243c5e 0%, transparent 45%), radial-gradient(ellipse at 90% 80%, #453421 0%, transparent 36%), #080e1b !important;
-}
-.veltora-admin-login form {
- background: linear-gradient(155deg, #1b293e, #101827) !important;
- border-color: rgba(232,189,103,.3) !important;
- box-shadow: 0 24px 80px rgba(0,0,0,.38);
- padding: 30px !important;
-}
-.veltora-admin-login h1 { letter-spacing: -.035em; }
-.veltora-admin-login button { background: linear-gradient(135deg,#f4d38d,#d9a54d) !important; }
-.veltora-admin aside button { font-size: 13px; }
-.veltora-admin section > div[class*="grid"] { gap: 16px; }
-.veltora-admin section h2 { font-weight: 800; }
-@media (min-width: 1024px) {
- .veltora-admin aside { background: linear-gradient(160deg,#172337,#0d1524); }
- .veltora-admin aside button { padding: 12px 14px; }
-}
-@media (max-width: 1023px) {
- .veltora-admin > header { position: relative; }
- .veltora-admin aside { top: 0; }
-}
+
+/* Editorial operations console: quiet surfaces, consistent contrast, no decorative AI-style gradients. */
+.veltora-admin{background:#0c1727!important;color:#edf2f8!important}
+.veltora-admin>header{background:#101d30!important;border-bottom:1px solid #26364c!important;box-shadow:0 3px 14px rgba(0,0,0,.15)!important}
+.veltora-admin>header p:first-child{color:#9eb8df!important;letter-spacing:.22em!important}
+.veltora-admin>header h1{font-weight:760;letter-spacing:-.035em}
+.veltora-admin>div{max-width:1480px;grid-template-columns:238px minmax(0,1fr);gap:22px;padding:24px}
+.veltora-admin aside{border:1px solid #27384e;border-radius:12px;background:#111f33;box-shadow:none}
+.veltora-admin aside:before{color:#8fa4c0;letter-spacing:.18em}
+.veltora-admin aside button{border-radius:7px!important;font-weight:650}
+.veltora-admin aside button[class*="bg-amber-400"]{background:#315a91!important;color:#fff!important;box-shadow:none!important}
+.veltora-admin aside button[class*="bg-slate-900"]{background:transparent!important;color:#c5d1df!important}
+.veltora-admin section{gap:16px}
+.veltora-admin section h2{font-weight:760;letter-spacing:-.035em!important}
+.veltora-admin section h3{font-weight:740}
+.veltora-admin section article,.veltora-admin section form,.veltora-admin section>div[class*="rounded-2xl"]{border:1px solid #293a50!important;border-radius:11px!important;background:#142238!important;box-shadow:none!important}
+.veltora-admin section article:hover{border-color:#405a79!important}
+.veltora-admin section input:not([type="checkbox"]),.veltora-admin section select,.veltora-admin section textarea{border:1px solid #34465e!important;border-radius:7px!important;background:#0d192a!important}
+.veltora-admin section input:focus,.veltora-admin section select:focus,.veltora-admin section textarea:focus{border-color:#789ac7!important;box-shadow:0 0 0 2px rgba(120,154,199,.13)}
+.veltora-admin section button{border-radius:7px!important}
+.veltora-admin section button[class*="bg-amber-400"],.veltora-admin section button[class*="bg-amber-500"]{background:#315a91!important;box-shadow:none!important}
+.veltora-admin-login{background:#0c1727!important}
+.veltora-admin-login form{border:1px solid #2b3c53!important;border-radius:13px!important;background:#142238!important;box-shadow:0 18px 48px rgba(0,0,0,.28)!important}
+.veltora-admin-login button{border-radius:7px!important;background:#315a91!important;box-shadow:none!important}
+@media(max-width:1023px){.veltora-admin>div{grid-template-columns:minmax(0,1fr);gap:13px;padding:15px}.veltora-admin aside{border-radius:9px;background:#101d30}}
+@media(max-width:640px){.veltora-admin>div{padding:11px}.veltora-admin section article,.veltora-admin section form{padding:13px}}
