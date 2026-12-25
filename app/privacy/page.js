@@ -10,7 +10,7 @@ export default function PrivacyPage() {
     <a href="/" className="text-sm font-bold text-blue-700">← Veltora Global</a>
     <p className="text-xs font-bold uppercase tracking-widest text-blue-700">Privacy</p>
     <h1 className="text-3xl font-black">Privacy Policy</h1>
-    <p className="text-sm text-slate-500">Last updated: December 8, 2026</p>
+    <p className="text-sm text-slate-500">Last updated: December 25, 2026</p>
     <p className="leading-7 text-slate-600">This policy explains how Veltora Global may handle information when you visit this website. It applies to information collected through Veltora Global, not to third-party merchant websites or services that operate under their own privacy notices.</p>
     <h2 className="text-lg font-bold">Information and site usage</h2>
     <p className="leading-7 text-slate-600">When you browse the site, technical information such as browser and device details, pages viewed, approximate location derived by service providers, and general usage events may be processed to operate, secure and understand website performance. Analytics and measurement tools, including Google Analytics where enabled, may use cookies or similar technologies according to their own settings and policies.</p>
