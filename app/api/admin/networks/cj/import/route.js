@@ -46,16 +46,16 @@ async function fetchAllJoinedCjAdvertisers({pat,cid,maxPages=20,pageSize=100}){
     });
     const xml = await response.text();
     if (!response.ok) throw new Error('CJ Advertiser Lookup returned HTTP ' + response.status + ' on page ' + page + '.');
-    const rows = [...xml.matchAll(/<advertiser>([\\s\\S]*?)<\\/advertiser>/gi)].map(match => {
+    const rows = [...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
       const block = match[1];
-      const categoryBlock = block.match(/<primary-category>([\\s\\S]*?)<\\/primary-category>/i)?.[1] || '';
+      const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
       return {
         id: xmlText(block, 'advertiser-id'), name: xmlText(block, 'advertiser-name'),
         url: xmlText(block, 'program-url'),
         relationship: xmlText(block, 'relationship-status').toLowerCase(),
         accountStatus: xmlText(block, 'account-status').toLowerCase(),
         category: xmlText(categoryBlock, 'child') || xmlText(categoryBlock, 'parent') || 'Other',
-        epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)/) || [0])[0]) || 0
+        epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/) || [0])[0]) || 0
       };
     }).filter(item => item.id && item.relationship === 'joined' && item.accountStatus === 'active');
     pagesFetched++;
