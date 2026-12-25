@@ -167,12 +167,12 @@ export default async function ProductDetailPage({ params, searchParams }) {
           <section className="rounded-[1.8rem] border border-slate-200 bg-white p-5 shadow-[0_12px_40px_rgba(15,23,42,.055)] sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-blue-50 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-blue-700">{product.category || "Product discovery"}</span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/> Available in {marketCode}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/> Country service area checked</span>
             </div>
             <h1 className="mt-5 text-3xl font-black leading-[1.1] tracking-[-.04em] text-[#101d36] sm:text-4xl">{product.title}</h1>
             <p className="mt-3 text-sm text-slate-500">Listed by <span className="font-bold text-slate-700">{product.partner_name || "an independent partner seller"}</span></p>
             <div className="mt-6 rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-5">
-              <p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-emerald-800">{product.market.evidence_type === "network_api" ? "Seller-feed country eligibility confirmed" : "Seller availability evidence checked"} · {countryName(marketCode)}</p>
+              <p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-emerald-800">{product.market.evidence_type === "network_api" ? "Seller-feed country eligibility confirmed for" : "Seller availability evidence checked for"} {countryName(marketCode)}</p>
               {price ? <><p className="mt-2 text-3xl font-black tracking-tight text-emerald-950">{price}</p><p className="mt-2 text-xs leading-5 text-emerald-800">{hasVerifiedLocalPrice ? "Verified market price in the seller feed. The seller may update its offer." : "Latest seller-feed listing price. Final price, currency and taxes are confirmed by the seller."}</p></> : <p className="mt-2 text-sm font-bold text-emerald-950">Check the latest price with the seller</p>}
               {product.market.delivery_note && <p className="mt-3 border-t border-emerald-100 pt-3 text-xs leading-5 text-emerald-800">{product.market.delivery_note}</p>}
             </div>
@@ -183,7 +183,7 @@ export default async function ProductDetailPage({ params, searchParams }) {
             <div className="mt-7 rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <h2 className="text-sm font-extrabold text-slate-900">Before you buy</h2>
               <ul className="mt-3 space-y-2 text-xs leading-5 text-slate-600">
-                <li className="flex gap-2"><span className="font-black text-emerald-600">✓</span> Country availability is checked for {countryName(marketCode)}.</li>
+                <li className="flex gap-2"><span className="font-black text-emerald-600">✓</span> Seller service-area evidence is checked for {countryName(marketCode)}; stock and delivery must be confirmed with the seller.</li>
                 <li className="flex gap-2"><span className="font-black text-emerald-600">✓</span> Review the seller's latest specifications, price and delivery terms.</li>
                 <li className="flex gap-2"><span className="font-black text-emerald-600">✓</span> Payment, shipping, returns and support are handled by the seller.</li>
               </ul>
