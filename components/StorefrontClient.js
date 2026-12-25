@@ -1,5 +1,4 @@
 'use client';
-import './storefront.css';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { Search, ExternalLink, Sparkles, ShieldCheck, Globe2, Menu, X } from 'lucide-react';
 import AdSenseBanner from './AdSenseBanner';
@@ -164,7 +163,7 @@ export default function Storefront({ initialProducts = [], initialCatalogLoaded 
   document.getElementById('catalog-results')?.scrollIntoView({behavior:'smooth',block:'nearest'});
  }
  const embedded=p=>{try{const u=new URL(p.checkout_url);return p.checkout_embed_enabled===true&&u.protocol==='https:'&&u.origin!==window.location.origin;}catch{return false;}};
- return <main className="veltora-storefront min-h-screen overflow-hidden bg-[#fafaf9] text-[#1c2430]">
+ return <main className="min-h-screen overflow-hidden bg-[#fafaf9] text-[#1c2430]">
   
   <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 text-slate-900 backdrop-blur-xl">
    <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 lg:px-8">
