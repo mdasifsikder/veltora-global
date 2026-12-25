@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const page = fs.readFileSync('app/page.js', 'utf8');
+const page = fs.readFileSync('components/StorefrontClient.js', 'utf8');
 
 test('indexed search errors retain local filtering instead of forcing empty results', () => {
   assert.match(page, /setServerSearchResults\(null\);setServerSearchTerm\(marketCountry\+'\|'\+term\)/);
