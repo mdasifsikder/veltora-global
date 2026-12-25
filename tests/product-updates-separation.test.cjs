@@ -6,7 +6,7 @@ const path = require('node:path');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 test('marketing signup is separate from the storefront and checkout journey', () => {
-  const home = read('app/page.js');
+  const home = read('components/StorefrontClient.js');
   const product = read('app/product/[id]/page.js');
   const updates = read('app/updates/page.js');
   assert.doesNotMatch(home, /ProductUpdatesSignup/);
