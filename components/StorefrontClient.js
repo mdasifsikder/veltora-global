@@ -175,23 +175,29 @@ export default function Storefront({ initialProducts = [], initialCatalogLoaded 
    </div>
    {menuOpen&&<nav id="mobile-navigation" aria-label="Mobile navigation" className="absolute left-0 right-0 top-full border-b border-slate-200 bg-white px-5 py-4 shadow-lg md:hidden"><div className="mx-auto flex max-w-7xl flex-col gap-1 text-sm font-semibold text-slate-700"><a onClick={()=>setMenuOpen(false)} href="#catalog" className="rounded-lg px-3 py-3 hover:bg-slate-50">Discover</a><a onClick={()=>setMenuOpen(false)} href="#why-veltora" className="rounded-lg px-3 py-3 hover:bg-slate-50">Why Veltora</a><a onClick={()=>setMenuOpen(false)} href="/policies" className="rounded-lg px-3 py-3 hover:bg-slate-50">How it works</a><a onClick={()=>setMenuOpen(false)} href="/about" className="rounded-lg px-3 py-3 hover:bg-slate-50">About</a><a onClick={()=>setMenuOpen(false)} href="/contact" className="rounded-lg px-3 py-3 hover:bg-slate-50">Contact</a><a onClick={()=>setMenuOpen(false)} href="/guides" className="rounded-lg px-3 py-3 hover:bg-slate-50">Buying guides</a><a onClick={()=>setMenuOpen(false)} href="#catalog" className="mt-2 rounded-xl bg-[#2457e6] px-4 py-3 text-center text-xs font-bold text-white">Explore products</a></div></nav>}
   </header>
+  <nav className="market-departments" aria-label="Shop departments">
+   <div className="department-inner">
+    <button type="button" className="department-all" onClick={()=>{setCategory('All');setQuery('');document.getElementById('catalog')?.scrollIntoView({behavior:'smooth'});}}><Menu size={17}/> All departments</button>
+    {dynamicCategories.filter(c=>c!=='All').map(c=><button key={c} type="button" aria-pressed={category===c} onClick={()=>{setCategory(c);setQuery('');setPartnerFilter('All');document.getElementById('catalog')?.scrollIntoView({behavior:'smooth'});}}>{c}</button>)}
+   </div>
+  </nav>
   <section className="market-hero">
    <div className="market-hero-inner">
     <div className="market-hero-copy">
-     <p className="market-hero-eyebrow"><Globe2 size={15}/> Veltora Global Marketplace</p>
-     <h1>Everything starts<br/>with <span>discovery.</span></h1>
-     <p className="market-hero-description">Explore products from independent sellers around the world. Find what fits your country and shop directly with the seller.</p>
-     <div className="market-hero-actions"><a href="#catalog">Explore marketplace <span aria-hidden="true">→</span></a><a href="/guides">Buying guides</a></div>
+     <p className="market-hero-eyebrow"><Globe2 size={15}/> International marketplace</p>
+     <h1>Shop across <span>departments.</span></h1>
+     <p className="market-hero-description">Explore a global shopping marketplace. Browse categories and discover offers from independent partner sellers.</p>
+     <a href="#catalog" className="market-browse">Browse all products <span aria-hidden="true">→</span></a>
     </div>
     {initialProducts.length>0&&<div className="market-hero-showcase" aria-label="Marketplace product spotlight">
-     {initialProducts.slice(0,3).map((p,i)=><a key={p.id} href="#catalog" className={'market-hero-tile tile-'+i}>
+     {initialProducts.slice(0,4).map(p=><a key={p.id} href={`/product/${p.id}${marketCountry?`?market=${marketCountry}`:""}`} className="market-hero-tile">
       {p.image_url&&<img src={p.image_url} alt={p.title}/>}
-      <span>{p.category||'Product discovery'}</span>
+      <span>{p.category||'Product'}</span>
      </a>)}
     </div>}
    </div>
   </section>
-  <section className="mx-auto max-w-7xl px-5 py-8 sm:py-10 lg:px-8" id="catalog"><div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div className="flex min-w-0 flex-col gap-3"><div><div className="flex flex-wrap items-center gap-2"><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-slate-500">Our collection</p><span className="h-1 w-1 rounded-full bg-slate-300"/><span className="text-[11px] text-slate-400">Independent sellers</span></div><h2 className="mt-2 text-3xl font-black tracking-[-.045em] text-slate-950 sm:text-4xl">Find your next favourite</h2><p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">Browse products from our partner sellers.</p></div><AdSenseBanner /></div><form role="search" onSubmit={submitSearch} className="relative w-full sm:max-w-md"><label htmlFor="catalog-search" className="sr-only">Search products, details, categories and sellers</label><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 text-slate-400" size={17}/><input id="catalog-search" type="search" autoComplete="off" spellCheck="false" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search products, details or sellers…" className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-11 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"/>{query&&<button type="button" onClick={()=>{setQuery("");setNetworkProducts([]);setNetworkMessage("");setNetworkError("");}} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900">Clear</button>}</form></div>
+  <section className="mx-auto max-w-7xl px-5 py-8 sm:py-10 lg:px-8" id="catalog"><div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div className="flex min-w-0 flex-col gap-3"><div><div className="flex flex-wrap items-center gap-2"><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-slate-500">Our collection</p><span className="h-1 w-1 rounded-full bg-slate-300"/><span className="text-[11px] text-slate-400">Independent sellers</span></div><h2 className="mt-2 text-3xl font-black tracking-[-.045em] text-slate-950 sm:text-4xl">Shop all products</h2><p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">Browse products from our partner sellers.</p></div><AdSenseBanner /></div><form role="search" onSubmit={submitSearch} className="relative w-full sm:max-w-md"><label htmlFor="catalog-search" className="sr-only">Search products, details, categories and sellers</label><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 text-slate-400" size={17}/><input id="catalog-search" type="search" autoComplete="off" spellCheck="false" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search products, details or sellers…" className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-11 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"/>{query&&<button type="button" onClick={()=>{setQuery("");setNetworkProducts([]);setNetworkMessage("");setNetworkError("");}} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900">Clear</button>}</form></div>
    <div className="mt-7 overflow-hidden rounded-[1.6rem] border border-[#dbe5f4] bg-gradient-to-br from-white via-[#f6f9ff] to-[#edf4ff] p-4 shadow-[0_16px_40px_rgba(30,64,175,.07)] sm:p-5">
     <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
      <div className="flex items-start gap-3">
