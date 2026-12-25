@@ -172,7 +172,7 @@ export default async function ProductDetailPage({ params, searchParams }) {
             <h1 className="mt-5 text-3xl font-black leading-[1.1] tracking-[-.04em] text-[#101d36] sm:text-4xl">{product.title}</h1>
             <p className="mt-3 text-sm text-slate-500">Listed by <span className="font-bold text-slate-700">{product.partner_name || "an independent partner seller"}</span></p>
             <div className="mt-6 rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-5">
-              <p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-emerald-800">{product.market.evidence_type === "network_api" ? "Seller-feed country eligibility confirmed for" : "Seller availability evidence checked for"} {countryName(marketCode)}</p>
+              <p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-emerald-800">{product.market.evidence_type === "network_api" ? "Seller-feed country eligibility confirmed for" : "Seller availability evidence checked for"}{" "}{countryName(marketCode)}</p>
               {price ? <><p className="mt-2 text-3xl font-black tracking-tight text-emerald-950">{price}</p><p className="mt-2 text-xs leading-5 text-emerald-800">{hasVerifiedLocalPrice ? "Verified market price in the seller feed. The seller may update its offer." : "Latest seller-feed listing price. Final price, currency and taxes are confirmed by the seller."}</p></> : <p className="mt-2 text-sm font-bold text-emerald-950">Check the latest price with the seller</p>}
               {product.market.delivery_note && <p className="mt-3 border-t border-emerald-100 pt-3 text-xs leading-5 text-emerald-800">{product.market.delivery_note}</p>}
             </div>
