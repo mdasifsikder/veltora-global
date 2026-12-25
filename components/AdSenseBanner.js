@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Script from 'next/script';
 
 export default function AdSenseBanner(){
  const [config,setConfig]=useState(null);
@@ -26,10 +27,18 @@ export default function AdSenseBanner(){
   }catch{}
  },[config,adsAllowed]);
  if(!config||!adsAllowed)return null;
- return <aside aria-label="Sponsored" className="flex w-full max-w-[336px] items-center gap-2">
+ return <>
+  <Script
+   id="veltora-adsense-loader"
+   src={'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+encodeURIComponent(config.client_id)}
+   strategy="afterInteractive"
+   crossOrigin="anonymous"
+  />
+  <aside aria-label="Sponsored" className="flex w-full max-w-[336px] items-center gap-2">
   <span className="shrink-0 text-[9px] font-medium uppercase tracking-wider text-slate-400">Ad</span>
   <div className="min-w-0 flex-1 overflow-hidden">
    <ins className="adsbygoogle block" style={{display:'inline-block',width:'320px',height:'50px',maxWidth:'100%'}} data-ad-client={config.client_id} data-ad-slot={config.slot_id}/>
   </div>
- </aside>;
+  </aside>
+ </>;
 }
