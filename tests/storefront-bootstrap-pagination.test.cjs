@@ -12,7 +12,10 @@ test('initial storefront load obtains market and products in one request', () =>
   assert.match(serverPage, /get_verified_storefront_products_page_v2/);
   assert.match(serverPage, /x-vercel-ip-country/);
   assert.ok(page.includes('initialProducts = []'));
-  assert.ok(page.includes('if(Array.isArray(initialProducts))return;'));
+  assert.ok(page.includes('if(initialCatalogLoaded&&Array.isArray(initialProducts))return;'));
+  assert.ok(page.includes('initialCatalogLoaded = false'));
+  assert.ok(serverPage.includes('initialCatalogLoaded: false'));
+  assert.ok(serverPage.includes('initialCatalogLoaded={initial.initialCatalogLoaded}'));
   assert.ok(!page.includes("fetch('/api/market-context'"));
   assert.ok(page.includes('initialMarketRef.current===marketCountry'));
   assert.ok(route.includes("'Cache-Control': 'private, no-store, max-age=0'"));
