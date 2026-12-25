@@ -6,7 +6,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const api = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261214150230_add_verified_catalog_keyset_pagination.sql'), 'utf8');
-const page = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
+const page = fs.readFileSync(path.join(root, 'components/StorefrontClient.js'), 'utf8');
 
 test('storefront API uses bounded keyset pages instead of a 1000-product response', () => {
   assert.match(api, /DEFAULT_PAGE_SIZE = 48/);
