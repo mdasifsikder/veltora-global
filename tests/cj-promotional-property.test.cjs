@@ -65,3 +65,16 @@ test('rejects malformed publisher credentials without making a network request',
   assert.equal(result.status, 'invalid_credentials');
   assert.equal(called, false);
 });
+
+test('redacts bearer tokens echoed by CJ error responses', async () => {
+  const result = await verifyCjPromotionalProperty({
+    publisherId: '12345',
+    propertyId: '67890',
+    token: 'test-token',
+    fetchImpl: async () => response({ errors: [{ message: 'Invalid authorization token; received Bearer leaked-secret-value' }] })
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 'authentication_failed');
+  assert.match(result.message, /Bearer \[redacted\]/);
+  assert.doesNotMatch(result.message, /leaked-secret-value/);
+});
