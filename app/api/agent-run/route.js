@@ -68,6 +68,7 @@ async function getAgentAnalytics(db) {
 }
 
 
+async function collectAndPersistTrendOpportunities(db) {
  const collected=await collectGoogleTrendsRss({geographies:DEFAULT_GEOGRAPHIES});
  const [productResult,partnerResult,accountResult]=await Promise.all([
   db.from('products').select('id,title,category,partner_name,affiliate_network,network_product_id,network_advertiser_id,network_catalog_id,affiliate_url').limit(2000),
