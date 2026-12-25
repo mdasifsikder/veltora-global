@@ -4,7 +4,7 @@ import { Search, ExternalLink, Sparkles, ShieldCheck, Globe2, Menu, X } from 'lu
 import AdSenseBanner from './AdSenseBanner';
 
 import catalogCategories from '../lib/catalog-categories.cjs';
-const { CATEGORIES, categoryMatches } = catalogCategories;
+const { categoryMatches } = catalogCategories;
 const COUNTRY_CODES='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
 const MARKET_OPTIONS=COUNTRY_CODES.map(code=>[code,displayCountryName(code)]).sort((a,b)=>a[1].localeCompare(b[1]));
 function normalizeSearch(value){return String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();}
@@ -87,19 +87,13 @@ export default function Storefront({ initialProducts = [], initialCatalogLoaded 
   return()=>{live=false;controller.abort();};
  },[marketCountry,marketResolved]);
  const dynamicCategories=useMemo(()=>{
-  const discovered=[...verifiedCategories.map(item=>String(item.category_path||'').trim()),...products,...networkProducts]
+  const discovered=[...verifiedCategories.map(item=>String(item.category_path||'').trim()),...products]
    .map(product=>typeof product==='string'?product:String(product.category||'').trim())
    .filter(category=>category&&category.toLocaleLowerCase()!=='other');
-  const categories=new Set(CATEGORIES.filter(category=>category!=='All'));
-  for(const category of discovered)categories.add(category);
-  return ['All',...Array.from(categories).sort((a,b)=>{
-   const ai=CATEGORIES.indexOf(a),bi=CATEGORIES.indexOf(b);
-   if(ai>0&&bi>0)return ai-bi;
-   if(ai>0)return -1;
-   if(bi>0)return 1;
-   return a.localeCompare(b);
-  })];
- },[products,networkProducts,verifiedCategories]);
+  const unique=[...new Set(discovered)];
+  const leafCategories=unique.filter(category=>!unique.some(other=>other!==category&&other.startsWith(category+' > ')));
+  return ['All',...leafCategories.sort((a,b)=>a.localeCompare(b))];
+ },[products,verifiedCategories]);
  const partnerOptions=useMemo(()=>['All',...Array.from(new Set(products.map(p=>p.partner_name).filter(Boolean))).sort((a,b)=>a.localeCompare(b))],[products]);
  const filtered=useMemo(()=>{const q=normalizeSearch(query);const source=q.length>=2&&serverSearchTerm===marketCountry+'|'+query.trim()&&Array.isArray(serverSearchResults)?serverSearchResults:products;const rows=source.filter(p=>categoryMatches(p.category,category)&&(partnerFilter==='All'||p.partner_name===partnerFilter)&&(!q||(q.length>=2&&serverSearchTerm===marketCountry+'|'+query.trim()&&Array.isArray(serverSearchResults))||[p.title,p.description,p.category,p.partner_name].some(v=>normalizeSearch(v).includes(q))));return rows.sort((a,b)=>sortBy==='az'?String(a.title||'').localeCompare(String(b.title||'')):new Date(b.created_at||0)-new Date(a.created_at||0));},[products,serverSearchResults,serverSearchTerm,category,partnerFilter,query,sortBy,marketCountry]);
  const visibleProducts=useMemo(()=>filtered.slice(0,visibleCount),[filtered,visibleCount]);
@@ -176,7 +170,7 @@ export default function Storefront({ initialProducts = [], initialCatalogLoaded 
   document.getElementById('catalog-results')?.scrollIntoView({behavior:'smooth',block:'nearest'});
  }
  const embedded=p=>{try{const u=new URL(p.checkout_url);return p.checkout_embed_enabled===true&&u.protocol==='https:'&&u.origin!==window.location.origin;}catch{return false;}};
- return <main className="veltora-storefront min-h-screen overflow-hidden bg-[#fafaf9] text-[#1c2430]">
+ return <main className="min-h-screen overflow-hidden bg-[#fafaf9] text-[#1c2430]">
   
   <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 text-slate-900 backdrop-blur-xl">
    <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 lg:px-8">
