@@ -217,15 +217,15 @@ async function fetchAllJoinedCjAdvertisers({pat,cid,maxPages=20,pageSize=100}){
   const response=await fetch(lookupUrl,{headers:{Authorization:'Bearer '+pat,Accept:'application/xml'},signal:AbortSignal.timeout(20000),cache:'no-store'});
   const xml=await response.text();
   if(!response.ok)throw new Error('CJ Advertiser Lookup returned HTTP '+response.status+' on page '+page+'.');
-  const rows=[...xml.matchAll(/<advertiser>([\\s\\S]*?)<\\/advertiser>/gi)].map(match=>{
-   const block=match[1],cat=block.match(/<primary-category>([\\s\\S]*?)<\\/primary-category>/i)?.[1]||'';
+  const rows=[...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match=>{
+   const block=match[1],cat=block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1]||'';
    return {id:cjXmlValue(block,'advertiser-id'),name:cjXmlValue(block,'advertiser-name'),
     programUrl:cjXmlValue(block,'program-url'),
     relationship:cjXmlValue(block,'relationship-status').toLowerCase(),
     accountStatus:cjXmlValue(block,'account-status').toLowerCase(),
     category:buildProviderCategoryPath(cjXmlValue(cat,'parent'),cjXmlValue(cat,'child'))||'Other',
-    epc:Number((cjXmlValue(block,'three-month-epc').match(/[-+]?(?:\\d+\\.?\\d*|\\.\\d+)/)||[0])[0])||0};
-  }).filter(a=>/^\\d+$/.test(a.id)&&a.relationship==='joined'&&a.accountStatus==='active');
+    epc:Number((cjXmlValue(block,'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/)||[0])[0])||0};
+  }).filter(a=>/^\d+$/.test(a.id)&&a.relationship==='joined'&&a.accountStatus==='active');
   pagesFetched++;
   for(const advertiser of rows){if(seen.has(advertiser.id))continue;seen.add(advertiser.id);advertisers.push(advertiser);}
   if([...xml.matchAll(/<advertiser>/gi)].length<pageSize){reachedEnd=true;break;}
