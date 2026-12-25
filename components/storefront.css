@@ -44,3 +44,53 @@
 .veltora-storefront button,.veltora-storefront input,.veltora-storefront select{outline-offset:3px}
 @media(max-width:767px){.veltora-storefront>header>div{min-height:66px;padding-top:8px;padding-bottom:8px}.veltora-storefront>section:first-of-type>div{padding-top:48px!important;padding-bottom:48px!important}.veltora-storefront>section:first-of-type h1{font-size:clamp(2.8rem,12vw,4rem)!important;line-height:1.02!important}.veltora-storefront>section:nth-of-type(2){padding:40px 15px 54px!important}.veltora-storefront>section:nth-of-type(2)>div:first-child{align-items:stretch}.veltora-storefront aside[aria-label="Sponsored"]{max-width:100%!important}}
 @media(prefers-reduced-motion:reduce){.veltora-storefront *{transition-duration:.01ms!important}}
+
+/* Marketplace palette and device-specific layouts */
+.veltora-storefront{--v-ink:#17263c;--v-muted:#59677a;--v-paper:#f5f6f8;--v-forest:#1649a0;--v-coral:#e65335;--v-line:#e1e5eb;background:var(--v-paper)!important;color:var(--v-ink)!important}
+.veltora-storefront>section:first-of-type{background:#15386b!important}
+.veltora-storefront>section:first-of-type:before{background:linear-gradient(110deg,#123261,#23569a)!important}
+.veltora-storefront>section:first-of-type h1{font-family:Arial,Helvetica,sans-serif!important;font-weight:800!important;letter-spacing:-.045em!important}
+.veltora-storefront>section:first-of-type h1 span{color:#fff!important;-webkit-text-fill-color:#fff!important;font-style:normal!important;font-weight:800!important}
+.veltora-storefront>section:first-of-type a[href="#catalog"]{background:#ffbd45!important;color:#17263c!important;border-radius:8px!important}
+.veltora-storefront>section:nth-of-type(2)>div:first-child h2,.veltora-storefront article.group h3{font-family:Arial,Helvetica,sans-serif!important}
+.veltora-storefront>section:nth-of-type(2) article.group{border-radius:12px!important;border-color:#e0e5ec!important}
+.veltora-storefront>section:nth-of-type(2) article.group>a:first-child{background:#fff!important}
+.veltora-storefront>section:nth-of-type(2) article.group>a:first-child img{mix-blend-mode:normal}
+.veltora-storefront>section:nth-of-type(2)>div.rounded-\[1\.6rem\]{border-radius:12px!important}
+.veltora-storefront>header a[href="#catalog"]{border-radius:8px!important}
+@media(min-width:768px){
+ .veltora-storefront>section:first-of-type>div{padding:56px clamp(24px,4vw,64px)!important}
+ .veltora-storefront>section:first-of-type h1{font-size:clamp(3rem,5vw,5rem)!important}
+}
+@media(max-width:767px){
+ .veltora-storefront>header>div{min-height:56px!important;padding:6px 14px!important;gap:8px!important}
+ .veltora-storefront>header img{height:38px!important;max-width:160px!important}
+ .veltora-storefront>header button{width:40px;height:40px;border-radius:8px!important}
+ .veltora-storefront>section:first-of-type>div{padding:18px 16px 20px!important;gap:12px!important}
+ .veltora-storefront>section:first-of-type h1{font-size:clamp(1.65rem,7vw,2.25rem)!important;line-height:1.1!important;margin-top:8px!important}
+ .veltora-storefront>section:first-of-type p:first-child{font-size:9px!important;padding:4px 8px!important}
+ .veltora-storefront>section:first-of-type p.max-w-xl{font-size:13px!important;line-height:1.45!important;margin-top:6px!important}
+ .veltora-storefront>section:first-of-type a[href="/guides"],.veltora-storefront>section:first-of-type .rounded-2xl{display:none!important}
+ .veltora-storefront>section:first-of-type a[href="#catalog"]{padding:10px 15px!important;font-size:13px!important}
+ .veltora-storefront>section:first-of-type>div>div>div.flex{margin-top:12px!important}
+ .veltora-storefront>section:nth-of-type(2){padding:20px 12px 32px!important}
+ .veltora-storefront>section:nth-of-type(2)>div:first-child{gap:12px!important}
+ .veltora-storefront>section:nth-of-type(2)>div:first-child h2{font-size:1.65rem!important;line-height:1.2!important;margin-top:4px!important}
+ .veltora-storefront>section:nth-of-type(2)>div:first-child p.max-w-xl{display:none}
+ .veltora-storefront>section:nth-of-type(2) form[role="search"]{padding:0!important;border-radius:10px!important}
+ .veltora-storefront>section:nth-of-type(2) form[role="search"] input{min-height:46px!important;font-size:16px!important;border-radius:10px!important}
+ .veltora-storefront>section:nth-of-type(2)>div.rounded-\[1\.6rem\]{margin-top:14px!important;padding:12px!important}
+ .veltora-storefront>section:nth-of-type(2)>div.rounded-\[1\.6rem\] p.max-w-xl{display:none}
+ .veltora-storefront>section:nth-of-type(2)>div.rounded-\[1\.6rem\] .grid{grid-template-columns:1fr!important}
+ .veltora-storefront>section:nth-of-type(2)>div.rounded-\[1\.6rem\] input,.veltora-storefront>section:nth-of-type(2)>div.rounded-\[1\.6rem\] select{font-size:16px!important}
+ .veltora-storefront>section:nth-of-type(2)>div.overflow-x-auto{margin-top:14px!important;flex-wrap:nowrap;scrollbar-width:thin;padding:6px!important}
+ .veltora-storefront>section:nth-of-type(2)>div.grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;margin-top:14px!important}
+ .veltora-storefront>section:nth-of-type(2) article.group>div{padding:10px!important}
+ .veltora-storefront>section:nth-of-type(2) article.group h3{font-size:14px!important;line-height:1.3!important;margin-top:8px!important}
+ .veltora-storefront>section:nth-of-type(2) article.group p{font-size:11px!important;line-height:1.4!important;min-height:0!important}
+ .veltora-storefront>section:nth-of-type(2) article.group>div>div:last-child{flex-direction:column;align-items:stretch;gap:8px;margin-top:10px!important;padding-top:8px!important}
+ .veltora-storefront>section:nth-of-type(2) article.group button{justify-content:center;padding:10px 6px!important;font-size:12px!important;border-radius:8px!important}
+ .veltora-storefront>section:nth-of-type(2) article.group>div>div:first-child{flex-wrap:wrap;gap:4px}
+ .veltora-storefront>section:nth-of-type(2) article.group>div>div:first-child span{font-size:10px!important}
+ .veltora-storefront aside[aria-label="Sponsored"]{min-height:0!important}
+}
