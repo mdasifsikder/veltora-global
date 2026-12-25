@@ -22,7 +22,8 @@ test('public storefront RPC requires a verified, non-future network tracking URL
 
 test('product detail page rejects missing, future-dated, non-HTTPS, or merchant-only tracking links', () => {
   assert.match(detailPage, /affiliate_url,link_verified_at/);
-  assert.match(detailPage, /Date\.parse\(product\.link_verified_at/);
+  assert.match(detailPage, /resolveVerifiedLinkTimestamp\(product, product\.affiliate_url\)/);
+  assert.match(detailPage, /!verifiedLinkAt/);
   assert.match(detailPage, /trackingDestination\.protocol !== "https:"/);
   assert.match(detailPage, /trackingDestination\.href === merchantDestination\.href/);
 });
