@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const { normalizeCountryCode, isCurrentAvailableMarket } = marketAvailability;
 const { isAcceptableHttpsUrl } = safeUrl;
-const { hasApprovedAdvertiserProgram } = publicationGate;
+const { hasApprovedAdvertiserProgram, resolveVerifiedLinkTimestamp } = publicationGate;
 
 export async function GET(req, { params }) {
   const { id: routeId } = await params;
@@ -68,9 +68,9 @@ export async function GET(req, { params }) {
       }
     }
     const trackingUrl = String(product?.affiliate_url || '').trim();
-    const verifiedAt = Date.parse(product?.link_verified_at || '');
+    const verifiedLinkAt = resolveVerifiedLinkTimestamp(product, trackingUrl);
     if (!product || !isAcceptableHttpsUrl(trackingUrl) ||
-        !Number.isFinite(verifiedAt) || verifiedAt > Date.now() ||
+        !verifiedLinkAt ||
         !isAcceptableHttpsUrl(market.merchant_destination_url || '')) {
       return NextResponse.json({ error: 'A current seller-verified product and network-issued tracking link are required.' }, { status: 404 });
     }
