@@ -54,7 +54,20 @@ const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
 const { nextCatalogOffset, buildProviderCategoryPath } = cjCatalogState;
 
-async function collectAndPersistTrendOpportunities(db) {
+// Prefer the live Google connector; use a dated, explicitly labelled
+// OpenSEO snapshot when the worker has no Google service account.
+async function getAgentAnalytics(db) {
+ const live=await getGoogleReadOnlyAnalytics();
+ if(live.status==='connected'||live.status==='partial')return live;
+ const {data,error}=await db.from('site_settings').select('value,updated_at').eq('key','openseo_analytics_snapshot').maybeSingle();
+ const snap=data?.value;
+ const generated=Date.parse(snap?.generatedAt||'');
+ if(error||!snap||snap.status!=='connected_snapshot'||!Number.isFinite(generated)||generated>Date.now()||Date.now()-generated>48*60*60*1000||snap.siteUrl!==(process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app').replace(/\/$/,'') )return live;
+ const sc=snap.searchConsole;
+ return {status:'snapshot',source:'OpenSEO dated snapshot',generatedAt:snap.generatedAt,range:snap.range,missing:live.missing||[],errors:live.errors||[],ga4:snap.ga4?{rows:(snap.ga4.channels||[]).map(c=>({source:'OpenSEO snapshot',range:snap.range,...c}))}:null,searchConsole:sc?{rows:Array.isArray(sc.queries)?sc.queries:[]}:null};
+}
+
+
  const collected=await collectGoogleTrendsRss({geographies:DEFAULT_GEOGRAPHIES});
  const [productResult,partnerResult,accountResult]=await Promise.all([
   db.from('products').select('id,title,category,partner_name,affiliate_network,network_product_id,network_advertiser_id,network_catalog_id,affiliate_url').limit(2000),
@@ -658,7 +671,7 @@ export async function POST(req){
     const products=productResult.data||[];
     const valid=products.filter(p=>/^https:\/\//i.test(String(p.affiliate_url||'')));
     let googleReport={status:'unavailable',missing:['Google read-only analytics could not be queried.'],errors:[]};
-    try{googleReport=await getGoogleReadOnlyAnalytics();}catch(error){googleReport={status:'error',missing:['Google read-only analytics request failed.'],errors:[String(error?.message||'Analytics unavailable.').slice(0,180)]};}
+    try{googleReport=await getAgentAnalytics(db);}catch(error){googleReport={status:'error',missing:['Google read-only analytics request failed.'],errors:[String(error?.message||'Analytics unavailable.').slice(0,180)]};}
     let trendReport={source:'Google Trends public RSS',trends_collected:0,exact_product_matches:0,feed_errors:['Trend research was unavailable in this run.']};
     try{trendReport=await collectAndPersistTrendOpportunities(db);}catch(error){trendReport.feed_errors=[String(error?.message||'Trend research unavailable.').slice(0,180)];}
     const plan=buildTrafficGrowthPlan({
@@ -721,7 +734,7 @@ export async function POST(req){
      status='completed';
      result='Daily marketing review completed. No campaign was drafted because the store has no published products with verified HTTPS affiliate links.\n\nTREND RESEARCH / CJ CATALOG MATCH: '+JSON.stringify(trendReport)+'.\nNo trend was converted into a new product; unmatched trends remain private research records. No social posts, messages or paid campaigns were made.';
     }else{
-     const googleReport=await getGoogleReadOnlyAnalytics();
+     const googleReport=await getAgentAnalytics(db);
      const draft=await buildMarketingDraft(valid,clickCount||0,googleReport);
      status='completed';
      result='Marketing review completed ('+draft.mode+').\n\nTREND RESEARCH / CJ CATALOG MATCH: '+JSON.stringify(trendReport)+'\n\n'+draft.text+'\n\nAUTOMATION SAFETY: Drafts are saved for owner review only. No social account is connected for publishing; no emails were sent; no paid ads or spend were initiated. Trend records are private research only; Product Quality remains the only publication gate.';
@@ -971,7 +984,7 @@ export async function POST(req){
     const preparedForPayment=conversions.filter(row=>row.payout_status==='prepared_for_payment');
     const inPayoutCycle=conversions.filter(row=>row.payout_status==='in_payout_cycle');
     const approvedUsd=approved.filter(row=>row.currency==='USD').reduce((sum,row)=>sum+Number(row.commission_amount||0),0);
-    const googleReport=await getGoogleReadOnlyAnalytics();
+    const googleReport=await getAgentAnalytics(db);
     const ga4Summary=googleReport.ga4
      ?JSON.stringify(googleReport.ga4.rows.slice(0,8))
      :'not available';
@@ -1127,7 +1140,7 @@ export async function POST(req){
     const missingLink=published.filter(p=>!/^https:\/\//.test(p.affiliate_url||''));
     const siteUrl=process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app';
     const technical=await runTechnicalSeoAudit(siteUrl);
-    const googleReport=await getGoogleReadOnlyAnalytics();
+    const googleReport=await getAgentAnalytics(db);
     const searchRows=googleReport.searchConsole?.rows||[];
     const searchOpportunities=searchRows.filter(row=>row.impressions>0&&row.clicks===0).slice(0,12);
     const topSearchRows=searchRows.slice(0,12);
@@ -1157,7 +1170,7 @@ export async function POST(req){
      const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
      const {count,error:clickError}=await db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since);
      if(clickError)throw clickError;
-     const googleReport=await getGoogleReadOnlyAnalytics();
+     const googleReport=await getAgentAnalytics(db);
      const draft=await buildMarketingDraft(valid,count||0,googleReport);
      status='completed';
      result='CONTENT DRAFT — OWNER REVIEW REQUIRED\n\n'+draft.text+'\n\nNo content was published and no external account was accessed.';
