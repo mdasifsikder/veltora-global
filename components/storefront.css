@@ -681,3 +681,33 @@
 @media(prefers-reduced-motion:reduce){
  .veltora-storefront>section#catalog article.group>div:first-child img{transition:none!important}
 }
+
+
+/* Consistent product cards: matching image, title, description and action alignment. */
+.veltora-storefront>section#catalog .grid.grid-cols-1>article.group{
+ display:flex!important;flex-direction:column!important;height:100%!important;min-width:0!important;
+}
+.veltora-storefront>section#catalog .grid.grid-cols-1>article.group>div:first-child{
+ flex:0 0 auto!important;width:100%!important;aspect-ratio:4/3!important;min-height:0!important;
+}
+.veltora-storefront>section#catalog .grid.grid-cols-1>article.group>div.p-5{
+ display:flex!important;flex:1 1 auto!important;flex-direction:column!important;min-width:0!important;
+}
+.veltora-storefront>section#catalog .grid.grid-cols-1>article.group>div.p-5 h3{
+ display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;
+ min-height:2.8em!important;overflow:hidden!important;line-height:1.4!important;
+}
+.veltora-storefront>section#catalog .grid.grid-cols-1>article.group>div.p-5>p{
+ display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;
+ min-height:3.2em!important;overflow:hidden!important;line-height:1.6!important;
+}
+.veltora-storefront>section#catalog .grid.grid-cols-1>article.group>div.p-5>div:last-child{margin-top:auto!important}
+@media(max-width:767px){
+ .veltora-storefront>section#catalog .grid.grid-cols-1>article.group>div.p-5{padding:10px!important}
+ .veltora-storefront>section#catalog .grid.grid-cols-1>article.group>div.p-5 h3{
+  min-height:2.8em!important;font-size:13px!important;line-height:1.4!important;
+ }
+ .veltora-storefront>section#catalog .grid.grid-cols-1>article.group>div.p-5>p{
+  min-height:3.2em!important;font-size:11px!important;line-height:1.6!important;
+ }
+}
