@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const source = fs.readFileSync(path.join(__dirname, '../app/page.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../components/StorefrontClient.js'), 'utf8');
 
 test('storefront categories include verified country-wide facets and live product data', () => {
   assert.match(source, /const dynamicCategories=useMemo\(\(\)=>\{/);
