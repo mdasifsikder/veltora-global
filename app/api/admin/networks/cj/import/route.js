@@ -29,6 +29,49 @@ async function ownerDb() {
   catch { return { response: fail('Admin database is unavailable.', 503) }; }
 }
 
+async function fetchAllJoinedCjAdvertisers({pat,cid,maxPages=20,pageSize=100}){
+  const advertisers = [];
+  const seen = new Set();
+  let pagesFetched = 0;
+  let reachedEnd = false;
+  for (let page = 1; page <= maxPages; page++) {
+    const lookupUrl = new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
+    lookupUrl.searchParams.set('requestor-cid', String(cid));
+    lookupUrl.searchParams.set('advertiser-ids', 'joined');
+    lookupUrl.searchParams.set('records-per-page', String(pageSize));
+    lookupUrl.searchParams.set('page-number', String(page));
+    const response = await fetch(lookupUrl, {
+      headers: { Authorization: 'Bearer ' + pat, Accept: 'application/xml' },
+      signal: AbortSignal.timeout(20000), cache: 'no-store'
+    });
+    const xml = await response.text();
+    if (!response.ok) throw new Error('CJ Advertiser Lookup returned HTTP ' + response.status + ' on page ' + page + '.');
+    const rows = [...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
+      const block = match[1];
+      const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
+      return {
+        id: xmlText(block, 'advertiser-id'), name: xmlText(block, 'advertiser-name'),
+        url: xmlText(block, 'program-url'),
+        relationship: xmlText(block, 'relationship-status').toLowerCase(),
+        accountStatus: xmlText(block, 'account-status').toLowerCase(),
+        category: xmlText(categoryBlock, 'child') || xmlText(categoryBlock, 'parent') || 'Other',
+        epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/) || [0])[0]) || 0
+      };
+    }).filter(item => item.id && item.relationship === 'joined' && item.accountStatus === 'active');
+    pagesFetched++;
+    for (const advertiser of rows) {
+      if (seen.has(advertiser.id)) continue;
+      seen.add(advertiser.id);
+      advertisers.push(advertiser);
+    }
+    if ([...xml.matchAll(/<advertiser>/gi)].length < pageSize) {
+      reachedEnd = true;
+      break;
+    }
+  }
+  return { advertisers, pagesFetched, truncated: !reachedEnd && pagesFetched === maxPages };
+}
+
 async function cjGraphql(pat, query) {
   const response = await fetch('https://ads.api.cj.com/query', {
     method: 'POST',
@@ -83,26 +126,9 @@ export async function POST() {
     lookupUrl.searchParams.set('page-number', '1');
     let advertisers = [];
     try {
-      const lookupResponse = await fetch(lookupUrl, {
-        headers: { Authorization: 'Bearer ' + pat, Accept: 'application/xml' },
-        signal: AbortSignal.timeout(20000),
-        cache: 'no-store'
-      });
-      const lookupXml = await lookupResponse.text();
-      if (!lookupResponse.ok) throw new Error('CJ Advertiser Lookup returned HTTP ' + lookupResponse.status + '.');
-      advertisers = [...lookupXml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match => {
-        const block = match[1];
-        const categoryBlock = block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1] || '';
-        return {
-          id: xmlText(block, 'advertiser-id'),
-          name: xmlText(block, 'advertiser-name'),
-          url: xmlText(block, 'program-url'),
-          relationship: xmlText(block, 'relationship-status').toLowerCase(),
-          accountStatus: xmlText(block, 'account-status').toLowerCase(),
-          category: xmlText(categoryBlock, 'child') || xmlText(categoryBlock, 'parent') || 'Other',
-          epc: Number((xmlText(block, 'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/) || [0])[0]) || 0
-        };
-      }).filter(item => item.id && item.relationship === 'joined' && item.accountStatus === 'active');
+      const lookupResult = await fetchAllJoinedCjAdvertisers({ pat, cid });
+      advertisers = lookupResult.advertisers;
+      if (lookupResult.truncated) throw new Error('CJ advertiser lookup exceeded the safe pagination cap; import paused rather than silently omitting joined programmes.');
     } catch (lookupError) {
       // Feed availability and PID click URLs do not establish an accepted,
       // active advertiser relationship. Keep feed candidates research-only.
@@ -127,7 +153,7 @@ export async function POST() {
     }
 
     // Limit the first live import to a small, reversible batch from joined advertisers only.
-    const selected = advertisers.sort((a, b) => b.epc - a.epc).slice(0, 20);
+    const selected = advertisers.sort((a, b) => b.epc - a.epc).slice(0, 100);
     const partnerIds = selected.map(item => '"' + item.id.replace(/[^0-9]/g, '') + '"').join(', ');
     const query = `{
       products: products(companyId: "${cid}", partnerIds: [${partnerIds}], limit: 100) {

@@ -206,6 +206,33 @@ function cjXmlValue(block,tag){
   .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
   .replace(/&quot;/g,'"').replace(/&apos;/g,"'").trim();
 }
+async function fetchAllJoinedCjAdvertisers({pat,cid,maxPages=20,pageSize=100}){
+ const advertisers=[],seen=new Set();let pagesFetched=0,reachedEnd=false;
+ for(let page=1;page<=maxPages;page++){
+  const lookupUrl=new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
+  lookupUrl.searchParams.set('requestor-cid',String(cid));
+  lookupUrl.searchParams.set('advertiser-ids','joined');
+  lookupUrl.searchParams.set('records-per-page',String(pageSize));
+  lookupUrl.searchParams.set('page-number',String(page));
+  const response=await fetch(lookupUrl,{headers:{Authorization:'Bearer '+pat,Accept:'application/xml'},signal:AbortSignal.timeout(20000),cache:'no-store'});
+  const xml=await response.text();
+  if(!response.ok)throw new Error('CJ Advertiser Lookup returned HTTP '+response.status+' on page '+page+'.');
+  const rows=[...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match=>{
+   const block=match[1],cat=block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1]||'';
+   return {id:cjXmlValue(block,'advertiser-id'),name:cjXmlValue(block,'advertiser-name'),
+    programUrl:cjXmlValue(block,'program-url'),
+    relationship:cjXmlValue(block,'relationship-status').toLowerCase(),
+    accountStatus:cjXmlValue(block,'account-status').toLowerCase(),
+    category:buildProviderCategoryPath(cjXmlValue(cat,'parent'),cjXmlValue(cat,'child'))||'Other',
+    epc:Number((cjXmlValue(block,'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/)||[0])[0])||0};
+  }).filter(a=>/^\d+$/.test(a.id)&&a.relationship==='joined'&&a.accountStatus==='active');
+  pagesFetched++;
+  for(const advertiser of rows){if(seen.has(advertiser.id))continue;seen.add(advertiser.id);advertisers.push(advertiser);}
+  if([...xml.matchAll(/<advertiser>/gi)].length<pageSize){reachedEnd=true;break;}
+ }
+ return {advertisers,pagesFetched,truncated:!reachedEnd&&pagesFetched===maxPages};
+}
+
 async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100,startOffset=1}){
  const all=[],seen=new Set();let totalCount=0,pages=0,recordsFetched=0,offset=Math.max(1,Math.floor(Number(startOffset)||1)),reachedEnd=false;
  for(let page=0;page<maxPages;page++){
@@ -426,23 +453,9 @@ async function syncJoinedCjDrafts(db){
  let advertisers=[];
  let productResult=null;
  try{
-  const lookupUrl=new URL('https://advertiser-lookup.api.cj.com/v2/advertiser-lookup');
-  lookupUrl.searchParams.set('requestor-cid',cid);
-  lookupUrl.searchParams.set('advertiser-ids','joined');
-  lookupUrl.searchParams.set('page-number','1');
-  lookupUrl.searchParams.set('records-per-page','100');
-  const lookup=await fetch(lookupUrl,{headers:{Authorization:'Bearer '+pat,Accept:'application/xml'},signal:AbortSignal.timeout(20000),cache:'no-store'});
-  const xml=await lookup.text();
-  if(!lookup.ok)throw new Error('CJ Advertiser Lookup returned HTTP '+lookup.status+'.');
-  advertisers=[...xml.matchAll(/<advertiser>([\s\S]*?)<\/advertiser>/gi)].map(match=>{
-   const block=match[1],cat=block.match(/<primary-category>([\s\S]*?)<\/primary-category>/i)?.[1]||'';
-   return {id:cjXmlValue(block,'advertiser-id'),name:cjXmlValue(block,'advertiser-name'),
-    programUrl:cjXmlValue(block,'program-url'),
-    relationship:cjXmlValue(block,'relationship-status').toLowerCase(),
-    accountStatus:cjXmlValue(block,'account-status').toLowerCase(),
-    category:buildProviderCategoryPath(cjXmlValue(cat,'parent'),cjXmlValue(cat,'child'))||'Other',
-    epc:Number((cjXmlValue(block,'three-month-epc').match(/[-+]?(?:\d+\.?\d*|\.\d+)/)||[0])[0])||0};
-  }).filter(a=>/^\d+$/.test(a.id)&&a.relationship==='joined'&&a.accountStatus==='active');
+  const lookupResult=await fetchAllJoinedCjAdvertisers({pat,cid});
+  advertisers=lookupResult.advertisers;
+  if(lookupResult.truncated)throw new Error('CJ advertiser lookup exceeded the safe pagination cap; import paused rather than silently omitting joined programmes.');
  }catch(error){
   // Feed presence and generated PID click URLs do not prove an accepted,
   // active advertiser relationship. Keep these feed candidates research-only.
@@ -466,7 +479,7 @@ async function syncJoinedCjDrafts(db){
   status:'no_joined_advertisers',joined_advertisers:0,imported:0,skipped:0,
   message:'CJ Advertiser Lookup completed successfully and reported no joined, active advertiser programmes. No products were imported.'
  };
- const selected=advertisers.sort((a,b)=>b.epc-a.epc).slice(0,20);
+ const selected=advertisers.sort((a,b)=>b.epc-a.epc).slice(0,100);
  const partnerProgramSync=await syncJoinedAdvertiserPartners(db,{account,advertisers:selected});
  const catalogAdvertisers=[...selected].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
  const partnerIds=catalogAdvertisers.map(a=>'"'+a.id+'"').join(', ');

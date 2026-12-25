@@ -48,5 +48,11 @@ test('CJ sync persists advertiser approval only from the joined-active lookup re
   assert.match(source, /relationship:cjXmlValue\(block,'relationship-status'\)/);
   assert.match(source, /programUrl:cjXmlValue\(block,'program-url'\)/);
   assert.match(source, /syncJoinedAdvertiserPartners\(db,\{account,advertisers:selected\}\)/);
-  assert.match(source, /advertisers=\[\.\.\.xml\.matchAll[\s\S]*?relationship==='joined'&&a\.accountStatus==='active'/);
+  assert.match(source, /async function fetchAllJoinedCjAdvertisers/);
+  assert.match(source, /lookupUrl\.searchParams\.set\('page-number',String\(page\)\)/);
+  assert.match(source, /relationship:cjXmlValue\(block,'relationship-status'\)/);
+  assert.match(source, /accountStatus:cjXmlValue\(block,'account-status'\)/);
+  assert.match(source, /relationship==='joined'&&a\.accountStatus==='active'/);
+  assert.match(source, /seen\.has\(advertiser\.id\)/);
+  assert.match(source, /lookupResult\.advertisers/);
 });
