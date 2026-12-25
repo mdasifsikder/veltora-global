@@ -127,7 +127,7 @@ export default async function ProductDetailPage({ params, searchParams }) {
           <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-4xl">{product.title}</h1>
           <p className="mt-3 text-sm text-slate-500">Offered by {product.partner_name || "an independent partner seller"}</p>
           <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
-            <p className="text-xs font-bold text-emerald-900">{product.market.evidence_type === "network_api" ? "Seller-feed country eligibility confirmed for" : "Seller availability evidence checked for"} {countryName(marketCode)}</p>
+            <p className="text-xs font-bold text-emerald-900">{product.market.evidence_type === "network_api" ? "Seller-feed country eligibility confirmed for" : "Seller availability evidence checked for"}{" "}{countryName(marketCode)}</p>
             {price && <>
               <p className="mt-1 text-lg font-black text-emerald-950">{price}</p>
               <p className="mt-1 text-xs leading-5 text-emerald-800">{hasVerifiedLocalPrice ? "Verified market price in the seller feed." : "Latest seller-feed listing price; the seller may change the final price, currency or taxes before checkout."}</p>
