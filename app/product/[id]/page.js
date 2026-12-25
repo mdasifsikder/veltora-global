@@ -46,7 +46,7 @@ async function getMarketProduct(id, countryCode) {
     ]);
     if (partnerError || networkError || !hasApprovedAdvertiserProgram(approvedPartners, product, networkAccounts)) return null;
 
-    const verifiedAt = Date.parse(product.link_verified_at || "");
+    const verifiedLinkAt = resolveVerifiedLinkTimestamp(product, product.affiliate_url);
     let trackingDestination;
     let merchantDestination;
     try {
@@ -56,7 +56,7 @@ async function getMarketProduct(id, countryCode) {
       return null;
     }
     if (trackingDestination.protocol !== "https:" ||
-        !Number.isFinite(verifiedAt) || verifiedAt > Date.now() ||
+        !verifiedLinkAt ||
         trackingDestination.href === merchantDestination.href) return null;
 
     return {
