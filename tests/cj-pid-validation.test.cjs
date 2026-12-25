@@ -16,7 +16,7 @@ test('scheduled CJ import verifies the active publisher PID before advertiser lo
   assert.ok(importStart >= 0);
   const importSource = source.slice(importStart);
   const verifyAt = importSource.indexOf('verifyCjPromotionalProperty({');
-  const advertiserLookupAt = importSource.indexOf('advertiser-lookup');
+  const advertiserLookupAt = importSource.indexOf('fetchAllJoinedCjAdvertisers({pat,cid})');
   const productQueryAt = importSource.indexOf('shoppingProducts(companyId:');
   assert.ok(verifyAt >= 0 && advertiserLookupAt > verifyAt && productQueryAt > verifyAt);
 });
