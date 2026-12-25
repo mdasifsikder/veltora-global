@@ -112,3 +112,40 @@
 @media(prefers-reduced-motion:reduce){
  .veltora-storefront *,.veltora-storefront *:before,.veltora-storefront *:after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}
 }
+
+/* Social discovery layer — all category tiles and counts come from live catalog data. */
+.veltora-storefront>header{z-index:50!important}
+.veltora-storefront>section:first-of-type{background:radial-gradient(circle at 76% 12%,rgba(93,220,213,.25),transparent 27%),radial-gradient(circle at 8% 88%,rgba(115,103,255,.3),transparent 34%),linear-gradient(125deg,#101d39 0%,#183b70 52%,#275bb0 100%)!important}
+.veltora-storefront>section:first-of-type h1{max-width:800px!important;text-wrap:balance}
+.veltora-storefront>section:first-of-type>div>div:first-child>p:first-child{letter-spacing:.14em!important;text-transform:uppercase}
+.veltora-storefront>section:first-of-type>div>div.rounded-2xl{position:relative;overflow:hidden}
+.veltora-storefront>section:first-of-type>div>div.rounded-2xl:after{content:"";position:absolute;right:-55px;bottom:-95px;width:210px;height:210px;border:1px solid rgba(255,255,255,.15);border-radius:50%;box-shadow:0 0 0 24px rgba(255,255,255,.035),0 0 0 52px rgba(255,255,255,.025);pointer-events:none}
+.veltora-storefront .veltora-discovery{padding-top:clamp(34px,4.5vw,60px)!important;padding-bottom:clamp(30px,4vw,52px)!important}
+.veltora-storefront .veltora-discovery h2{letter-spacing:-.05em!important;text-wrap:balance}
+.veltora-storefront .veltora-category-rail{gap:14px!important}
+.veltora-storefront .veltora-category-tile{min-height:138px!important;isolation:isolate;background:linear-gradient(145deg,#fff 0%,#f7f9ff 58%,#edf4ff 100%)!important;border-color:#e2e9f4!important;box-shadow:0 5px 18px rgba(25,48,80,.045)!important}
+.veltora-storefront .veltora-category-tile:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 100% 100%,rgba(93,125,231,.12),transparent 55%);opacity:.9}
+.veltora-storefront .veltora-category-tile:hover{border-color:#b9c9f1!important;box-shadow:0 15px 30px rgba(37,76,151,.12)!important}
+.veltora-storefront .veltora-category-tile img{z-index:0;filter:saturate(.92);mix-blend-mode:multiply}
+.veltora-storefront .veltora-category-tile>span:first-child{max-width:70%;line-height:1.35}
+.veltora-storefront .veltora-category-tile>span:nth-child(2){max-width:68%}
+.veltora-storefront>section:nth-of-type(3)>div:first-child h2{ text-wrap:balance}
+.veltora-storefront>section:nth-of-type(3) article.group{box-shadow:0 8px 24px rgba(18,37,69,.055)!important}
+.veltora-storefront>section:nth-of-type(3) article.group:hover{box-shadow:0 20px 42px rgba(18,37,69,.13)!important}
+.veltora-storefront>section:nth-of-type(3) article.group>div:first-child{background:linear-gradient(145deg,#f7f9fd,#edf2fa)!important}
+.veltora-storefront>section:nth-of-type(3) article.group>div:first-child img{padding:12px}
+.veltora-storefront>section:nth-of-type(3) article.group h3{min-height:2.8em}
+.veltora-storefront>section:nth-of-type(3) article.group a:focus-visible,.veltora-storefront .veltora-category-tile:focus-visible{outline:3px solid rgba(49,94,232,.45)!important;outline-offset:3px}
+@media(max-width:767px){
+ .veltora-storefront .veltora-discovery{padding:32px 14px 28px!important}
+ .veltora-storefront .veltora-discovery>div:first-child{align-items:flex-start}
+ .veltora-storefront .veltora-category-rail{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+ .veltora-storefront .veltora-category-tile{min-height:116px!important;padding:12px!important;border-radius:15px!important}
+ .veltora-storefront .veltora-category-tile img{width:76px;height:76px;right:-5px;bottom:-4px}
+ .veltora-storefront .veltora-category-tile>span:first-child{font-size:12px!important}
+ .veltora-storefront .veltora-category-tile>span:nth-child(2){font-size:10px!important}
+ .veltora-storefront .veltora-category-tile>span:last-child{left:12px;bottom:8px;font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){
+ .veltora-storefront .veltora-category-tile,.veltora-storefront .veltora-category-tile img{transition:none!important}
+}
