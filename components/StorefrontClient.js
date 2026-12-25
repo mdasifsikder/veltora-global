@@ -175,20 +175,19 @@ export default function Storefront({ initialProducts = [], initialCatalogLoaded 
    </div>
    {menuOpen&&<nav id="mobile-navigation" aria-label="Mobile navigation" className="absolute left-0 right-0 top-full border-b border-slate-200 bg-white px-5 py-4 shadow-lg md:hidden"><div className="mx-auto flex max-w-7xl flex-col gap-1 text-sm font-semibold text-slate-700"><a onClick={()=>setMenuOpen(false)} href="#catalog" className="rounded-lg px-3 py-3 hover:bg-slate-50">Discover</a><a onClick={()=>setMenuOpen(false)} href="#why-veltora" className="rounded-lg px-3 py-3 hover:bg-slate-50">Why Veltora</a><a onClick={()=>setMenuOpen(false)} href="/policies" className="rounded-lg px-3 py-3 hover:bg-slate-50">How it works</a><a onClick={()=>setMenuOpen(false)} href="/about" className="rounded-lg px-3 py-3 hover:bg-slate-50">About</a><a onClick={()=>setMenuOpen(false)} href="/contact" className="rounded-lg px-3 py-3 hover:bg-slate-50">Contact</a><a onClick={()=>setMenuOpen(false)} href="/guides" className="rounded-lg px-3 py-3 hover:bg-slate-50">Buying guides</a><a onClick={()=>setMenuOpen(false)} href="#catalog" className="mt-2 rounded-xl bg-[#2457e6] px-4 py-3 text-center text-xs font-bold text-white">Explore products</a></div></nav>}
   </header>
-  <section className="bg-[#10244a] text-white">
-   <div className="mx-auto grid max-w-7xl items-center gap-6 px-5 py-8 sm:py-10 lg:grid-cols-[1.2fr_.8fr] lg:px-8 lg:py-12">
-    <div>
-     <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-bold tracking-wide text-blue-100"><Globe2 size={14}/> Global product marketplace</p>
-     <h1 className="mt-4 text-4xl font-black leading-[1.06] tracking-[-.045em] sm:text-5xl lg:text-6xl">Discover products.<br/><span className="text-[#a8c7ff]">Shop with clarity.</span></h1>
-     <p className="mt-3 max-w-xl text-sm leading-6 text-blue-100 sm:text-base">Explore independent seller listings, check availability in your country and continue to the seller when an offer is verified.</p>
-     <div className="mt-5 flex flex-wrap gap-3"><a href="#catalog" className="rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#10244a] hover:bg-blue-50">Browse products →</a><a href="/guides" className="rounded-xl border border-white/30 px-5 py-3 text-sm font-bold hover:bg-white/10">Buying guides</a></div>
+  <section className="market-hero">
+   <div className="market-hero-inner">
+    <div className="market-hero-copy">
+     <p className="market-hero-eyebrow"><Globe2 size={15}/> Veltora Global Marketplace</p>
+     <h1>Everything starts<br/>with <span>discovery.</span></h1>
+     <p className="market-hero-description">Explore products from independent sellers around the world. Find what fits your country and shop directly with the seller.</p>
+     <div className="market-hero-actions"><a href="#catalog">Explore marketplace <span aria-hidden="true">→</span></a><a href="/guides">Buying guides</a></div>
     </div>
-    {initialProducts.length>0&&<div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4">
-     <div className="flex items-center justify-between gap-3"><span className="text-xs font-bold uppercase tracking-widest text-blue-100">Catalog spotlight</span><a href="#catalog" className="text-xs font-semibold text-white underline">View catalog</a></div>
-     <div className="mt-3 flex items-center gap-4">
-      {initialProducts[0].image_url&&<img src={initialProducts[0].image_url} alt={initialProducts[0].title} className="h-20 w-24 shrink-0 rounded-xl bg-white object-contain sm:h-28 sm:w-36"/>}
-      <div className="min-w-0"><p className="text-xs text-blue-100">{initialProducts[0].category||'Product discovery'}</p><p className="mt-1 line-clamp-3 text-base font-extrabold sm:text-xl">{initialProducts[0].title}</p><p className="mt-1 text-xs text-blue-100">{initialProducts[0].partner_name||'Independent seller'}</p></div>
-     </div>
+    {initialProducts.length>0&&<div className="market-hero-showcase" aria-label="Marketplace product spotlight">
+     {initialProducts.slice(0,3).map((p,i)=><a key={p.id} href="#catalog" className={'market-hero-tile tile-'+i}>
+      {p.image_url&&<img src={p.image_url} alt={p.title}/>}
+      <span>{p.category||'Product discovery'}</span>
+     </a>)}
     </div>}
    </div>
   </section>
