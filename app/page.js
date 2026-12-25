@@ -27,6 +27,7 @@ async function getInitialCatalog(countryCode) {
       const last = products[products.length - 1];
       return {
         products,
+        initialCatalogLoaded: true,
         market: countryCode,
         nextCursor: hasMore && last ? {
           created_at: last.created_at || '1970-01-01T00:00:00.000Z',
@@ -53,6 +54,7 @@ async function getInitialCatalog(countryCode) {
     }));
     return {
       products,
+      initialCatalogLoaded: true,
       market: '',
       nextCursor: null,
       hasMore: false,
@@ -67,6 +69,7 @@ async function getInitialCatalog(countryCode) {
     });
     return {
       products: [],
+      initialCatalogLoaded: false,
       market: countryCode || '',
       nextCursor: null,
       hasMore: false,
@@ -83,6 +86,7 @@ export default async function StorefrontPage() {
   return (
     <StorefrontClient
       initialProducts={initial.products}
+      initialCatalogLoaded={initial.initialCatalogLoaded}
       initialMarket={initial.market}
       initialCatalogMessage={initial.message}
       initialNextCursor={initial.nextCursor}
