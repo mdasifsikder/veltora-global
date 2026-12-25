@@ -16,6 +16,9 @@ test('initial storefront load obtains market and products in one request', () =>
   assert.ok(page.includes('initialCatalogLoaded = false'));
   assert.ok(serverPage.includes('initialCatalogLoaded: false'));
   assert.ok(serverPage.includes('initialCatalogLoaded={initial.initialCatalogLoaded}'));
+  assert.ok(serverPage.includes('if (!products.length)'));
+  assert.ok(serverPage.includes('const discoveryProducts = toDiscoveryProducts(discoveryData)'));
+  assert.ok(serverPage.includes('purchase links stay disabled until country availability is verified'));
   assert.ok(!page.includes("fetch('/api/market-context'"));
   assert.ok(page.includes('initialMarketRef.current===marketCountry'));
   assert.ok(route.includes("'Cache-Control': 'private, no-store, max-age=0'"));
