@@ -94,3 +94,37 @@
  .veltora-storefront>section:nth-of-type(2) article.group>div>div:first-child span{font-size:10px!important}
  .veltora-storefront aside[aria-label="Sponsored"]{min-height:0!important}
 }
+
+/* Marketplace editorial hero: product-led, responsive, no fabricated listings. */
+.veltora-storefront{--v-paper:#f4f6fa;--v-forest:#174bb5;--v-ink:#18263d;--v-coral:#ed653a}
+.veltora-storefront>section.market-hero{background:#e8f0ff!important;color:#152e57!important;overflow:hidden}
+.veltora-storefront>section.market-hero:before{background:radial-gradient(ellipse at 85% 20%,#b6d1ff 0,transparent 46%),linear-gradient(115deg,#f0f5ff,#dceaff)!important}
+.veltora-storefront .market-hero-inner{max-width:1440px;margin:auto;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:32px;padding:clamp(32px,5vw,76px) clamp(20px,4vw,64px)!important}
+.veltora-storefront .market-hero-copy h1{color:#132c55!important;font-size:clamp(3rem,5.4vw,5.5rem)!important;line-height:1.02!important;margin:18px 0 12px}
+.veltora-storefront .market-hero-copy h1 span{color:#1758c5!important;-webkit-text-fill-color:#1758c5!important}
+.veltora-storefront .market-hero-eyebrow{color:#174bb5!important;background:#fff!important;border:1px solid #cbdcf8!important;border-radius:30px!important;padding:7px 12px!important;gap:7px}
+.veltora-storefront .market-hero-description{color:#405673!important;font-size:16px;line-height:1.6;max-width:490px}
+.market-hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+.market-hero-actions a{display:inline-flex;align-items:center;gap:10px;padding:14px 20px;border-radius:10px;font-weight:700;font-size:14px}
+.market-hero-actions a:first-child{background:#174bb5;color:#fff}
+.market-hero-actions a:last-child{background:#fff;color:#174bb5;border:1px solid #c5d7f3}
+.market-hero-showcase{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:repeat(2,135px);gap:12px;transform:rotate(-1deg)}
+.market-hero-tile{position:relative;overflow:hidden;background:#fff;border:1px solid #d5e1f5;border-radius:20px;box-shadow:0 10px 28px rgba(35,65,115,.13);display:flex;align-items:center;justify-content:center}
+.market-hero-tile.tile-0{grid-row:span 2}
+.market-hero-tile img{width:100%;height:100%;object-fit:contain;padding:12px 12px 28px}
+.market-hero-tile span{position:absolute;bottom:8px;left:10px;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#f0f5ff;color:#244572;font-size:11px;font-weight:700;padding:5px 9px;border-radius:20px}
+.veltora-storefront>section:nth-of-type(2) article.group{border-radius:16px!important;box-shadow:0 4px 14px rgba(26,45,80,.06)!important}
+.veltora-storefront>section:nth-of-type(2) article.group h3{font-weight:700!important}
+.veltora-storefront>header a[href="#catalog"]{background:#174bb5!important}
+@media(max-width:767px){
+ .veltora-storefront .market-hero-inner{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:18px 14px!important}
+ .veltora-storefront .market-hero-copy h1{font-size:clamp(1.9rem,8vw,2.7rem)!important;margin:9px 0 5px}
+ .veltora-storefront .market-hero-description{font-size:13px;line-height:1.45}
+ .market-hero-actions{margin-top:12px;gap:8px}
+ .market-hero-actions a{padding:10px 12px;font-size:12px}
+ .market-hero-showcase{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:100px;gap:8px;transform:none}
+ .market-hero-tile.tile-0{grid-row:auto}
+ .market-hero-tile{border-radius:12px}
+ .market-hero-tile img{padding:5px 5px 23px}
+ .market-hero-tile span{font-size:9px;left:5px;bottom:5px;padding:3px 5px}
+}
