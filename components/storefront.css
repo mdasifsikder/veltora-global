@@ -128,3 +128,35 @@
  .market-hero-tile img{padding:5px 5px 23px}
  .market-hero-tile span{font-size:9px;left:5px;bottom:5px;padding:3px 5px}
 }
+
+/* Department-led marketplace navigation */
+.veltora-storefront .market-search-bar{background:#fff;padding:8px clamp(14px,4vw,64px) 12px}
+.market-search-bar form{max-width:1312px;margin:auto;display:flex;align-items:center;gap:12px;border:2px solid #174bb5;border-radius:10px;padding:4px 4px 4px 14px;color:#174bb5}
+.market-search-bar input{flex:1;min-width:0;outline:none;background:white;color:#18263d;font-size:16px;padding:9px 0}
+.market-search-bar button,.market-browse{background:#174bb5;color:white;font-weight:700;border-radius:7px;padding:11px 20px}
+.market-departments{background:#15386b;color:white}
+.department-inner{max-width:1440px;margin:auto;display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:8px clamp(14px,4vw,64px)}
+.department-inner button{white-space:nowrap;padding:9px 14px;font-size:13px;font-weight:600;border-radius:6px}
+.department-inner button:hover,.department-inner button[aria-pressed=true]{background:#315a91}
+.department-inner .department-all{display:inline-flex;gap:8px;align-items:center;background:#fff;color:#15386b}
+.veltora-storefront .market-hero-inner{grid-template-columns:1fr 1.15fr;gap:24px;padding:24px clamp(16px,4vw,64px)!important}
+.veltora-storefront .market-hero-copy h1{font-size:clamp(2.2rem,4vw,4rem)!important;margin:12px 0 8px}
+.veltora-storefront .market-hero-description{font-size:15px;line-height:1.5;margin-bottom:14px}
+.market-browse{display:inline-flex;gap:12px;align-items:center}
+.market-hero-showcase{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(1,155px);transform:none;gap:10px}
+.market-hero-tile.tile-0{grid-row:auto}
+.market-hero-tile{border-radius:12px;box-shadow:0 3px 12px #15386b16}
+.market-hero-tile img{padding:8px 8px 30px}
+@media(max-width:767px){
+ .market-search-bar{padding:4px 12px 9px}
+ .market-search-bar button{padding:9px 12px;font-size:13px}
+ .department-inner{padding:7px 12px;gap:5px}
+ .department-inner button{padding:7px 10px;font-size:12px}
+ .veltora-storefront .market-hero-inner{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:14px 12px!important}
+ .veltora-storefront .market-hero-copy h1{font-size:1.65rem!important;margin:6px 0}
+ .veltora-storefront .market-hero-description{font-size:13px;margin-bottom:8px}
+ .market-browse{padding:8px 12px;font-size:12px}
+ .market-hero-showcase{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:90px;gap:6px}
+ .market-hero-tile span{font-size:9px;left:4px;bottom:4px;padding:3px 4px}
+ .market-hero-tile img{padding:4px 4px 23px}
+}
