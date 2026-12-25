@@ -7,7 +7,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261220092129_storefront_cj_feed_price.sql'), 'utf8');
 const api = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
-const page = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
+const page = fs.readFileSync(path.join(root, 'components/StorefrontClient.js'), 'utf8');
 
 test('storefront returns original CJ feed price separately from country-local price', () => {
   assert.match(migration, /get_verified_storefront_products_page_v2/);
