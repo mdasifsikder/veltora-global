@@ -62,7 +62,7 @@ async function getAgentAnalytics(db) {
  const {data,error}=await db.from('site_settings').select('value,updated_at').eq('key','openseo_analytics_snapshot').maybeSingle();
  const snap=data?.value;
  const generated=Date.parse(snap?.generatedAt||'');
- if(error||!snap||snap.status!=='connected_snapshot'||!Number.isFinite(generated)||generated>Date.now()||Date.now()-generated>48*60*60*1000||snap.siteUrl!==(process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app').replace(/\/$/,'') )return live;
+ if(error||!snap||snap.status!=='connected_snapshot'||!Number.isFinite(generated)||generated>Date.now()||Date.now()-generated>48*60*60*1000||String(snap.siteUrl||'').replace(/\/$/,'')!==(process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app').replace(/\/$/,'') )return live;
  const sc=snap.searchConsole;
  return {status:'snapshot',source:'OpenSEO dated snapshot',generatedAt:snap.generatedAt,range:snap.range,missing:live.missing||[],errors:live.errors||[],ga4:snap.ga4?{rows:(snap.ga4.channels||[]).map(c=>({source:'OpenSEO snapshot',range:snap.range,...c}))}:null,searchConsole:sc?{rows:Array.isArray(sc.queries)?sc.queries:[]}:null};
 }
@@ -998,7 +998,7 @@ export async function POST(req){
      commissionSync.message,
      'Recorded outbound affiliate clicks in the last 7 days: '+(clickResult.data?.length||0)+'.',
      'Top clicked product/seller pairs: '+JSON.stringify(Object.entries((clickResult.data||[]).reduce((acc,row)=>{const key=String(row.product_title||'Unknown product')+' — '+String(row.partner_name||'Unknown seller');acc[key]=(acc[key]||0)+1;return acc;},{})).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([label,count])=>({label,count})))+'.',
-     'Google read-only analytics connector status: '+googleReport.status+'. Missing configuration: '+(googleReport.missing||[]).join(', ')+'. Errors: '+(googleReport.errors||[]).join('; ')+'.',
+     'Google analytics source: '+(googleReport.source||'Google read-only API')+'; snapshot generated at: '+(googleReport.generatedAt||'not applicable')+'; status: '+googleReport.status+'. Missing configuration: '+(googleReport.missing||[]).join(', ')+'. Errors: '+(googleReport.errors||[]).join('; ')+'.',
      'GA4 sessions/users/engagement by channel and landing page (last 7 completed days): '+ga4Summary+'.',
      'Search Console queries/pages/countries (last 7 completed days; 3-day freshness buffer): '+searchSummary+'.',
      'GA4 sessions and Search Console clicks/impressions are separate measurements from affiliate outbound clicks; do not equate any one of them with sales or commissions.',
