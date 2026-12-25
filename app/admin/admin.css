@@ -128,3 +128,27 @@
 @media (prefers-reduced-motion: reduce) {
   .veltora-admin *, .veltora-admin *::before, .veltora-admin *::after { transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Owner workspace visual refinements */
+.veltora-admin-login {
+ background: radial-gradient(ellipse at 15% 15%, #243c5e 0%, transparent 45%), radial-gradient(ellipse at 90% 80%, #453421 0%, transparent 36%), #080e1b !important;
+}
+.veltora-admin-login form {
+ background: linear-gradient(155deg, #1b293e, #101827) !important;
+ border-color: rgba(232,189,103,.3) !important;
+ box-shadow: 0 24px 80px rgba(0,0,0,.38);
+ padding: 30px !important;
+}
+.veltora-admin-login h1 { letter-spacing: -.035em; }
+.veltora-admin-login button { background: linear-gradient(135deg,#f4d38d,#d9a54d) !important; }
+.veltora-admin aside button { font-size: 13px; }
+.veltora-admin section > div[class*="grid"] { gap: 16px; }
+.veltora-admin section h2 { font-weight: 800; }
+@media (min-width: 1024px) {
+ .veltora-admin aside { background: linear-gradient(160deg,#172337,#0d1524); }
+ .veltora-admin aside button { padding: 12px 14px; }
+}
+@media (max-width: 1023px) {
+ .veltora-admin > header { position: relative; }
+ .veltora-admin aside { top: 0; }
+}
