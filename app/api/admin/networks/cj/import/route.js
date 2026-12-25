@@ -172,7 +172,7 @@ export async function POST() {
       const imageCandidate = String(product.imageLink || '');
       let imageUrl = '';
       if (isAcceptableHttpsUrl(imageCandidate)) imageUrl = imageCandidate;
-      const description = String(product.description || '').trim().slice(0, 5000);
+      const description = String(product.description || '').trim();
       let merchantUrl = '';
       try {
         const decoded = new URL(clickUrl).searchParams.get('url') || '';
