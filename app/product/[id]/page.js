@@ -11,7 +11,7 @@ export const revalidate = 0;
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://veltora-global.vercel.app";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const { normalizeCountryCode, isCurrentAvailableMarket, countryName } = marketAvailability;
-const { hasApprovedAdvertiserProgram } = publicationGate;
+const { hasApprovedAdvertiserProgram, resolveVerifiedLinkTimestamp } = publicationGate;
 
 function formatPrice(price, currency) {
   const amount = Number(price);
