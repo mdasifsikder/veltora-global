@@ -14,7 +14,7 @@ test('storefront category endpoint reads country-verified dynamic category facet
   assert.match(route, /product_count/);
 });
 
-test('home category filters include categories beyond the first loaded product page', () => {
-  assert.match(home, /api\/storefront-categories\?country=/);
-  assert.match(home, /verifiedCategories\.map\(item=>String\(item\.category_path/);
+test('home category filters use verified country facets and actual product data beyond the first page', () => {
+  assert.match(home, /api\\/storefront-categories\\?country=/);
+  assert.match(home, /buildAvailableCategories\\(verifiedCategories,products\\)/);
 });
