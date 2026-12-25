@@ -134,13 +134,11 @@ export default async function ProductDetailPage({ params, searchParams }) {
           <p className="text-xs font-bold uppercase tracking-[.18em] text-blue-700">{product.category || "Product discovery"}</p>
           <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-4xl">{product.title}</h1>
           <p className="mt-3 text-sm text-slate-500">Offered by {product.partner_name || "an independent partner seller"}</p>
-          <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
-            <p className="text-xs font-bold text-emerald-900">{product.market.evidence_type === "network_api" ? "Seller-feed country eligibility confirmed for" : "Seller availability evidence checked for"}{" "}{countryName(marketCode)}</p>
-            {price && <>
-              <p className="mt-1 text-lg font-black text-emerald-950">{price}</p>
-              <p className="mt-1 text-xs leading-5 text-emerald-800">{hasVerifiedLocalPrice ? "Verified market price in the seller feed." : "Latest seller-feed listing price; the seller may change the final price, currency or taxes before checkout."}</p>
-            </>}
-            {verifiedOffer && product.market.delivery_note && <p className="mt-1 text-xs leading-5 text-emerald-800">{product.market.delivery_note}</p>}{!verifiedOffer && <p className="mt-1 text-xs leading-5 text-amber-900">Product information is available. Purchase links appear only after seller and country availability checks pass.</p>}
+          <div className={verifiedOffer ? "mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3" : "mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3"}>
+            <p className={verifiedOffer ? "text-xs font-bold text-emerald-900" : "text-xs font-bold text-amber-950"}>{verifiedOffer ? (product.market.evidence_type === "network_api" ? "Seller-feed country eligibility confirmed for " : "Seller availability evidence checked for ") + countryName(marketCode) : "Product details available · offer not verified for this market"}</p>
+            {price && <><p className="mt-1 text-lg font-black text-emerald-950">{price}</p><p className="mt-1 text-xs leading-5 text-emerald-800">Verified market price in the seller feed.</p></>}
+            {verifiedOffer && product.market.delivery_note && <p className="mt-1 text-xs leading-5 text-emerald-800">{product.market.delivery_note}</p>}
+            {!verifiedOffer && <p className="mt-1 text-xs leading-5 text-amber-900">Product information is available. Purchase links appear only after seller and country availability checks pass.</p>}
           </div>
           <p className="mt-6 whitespace-pre-line text-base leading-7 text-slate-600">{product.description || "Review the seller's listing for current product details."}</p>
           <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-4">
@@ -150,10 +148,10 @@ export default async function ProductDetailPage({ params, searchParams }) {
                 <p className="bg-slate-50 px-3 py-2 text-xs font-bold">Seller checkout</p>
                 <iframe title={product.title + " seller checkout"} src={product.checkout_url} className="min-h-[620px] w-full bg-white" sandbox="allow-forms allow-scripts allow-same-origin allow-popups" allow="payment *" referrerPolicy="strict-origin-when-cross-origin" />
               </div>
+            ) : verifiedOffer ? (
+              <a href={"/go/" + product.id + "?market=" + marketCode} target="_blank" rel="sponsored nofollow noopener" className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-slate-950 px-5 py-4 text-sm font-bold text-white transition hover:bg-blue-700">Continue to seller in a new tab</a>
             ) : (
-              <a href={"/go/" + product.id + "?market=" + marketCode} target="_blank" rel="sponsored nofollow noopener" className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-slate-950 px-5 py-4 text-sm font-bold text-white transition hover:bg-blue-700">
-                Continue to seller in a new tab
-              </a>
+              <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-center text-sm font-semibold text-slate-500">Seller link unavailable until verification is complete</p>
             )}
           </div>
           <a href="/policies" className="mt-4 text-xs text-slate-500 underline">Affiliate disclosure & policies</a>
