@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const route = fs.readFileSync(path.join(__dirname, '..', 'app/api/storefront-categories/route.js'), 'utf8');
-const home = fs.readFileSync(path.join(__dirname, '..', 'app/page.js'), 'utf8');
+const home = fs.readFileSync(path.join(__dirname, '..', 'components/StorefrontClient.js'), 'utf8');
 
 test('storefront category endpoint reads country-verified dynamic category facets', () => {
   assert.match(route, /get_verified_storefront_categories_v2/);
