@@ -33,8 +33,16 @@ test('storefront RPCs are invoker-only and executable only by the server service
 });
 
 const discoveryRoute = fs.readFileSync(path.join(root, 'app/api/storefront-products/route.js'), 'utf8');
-const discoveryPage = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
+const discoveryPage = fs.readFileSync(path.join(root, 'components/StorefrontClient.js'), 'utf8');
+const serverPage = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
 const discoveryMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261220193555_global_catalog_discovery_fallback.sql'), 'utf8');
+
+test('home page server-renders verified catalog data using a server-only database client', () => {
+  assert.match(serverPage, /import \{ adminDb \} from ['"]\.\.\/lib\/server-admin['"]/);
+  assert.match(serverPage, /get_verified_storefront_products_page_v2/);
+  assert.match(serverPage, /get_public_catalog_discovery_page_v1/);
+  assert.match(serverPage, /x-vercel-ip-country/);
+});
 
 test('global discovery fallback never exposes a purchase action without country evidence', () => {
   assert.match(discoveryRoute, /get_public_catalog_discovery_page_v1/);
