@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const storefront = fs.readFileSync(path.join(root, 'app/page.js'), 'utf8');
+const storefront = fs.readFileSync(path.join(root, 'components/StorefrontClient.js'), 'utf8');
 const networkSearch = fs.readFileSync(path.join(root, 'app/api/network-search/route.js'), 'utf8');
 
 test('partner network search starts automatically after a short typing debounce', () => {
