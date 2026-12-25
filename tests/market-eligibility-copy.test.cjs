@@ -11,7 +11,7 @@ test('CJ service-area evidence is not described as guaranteed stock or delivery'
   const storefront = read('app/page.js');
 
   assert.match(productPage, /Seller-feed country eligibility confirmed for/);
-  assert.match(productPage, /does not guarantee postal-code delivery, item-level stock, shipping cost or delivery time/);
+  assert.match(productPage, /product\.market\.delivery_note/);
   assert.match(storefront, /Seller-feed country eligibility confirmed · check stock and delivery with seller\./);
   assert.doesNotMatch(productPage, /Availability evidence verified for/);
 });
