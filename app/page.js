@@ -8,6 +8,19 @@ export const revalidate = 0;
 
 const PAGE_SIZE = 24;
 
+function toDiscoveryProducts(rows) {
+  return (Array.isArray(rows) ? rows : []).map(product => ({
+    ...product,
+    discovery_only: true,
+    market_currency: null,
+    market_price: null,
+    market_delivery_note: null,
+    affiliate_url: null,
+    checkout_url: null,
+    checkout_embed_enabled: false
+  }));
+}
+
 async function getInitialCatalog(countryCode) {
   try {
     const db = adminDb();
@@ -24,6 +37,23 @@ async function getInitialCatalog(countryCode) {
       const rows = Array.isArray(data) ? data : [];
       const hasMore = rows.length > PAGE_SIZE;
       const products = rows.slice(0, PAGE_SIZE);
+      if (!products.length) {
+        const { data: discoveryData, error: discoveryError } = await db.rpc('get_public_catalog_discovery_page_v1', {
+          p_limit: PAGE_SIZE
+        });
+        if (discoveryError) throw discoveryError;
+        const discoveryProducts = toDiscoveryProducts(discoveryData);
+        return {
+          products: discoveryProducts,
+          initialCatalogLoaded: true,
+          market: countryCode,
+          nextCursor: null,
+          hasMore: false,
+          message: discoveryProducts.length
+            ? 'No verified seller offers are available for this country yet. Browse the global catalog; purchase links stay disabled until country availability is verified.'
+            : 'No products are currently available for discovery.'
+        };
+      }
       const last = products[products.length - 1];
       return {
         products,
@@ -42,16 +72,7 @@ async function getInitialCatalog(countryCode) {
       p_limit: PAGE_SIZE
     });
     if (error) throw error;
-    const products = (Array.isArray(data) ? data : []).map(product => ({
-      ...product,
-      discovery_only: true,
-      market_currency: null,
-      market_price: null,
-      market_delivery_note: null,
-      affiliate_url: null,
-      checkout_url: null,
-      checkout_embed_enabled: false
-    }));
+    const products = toDiscoveryProducts(data);
     return {
       products,
       initialCatalogLoaded: true,
