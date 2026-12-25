@@ -125,7 +125,7 @@ export default async function ProductDetailPage({ params, searchParams }) {
       <article className="mx-auto grid max-w-5xl gap-8 px-5 py-10 md:grid-cols-2 md:py-16">
         <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
           {product.image_url && /^https:\/\//i.test(product.image_url) ? (
-            <img src={product.image_url} alt={product.title} className="aspect-square w-full object-cover" />
+            <img src={product.image_url} alt={product.title} className="aspect-square w-full object-contain bg-white" />
           ) : (
             <div className="grid aspect-square place-items-center bg-slate-100 text-sm text-slate-500">Product image not provided</div>
           )}
@@ -140,7 +140,7 @@ export default async function ProductDetailPage({ params, searchParams }) {
             {verifiedOffer && product.market.delivery_note && <p className="mt-1 text-xs leading-5 text-emerald-800">{product.market.delivery_note}</p>}
             {!verifiedOffer && <p className="mt-1 text-xs leading-5 text-amber-900">Product information is available. Purchase links appear only after seller and country availability checks pass.</p>}
           </div>
-          <p className="mt-6 whitespace-pre-line text-base leading-7 text-slate-600">{product.description || "Review the seller's listing for current product details."}</p>
+          <section className="mt-7 min-w-0 overflow-visible" aria-labelledby="product-description-heading"><h2 id="product-description-heading" className="text-xl font-bold tracking-tight text-slate-900">Full product description</h2><div className="mt-4 max-w-none whitespace-pre-wrap break-words text-[15px] leading-8 text-slate-700 [overflow-wrap:anywhere]">{product.description || "The seller has not provided a written product description. Review the seller’s listing for complete specifications and current details."}</div></section>
           <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-4">
             <p className="text-xs leading-6 text-slate-500">Final price, payment, delivery, returns and customer support are determined by the seller. Veltora Global may earn a commission from qualifying purchases through affiliate links.</p>
             {verifiedOffer && embedded ? (
