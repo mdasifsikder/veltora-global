@@ -510,7 +510,7 @@ async function syncJoinedCjDrafts(db){
    const clickUrl=String(linkCode?.clickUrl||'').trim();
   const imageCandidate=String(product?.imageLink||'');
   let imageUrl='';if(isAcceptableHttpsUrl(imageCandidate))imageUrl=imageCandidate;
-  const description=String(product.description||'').trim().slice(0,5000);
+  const description=String(product.description||'').trim();
   const price=Number(product?.price?.amount);
   let valid=isAcceptableHttpsUrl(clickUrl);
    if(linkCode==null)linkDiagnostics.link_code_null++;else if(!clickUrl)linkDiagnostics.click_url_missing++;else if(valid)linkDiagnostics.https_click_url++;else linkDiagnostics.non_https_click_url++;
