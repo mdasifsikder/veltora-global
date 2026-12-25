@@ -284,3 +284,16 @@
  .veltora-storefront .veltora-category-tile{min-height:112px!important;padding:12px!important;border-radius:7px!important}
  .veltora-storefront>section#catalog{padding:38px 14px 46px!important}
 }
+
+/* Explicitly target the country selector panel without brittle generated utility selectors. */
+.veltora-storefront>section#catalog>div[class*="rounded-"]{
+ background:#efede5!important;border:1px solid #e1dccf!important;border-radius:8px!important;box-shadow:none!important
+}
+.veltora-storefront>section#catalog>div[class*="rounded-"] input,
+.veltora-storefront>section#catalog>div[class*="rounded-"] select{
+ border:1px solid #ded9cd!important;border-radius:6px!important;box-shadow:none!important;background:#fffefa!important
+}
+.veltora-storefront>section#catalog>div[class*="rounded-"] input:focus,
+.veltora-storefront>section#catalog>div[class*="rounded-"] select:focus{
+ border-color:#78917d!important;box-shadow:0 0 0 3px rgba(49,91,69,.1)!important
+}
