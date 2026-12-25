@@ -25,7 +25,6 @@ export default async function sitemap() {
   ];
   const entries = staticRoutes.map(([path, changeFrequency, priority]) => ({
     url: base + path,
-    lastModified: now,
     changeFrequency,
     priority,
   }));
