@@ -26,6 +26,11 @@ export async function GET(req) {
     if (error) return fail(error.message, 500);
     return NextResponse.json({ ads: data?.value || { enabled:false, client_id:'', slot_id:'' } });
   }
+  if (type === 'analytics') {
+    const { data, error } = await db.from('site_settings').select('value,updated_at').eq('key','openseo_analytics_snapshot').maybeSingle();
+    if (error) return fail(error.message, 500);
+    return NextResponse.json({ analytics: data?.value || null, updated_at: data?.updated_at || null });
+  }
   if (type === 'partners') {
     const page = Math.max(1, Math.min(100000, Number.parseInt(new URL(req.url).searchParams.get('page') || '1', 10) || 1));
     const pageSize = Math.max(1, Math.min(200, Number.parseInt(new URL(req.url).searchParams.get('page_size') || '200', 10) || 200));
