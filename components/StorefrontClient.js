@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { Search, ExternalLink, Sparkles, ShieldCheck, Globe2, Menu, X } from 'lucide-react';
-import AdSenseBanner from '../components/AdSenseBanner';
+import AdSenseBanner from './AdSenseBanner';
 
 import catalogCategories from '../lib/catalog-categories.cjs';
 const { CATEGORIES, categoryMatches } = catalogCategories;
