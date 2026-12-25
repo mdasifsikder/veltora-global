@@ -29,11 +29,11 @@ function displayMarketPrice(product){
  return 'Check seller price';
 }
 const FALLBACK='https://placehold.co/600x450/e2e8f0/64748b?text=Product+image+not+available';
-export default function Storefront({ initialProducts = [], initialMarket = '', initialCatalogMessage = '', initialNextCursor = null, initialHasMore = false }){
+export default function Storefront({ initialProducts = [], initialCatalogLoaded = false, initialMarket = '', initialCatalogMessage = '', initialNextCursor = null, initialHasMore = false }){
  const [products,setProducts]=useState(initialProducts),[loading,setLoading]=useState(false),[query,setQuery]=useState(''),[category,setCategory]=useState('All'),[partnerFilter,setPartnerFilter]=useState('All'),[sortBy,setSortBy]=useState('newest'),[error,setError]=useState(''),[catalogMessage,setCatalogMessage]=useState(initialCatalogMessage),[checkoutProduct,setCheckoutProduct]=useState(null),[menuOpen,setMenuOpen]=useState(false),[marketCountry,setMarketCountry]=useState(initialMarket),[countrySearch,setCountrySearch]=useState(''),[marketResolved,setMarketResolved]=useState(true),[networkProducts,setNetworkProducts]=useState([]),[networkLoading,setNetworkLoading]=useState(false),[networkMessage,setNetworkMessage]=useState(''),[networkError,setNetworkError]=useState(''),[serverSearchResults,setServerSearchResults]=useState(null),[serverSearchTerm,setServerSearchTerm]=useState(''),[serverSearchLoading,setServerSearchLoading]=useState(false),[verifiedCategories,setVerifiedCategories]=useState([]),[visibleCount,setVisibleCount]=useState(24),[nextCursor,setNextCursor]=useState(initialNextCursor),[hasMore,setHasMore]=useState(initialHasMore),[loadingMore,setLoadingMore]=useState(false);
  const initialMarketRef=useRef(initialMarket),manualMarketRef=useRef(false);
  const visibleMarketOptions=useMemo(()=>{const term=normalizeSearch(countrySearch);if(!term)return MARKET_OPTIONS;return MARKET_OPTIONS.filter(([code,label])=>normalizeSearch(label).includes(term)||code.toLowerCase().includes(term));},[countrySearch]);
- useEffect(()=>{if(Array.isArray(initialProducts))return;let live=true;(async()=>{
+ useEffect(()=>{if(initialCatalogLoaded&&Array.isArray(initialProducts))return;let live=true;(async()=>{
   setLoading(true);
   try{
    const response=await fetch('/api/storefront-products',{cache:'no-store'});
@@ -54,7 +54,7 @@ export default function Storefront({ initialProducts = [], initialMarket = '', i
    }
   }catch(err){if(live&&!manualMarketRef.current){setError(err.message||'Product catalog is temporarily unavailable.');setProducts([]);}}
   finally{if(live){setMarketResolved(true);setLoading(false);}}
- })();return()=>{live=false;};},[initialProducts]);
+ })();return()=>{live=false;};},[initialProducts,initialCatalogLoaded]);
  useEffect(()=>{let live=true;(async()=>{
   if(!marketResolved)return;
   if(!/^[A-Z]{2}$/.test(marketCountry)){setProducts(current=>current.some(product=>product.discovery_only===true)?current:[]);setCatalogMessage(current=>current||'Browse the global catalog, then choose a country to check verified seller availability.');setLoading(false);return;}
