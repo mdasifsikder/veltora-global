@@ -15,7 +15,7 @@ test('AdSense loader is only rendered after explicit advertising consent', () =>
   assert.doesNotMatch(layout, /adsbygoogle\.js/);
   assert.match(banner, /localStorage\.getItem\('veltora_privacy_choice'\)==='all'/);
   assert.match(banner, /if\(!config\|\|!adsAllowed\)return null/);
-  assert.match(banner, /<Script[\s\S]*?src=\{'https:\/\/pagead\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/);
+  assert.match(banner, /<Script[\s\S]*?src=\{'https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/);
   assert.match(consent, /ad_storage: advertising/);
   assert.match(privacy, /the AdSense loader is not added/);
   assert.equal((layout + banner).match(/adsbygoogle\.js/g)?.length, 1);
