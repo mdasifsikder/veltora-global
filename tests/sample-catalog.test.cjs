@@ -6,7 +6,7 @@ const path=require('node:path');
 
 test('public storefront never imports or returns fabricated sample products',()=>{
  const route=fs.readFileSync(path.join(__dirname,'../app/api/storefront-products/route.js'),'utf8');
- const page=fs.readFileSync(path.join(__dirname,'../app/page.js'),'utf8');
+ const page=fs.readFileSync(path.join(__dirname,'../components/StorefrontClient.js'),'utf8');
  assert.doesNotMatch(route,/getSampleCatalog|sample_mode/);
  assert.match(route,/No verified affiliate offers are available for this country yet/);
  assert.match(route,/The verified product database is temporarily unreachable/);
