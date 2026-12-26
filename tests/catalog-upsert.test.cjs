@@ -43,6 +43,20 @@ test('duplicate refresh accepts a fresh provider-issued tracking URL and timesta
   assert.deepEqual(refreshFieldsOf({ affiliate_url: '', affiliate_link: '', link_verified_at: null }), {});
 });
 
+test('CJ feed refresh does not replace a longer reviewed description with a shorter snippet', () => {
+  const existing = { description: 'Merge PDF files, remove or rearrange individual pages, rotate documents, add signatures and export pages as JPG with Abelssoft Easy PDF for Windows.' };
+  const refresh = refreshFieldsOf({ description: 'Merge and edit PDF files.' }, existing);
+  assert.equal(Object.hasOwn(refresh, 'description'), false);
+});
+
+test('CJ feed refresh can still replace a shorter description with a fuller provider description', () => {
+  const refresh = refreshFieldsOf(
+    { description: 'Merge PDF files and remove individual pages using the official Abelssoft Easy PDF application.' },
+    { description: 'Merge PDFs.' }
+  );
+  assert.match(refresh.description, /remove individual pages/);
+});
+
 test('catalog identity rejects incomplete provider IDs', async () => {
   const { upsertAffiliateProductDraft } = require('../lib/catalog-upsert.cjs');
   await assert.rejects(() => upsertAffiliateProductDraft({}, {
