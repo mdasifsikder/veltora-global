@@ -62,7 +62,9 @@ test('Catalog Manager reports catalog integrity, not only row counts', () => {
   assert.match(route, /CATALOG INTEGRITY REPORT/);
   assert.match(route, /short_description/);
   assert.match(route, /missing_https_image/);
-  assert.match(route, /duplicateTitles/);
+  assert.match(route, /classifyDuplicateTitleGroups/);
+  assert.match(route, /possible_duplicate/);
+  assert.match(route, /distinct_platform_variants/);
 });
 
 test('Market Research is constrained to the connected CJ network', () => {
