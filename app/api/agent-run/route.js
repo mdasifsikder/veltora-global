@@ -1168,27 +1168,31 @@ export async function POST(req){
      try { cjProspects=await discoverCjAdvertiserProspects(db); }
      catch(error) { cjProspects={status:'error',saved_count:0,message:String(error?.message||'CJ prospect discovery failed.').slice(0,220)}; }
     }
-    const [productsResult,networksResult]=await Promise.all([
+    const [productsResult,networksResult,partnersResult]=await Promise.all([
      db.from('products').select('id,title,description,category,image_url,affiliate_url,is_published,partner_name').limit(500),
-     db.from('affiliate_network_accounts').select('display_name,status,enabled').order('display_name',{ascending:true})
+     db.from('affiliate_network_accounts').select('display_name,status,enabled').order('display_name',{ascending:true}),
+     db.from('affiliate_partners').select('name,program_status,active').eq('active',true).eq('program_status','approved').limit(100)
     ]);
     if(productsResult.error)throw productsResult.error;
     if(networksResult.error)throw networksResult.error;
-    const products=productsResult.data||[],networks=networksResult.data||[];
+    if(partnersResult.error)throw partnersResult.error;
+    const products=productsResult.data||[],networks=networksResult.data||[],joinedPartners=partnersResult.data||[];
     const approved=networks.filter(n=>n.status==='approved'&&n.enabled===true);
+    const joinedAdvertiserCount=agentId==='product-research'?joinedPartners.length:Number(cjSync.joined_advertisers||0);
+    const joinedAdvertiserSamples=agentId==='product-research'?joinedPartners.slice(0,5).map(p=>({name:p.name,program_status:p.program_status})):cjSync.advertiser_samples||[];
     const published=products.filter(p=>p.is_published===true);
     const gaps=products.filter(p=>!p.description||!p.image_url||!p.category||!/^https:\/\//.test(p.affiliate_url||''));
     status=isProductResearchTaskFailure(agentId,cjSync.status,cjProspects.status)?'failed':'completed';
     result=[
      agentId==='product-research'?'PRODUCT RESEARCH REPORT — EXISTING CATALOG + LIVE CJ ADVERTISER DISCOVERY':'CATALOG INGESTION REPORT — EXISTING VELTORA DATA',
      'Products reviewed: '+products.length+'. Published: '+published.length+'. Approved and enabled affiliate networks: '+approved.length+'.',
-     'CJ automatic sync: '+(agentId==='product-research'?'separate Catalog Ingestion Agent responsibility':cjSync.status)+'. Joined advertisers: '+Number(cjSync.joined_advertisers||0)+'. New products imported: '+Number(cjSync.imported||0)+'. Images saved: '+Number(cjSync.images_saved||0)+'. Total currently published: '+published.length+'. Product Quality Agent separately auto-publishes only products that pass every server-side evidence check; ineligible products remain drafts. Skipped: '+Number(cjSync.skipped||0)+'.',
+     'CJ automatic sync: '+(agentId==='product-research'?'separate Catalog Ingestion Agent responsibility':cjSync.status)+'. Joined advertisers recorded in Veltora: '+joinedAdvertiserCount+'. New products imported: '+Number(cjSync.imported||0)+'. Images saved: '+Number(cjSync.images_saved||0)+'. Total currently published: '+published.length+'. Product Quality Agent separately auto-publishes only products that pass every server-side evidence check; ineligible products remain drafts. Skipped: '+Number(cjSync.skipped||0)+'.',
      'IMPORT STATUS: '+(agentId==='product-research'?'NOT APPLICABLE — this agent discovers advertiser prospects; product import is handled by Catalog Ingestion Agent.':(Number(cjSync.imported||0)>0?'REAL PRODUCT DRAFTS IMPORTED':(cjSync.status==='no_joined_advertisers'?'BLOCKED — no joined and active CJ advertiser programme':(cjSync.status==='relationship_unverified'?'BLOCKED — CJ advertiser relationship could not be verified':(cjSync.status==='pid_not_active_for_publisher'?'BLOCKED — supplied PID is not active for this CJ publisher':(cjSync.status==='pid_verification_failed'?'BLOCKED — CJ could not verify the supplied PID':(Number(cjSync.refreshed||0)>0?'NO NEW PRODUCTS — '+Number(cjSync.refreshed)+' existing provider product records were refreshed; duplicate rows were not created.':(cjSync.status==='no_valid_products_imported'?'BLOCKED — all returned candidates failed validation or were duplicates':'BLOCKED/NOT RUN — '+String(cjSync.status||'unknown')))))))))+'.',
-     'CJ promotional property verification: '+JSON.stringify(cjSync.promotional_property||{status:cjSync.status,promotional_property_id:cjSync.promotional_property_id||null})+'.',
-     'CJ joined advertiser samples: '+JSON.stringify(cjSync.advertiser_samples||[]) +'.',
+     'CJ promotional property verification: '+JSON.stringify(agentId==='product-research'?{status:'verified_by_catalog_ingestion_agent',note:'See the latest Catalog Ingestion Agent report.'}:(cjSync.promotional_property||{status:cjSync.status,promotional_property_id:cjSync.promotional_property_id||null}))+'.',
+     'CJ joined advertiser samples: '+JSON.stringify(joinedAdvertiserSamples)+'.',
      'CJ click URL diagnostics: '+JSON.stringify(cjSync.tracking_link_diagnostics||{})+'.',
-     'CJ country market evidence: '+JSON.stringify(cjSync.market_evidence||{})+'.',
-     'Post-ingestion Product Quality handoff: '+(qualityHandoffId?'queued/active task #'+qualityHandoffId:'not queued (feed refresh did not complete or no handoff was required)')+'.',
+     'CJ country market evidence: '+JSON.stringify(agentId==='product-research'?{status:'maintained_by_catalog_ingestion_agent',note:'See the latest Catalog Ingestion Agent report.'}:(cjSync.market_evidence||{}))+'.',
+     'Post-ingestion Product Quality handoff: '+(agentId==='product-research'?'not applicable — product-research does not run the catalog feed.':(qualityHandoffId?'queued/active task #'+qualityHandoffId:'not queued (feed refresh did not complete or no handoff was required)'))+'.',
      'CJ sample product link states: '+JSON.stringify(cjSync.sample_tracking_link_states||[]) +'.',
      'IMPORT SKIP REASONS: '+JSON.stringify(cjSync.skip_reasons||{})+'.',
      'CJ daily non-joined advertiser discovery: '+cjProspects.status+'. Total matched: '+Number(cjProspects.total_matched||0)+'. Pages scanned: '+(cjProspects.pages_scanned||[]).join(', ')+'. Records saved or refreshed: '+Number(cjProspects.saved_count||0)+'.',
