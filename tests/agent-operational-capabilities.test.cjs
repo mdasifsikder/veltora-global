@@ -75,8 +75,8 @@ test('recurring and on-demand agents preserve separate scheduling responsibiliti
   assert.match(events, /'on_demand'/);
   assert.match(events, /'catalog-ingestion-agent'.*'scheduled',240/);
   assert.match(events, /'product-quality-agent'.*'scheduled',60/);
-  assert.match(events, /Daily CEO Growth & Operations Command/);
-  assert.ok(events.includes("make('ceo-orchestrator','Daily CEO Growth & Operations Command','scheduled',1440"));
+  assert.match(events, /Hourly CEO Growth & Operations Command/);
+  assert.ok(events.includes("make('ceo-orchestrator','Hourly CEO Growth & Operations Command','scheduled',60"));
   assert.ok(events.includes("make('traffic-growth','Continuous Organic Traffic Acquisition','scheduled',360"));
   assert.match(route, /agentId==='traffic-growth'/);
   assert.match(route, /SPECIALIST WORK QUEUE/);
@@ -89,4 +89,11 @@ test('catalog ingestion and Product Quality remain separate and the publication 
   assert.match(route, /hasCurrentMarketEvidence/);
   assert.match(route, /hasApprovedAdvertiserProgram/);
   assert.match(route, /No verification timestamp, market evidence, product fact or affiliate approval was fabricated/);
+});
+
+
+test('successful CJ ingestion immediately queues strict Product Quality validation', () => {
+  assert.match(route, /Post-ingestion product quality and auto-publication check/);
+  assert.match(route, /agent_name:'product-quality-agent',status:'queued'/);
+  assert.match(route, /\['synced','refreshed','no_valid_products_imported'\]/);
 });
