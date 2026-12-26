@@ -67,6 +67,13 @@ test('Catalog Manager reports catalog integrity, not only row counts', () => {
   assert.match(route, /distinct_platform_variants/);
 });
 
+test('Analytics Agent labels GA4 and Search Console data with the source-reported date ranges', () => {
+  assert.match(route, /describeAnalyticsRange/);
+  assert.match(route, /describeAnalyticsRange\(ga4Range\)/);
+  assert.match(route, /describeAnalyticsRange\(searchConsoleRange\)/);
+  assert.doesNotMatch(route, /last 7 completed days/);
+});
+
 test('Market Research is constrained to the connected CJ network', () => {
   assert.match(route, /CJ-ONLY LIVE OFFICIAL PUBLISHER SOURCES/);
   assert.match(route, /const officialPrograms=\[\s*\{name:'CJ Affiliate'/);
