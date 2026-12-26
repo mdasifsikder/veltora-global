@@ -845,3 +845,24 @@
 @media(prefers-reduced-motion:reduce){
  .veltora-storefront *,.veltora-storefront *:before,.veltora-storefront *:after{transition-duration:.01ms!important;animation-duration:.01ms!important}
 }
+
+
+/* Veltora colour accents: preserve layout and catalog behavior. */
+.veltora-storefront{--vg-blue:#315ee8;--vg-teal:#087f78;--vg-muted:#52647e;background:#f3f6ff!important}
+.veltora-storefront>header{background:linear-gradient(105deg,#fff 35%,#edf2ff 75%,#e6f8f5)!important;border-bottom:1px solid #d2dcf5!important}
+.veltora-storefront>section:first-of-type{background:radial-gradient(ellipse at 85% 20%,#087f8a 0%,transparent 40%),linear-gradient(115deg,#152c69 0%,#344bb3 48%,#5c3caa 100%)!important}
+.veltora-storefront .veltora-discovery{background:linear-gradient(135deg,#f1f5ff,#f7f0ff 55%,#eaf9f5)!important;border-radius:22px}
+.veltora-storefront .veltora-category-tile:nth-child(5n+1){--tile:#e5edff;--accent:#254fc0}
+.veltora-storefront .veltora-category-tile:nth-child(5n+2){--tile:#e0f6ef;--accent:#087b63}
+.veltora-storefront .veltora-category-tile:nth-child(5n+3){--tile:#f4e8ff;--accent:#7437b5}
+.veltora-storefront .veltora-category-tile:nth-child(5n+4){--tile:#ffeddd;--accent:#a34814}
+.veltora-storefront .veltora-category-tile:nth-child(5n){--tile:#ffe7f0;--accent:#a52e63}
+.veltora-storefront .veltora-category-tile{background:linear-gradient(145deg,#fff,var(--tile,#e5edff))!important;border-color:var(--tile,#d7e3ff)!important}
+.veltora-storefront .veltora-category-tile>span:last-child{color:var(--accent,#315ee8)!important}
+.veltora-storefront .veltora-category-tile:hover{border-color:var(--accent,#315ee8)!important}
+.veltora-storefront>section#catalog{background:linear-gradient(180deg,#f0f5ff,#f8f5ff 55%,#f2f8ff)!important}
+.veltora-storefront>section#catalog article.group{border-color:#d8e2fa!important}
+.veltora-storefront>section#catalog article.group button,.veltora-storefront>header a[href="#catalog"]{background:linear-gradient(115deg,#315ee8,#7042c5)!important}
+.veltora-storefront>section#why-veltora{background:linear-gradient(100deg,#e8efff,#e5f8f3,#f3eaff)!important}
+.veltora-storefront>section#why-veltora>div>div:nth-child(2) svg{color:#087f78!important}
+.veltora-storefront>section#why-veltora>div>div:nth-child(3) svg{color:#7642b8!important}
