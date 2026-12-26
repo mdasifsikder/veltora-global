@@ -23,6 +23,19 @@ test('fallback creates a multi-channel plan from verified published products', (
   assert.match(result, /No social account is accessed/);
 });
 
+test('fallback uses measured GA4 and Search Console snapshot rows when connected', () => {
+  const result = buildOrganicGrowthFallback([], 4, {
+    status: 'connected',
+    source: 'OpenSEO dated snapshot',
+    generatedAt: '2026-12-26T06:23:24.096Z',
+    ga4: { rows: [{ channel: 'Organic Search', sessions: 3, users: 1 }] },
+    searchConsole: { rows: [{ query: 'veltora', clicks: 0, impressions: 3, position: 4 }] }
+  });
+  assert.match(result, /OpenSEO dated snapshot/);
+  assert.match(result, /Organic Search/);
+  assert.match(result, /veltora/);
+});
+
 test('fallback excludes products without verified HTTPS affiliate destinations', () => {
   const result = buildOrganicGrowthFallback([
     { id: 'bad', title: 'Unverified Product', affiliate_url: 'javascript:alert(1)' },
