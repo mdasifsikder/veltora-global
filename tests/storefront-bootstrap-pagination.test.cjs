@@ -11,6 +11,9 @@ const serverPage = fs.readFileSync(path.join(__dirname, '..', 'app/page.js'), 'u
 test('initial storefront load obtains market and products in one request', () => {
   assert.match(serverPage, /get_verified_storefront_products_page_v2/);
   assert.match(serverPage, /x-vercel-ip-country/);
+  assert.match(serverPage, /searchParams/);
+  assert.match(serverPage, /normalizeCountryCode\(query\?\.market\)/);
+  assert.ok(serverPage.indexOf('requestedMarket') < serverPage.indexOf("requestHeaders.get('x-vercel-ip-country')"));
   assert.ok(page.includes('initialProducts = []'));
   assert.ok(page.includes('if(initialCatalogLoaded&&Array.isArray(initialProducts))return;'));
   assert.ok(page.includes('initialCatalogLoaded = false'));
