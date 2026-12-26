@@ -34,6 +34,8 @@ import openSeoSnapshot from '../../../lib/openseo-analytics-snapshot.cjs';
 const { normalizeOpenSeoAnalyticsSnapshot } = openSeoSnapshot;
 import marketAvailability from '../../../lib/market-availability.cjs';
 const { isCurrentAvailableMarket } = marketAvailability;
+import catalogIntegrity from '../../../lib/catalog-integrity-report.cjs';
+const { classifyDuplicateTitleGroups } = catalogIntegrity;
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import passiveSecurityAudit from '../../../lib/passive-security-audit.cjs';
@@ -995,18 +997,22 @@ export async function POST(req){
      'No affiliate links were clicked, no external destination was fetched, and no product records were changed.'
     ].join('\\n');
    }else if(agentId==='catalog-manager'){
-    agent='catalog-manager';const {data:p,error:e}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,is_published').limit(2000);if(e)throw e;
+    agent='catalog-manager';const {data:p,error:e}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,merchant_url,network_product_id,is_published').limit(2000);if(e)throw e;
     const rows=p||[],published=rows.filter(x=>x.is_published===true),drafts=rows.filter(x=>x.is_published!==true);
     const issues={missing_title:0,short_description:0,missing_category:0,missing_https_image:0,missing_https_affiliate_url:0};
-    for(const item of rows){if(!String(item.title||'').trim())issues.missing_title++;if(String(item.description||'').trim().length<80)issues.short_description++;if(!String(item.category||'').trim())issues.missing_category++;if(!isAcceptableHttpsUrl(String(item.image_url||'')))issues.missing_https_image++;if(!isAcceptableHttpsUrl(String(item.affiliate_url||'')))issues.missing_https_affiliate_url++;}
-    const titleCounts=new Map();for(const item of rows){const key=String(item.title||'').trim().toLowerCase();if(key)titleCounts.set(key,(titleCounts.get(key)||0)+1);}
-    const duplicateTitles=[...titleCounts].filter(([,count])=>count>1).map(([title,count])=>({title,count})).slice(0,10);
+    const shortDescriptionItems=[];
+    for(const item of rows){if(!String(item.title||'').trim())issues.missing_title++;if(String(item.description||'').trim().length<80){issues.short_description++;shortDescriptionItems.push({id:item.id,title:item.title,published:item.is_published===true,description_length:String(item.description||'').trim().length});}if(!String(item.category||'').trim())issues.missing_category++;if(!isAcceptableHttpsUrl(String(item.image_url||'')))issues.missing_https_image++;if(!isAcceptableHttpsUrl(String(item.affiliate_url||'')))issues.missing_https_affiliate_url++;}
+    const titleGroups=classifyDuplicateTitleGroups(rows);
+    const possibleDuplicates=titleGroups.filter(group=>group.classification==='possible_duplicate');
+    const platformVariants=titleGroups.filter(group=>group.classification==='distinct_platform_variants');
     status='completed';result=[
      'CATALOG INTEGRITY REPORT — READ ONLY',
      'Total products: '+rows.length+'. Published: '+published.length+'. Draft: '+drafts.length+'.',
      'Data-quality issues: '+JSON.stringify(issues)+'.',
-     'Duplicate title candidates: '+JSON.stringify(duplicateTitles)+'.',
-     'Priority: resolve product facts, images and seller tracking evidence before asking Marketing or Content to promote a product.',
+     'Short-description records needing review: '+JSON.stringify(shortDescriptionItems.slice(0,10))+'.',
+     'Possible duplicate records requiring human review: '+JSON.stringify(possibleDuplicates)+'.',
+     'Same-title records confirmed as distinct Mac/Windows platform variants: '+JSON.stringify(platformVariants)+'.',
+     'Priority: resolve genuine product fact, image and seller tracking evidence gaps. Do not merge separate platform editions solely because their titles match.',
      'No product records were changed.'
     ].join('\\n');
    }else if(agentId==='analytics-agent'){
