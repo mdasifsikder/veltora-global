@@ -380,3 +380,30 @@
 .veltora-admin aside button{font-size:14px!important}
 .veltora-admin section button,.veltora-admin section a[class*="rounded"]{min-height:42px!important}
 @media(max-width:640px){.veltora-admin aside button{font-size:13px!important}.veltora-admin section .text-xs{font-size:13px!important}.veltora-admin>header>div{align-items:stretch!important}.veltora-admin>header button,.veltora-admin>header a{font-size:12px!important}}
+
+
+/* Colour-coded owner workspace; keep text dark on light surfaces. */
+.veltora-admin{--va-bg:#eef3ff;--va-line:#d3def5;--va-gold:#b8a4ff;background:radial-gradient(ellipse at 95% 0%,#d7f5f0,transparent 38%),radial-gradient(ellipse at 10% 10%,#e5dcff,transparent 42%),#eef3ff!important}
+.veltora-admin>header{background:linear-gradient(110deg,#192d69,#423a91 55%,#116d79)!important;border-color:#455c9a!important}
+.veltora-admin>header p:first-child{color:#d5c7ff!important}
+.veltora-admin aside{background:linear-gradient(165deg,#243b78,#423681 60%,#155e70)!important;border-color:#5266a0!important}
+.veltora-admin aside button:not([class*="bg-amber-400"]){background:rgba(255,255,255,.09)!important;color:#f1f4ff!important;border-color:rgba(255,255,255,.12)!important}
+.veltora-admin aside button:not([class*="bg-amber-400"]):hover{background:rgba(255,255,255,.19)!important}
+.veltora-admin aside button[class*="bg-amber-400"]{background:linear-gradient(115deg,#b9a4ff,#91e4dc)!important;color:#172451!important}
+.veltora-admin section article,.veltora-admin section form{border-color:#d8e2f5!important}
+.veltora-admin section article:nth-child(4n+1){background:linear-gradient(145deg,#fff,#edf2ff)!important;border-top:3px solid #5379e9!important}
+.veltora-admin section article:nth-child(4n+2){background:linear-gradient(145deg,#fff,#e8f8f3)!important;border-top:3px solid #20a58d!important}
+.veltora-admin section article:nth-child(4n+3){background:linear-gradient(145deg,#fff,#f3eaff)!important;border-top:3px solid #9363d7!important}
+.veltora-admin section article:nth-child(4n){background:linear-gradient(145deg,#fff,#fff2e4)!important;border-top:3px solid #e59b4d!important}
+.veltora-admin section article h3,.veltora-admin section article>p:first-child{color:#263e7c!important}
+.veltora-admin section article:nth-child(4n+2)>p:first-child{color:#126957!important}
+.veltora-admin section article:nth-child(4n+3)>p:first-child{color:#6934a5!important}
+.veltora-admin section article:nth-child(4n)>p:first-child{color:#954a17!important}
+.veltora-admin section button[class*="bg-indigo-700"],.veltora-admin section button[class*="bg-indigo-800"]{background:linear-gradient(115deg,#365ed3,#6943bc)!important;color:white!important}
+.veltora-admin section button[class*="bg-emerald-800"],.veltora-admin section button[class*="bg-emerald-900"]{background:#d6f4e9!important;color:#105e4a!important}
+.veltora-admin section button[class*="bg-red-950"]{background:#ffe4e8!important;color:#a11e39!important}
+.veltora-admin section input:not([type="checkbox"]):not([type="radio"]),.veltora-admin section textarea,.veltora-admin section select{background:#f5f7ff!important;color:#17243b!important;border:1px solid #cbd8f0!important}
+.veltora-admin section input::placeholder,.veltora-admin section textarea::placeholder{color:#53647e!important}
+.veltora-admin-login{background:radial-gradient(ellipse at 15% 20%,#e0d6ff,transparent 50%),radial-gradient(ellipse at 85% 80%,#c7f1e8,transparent 45%),#eaf0ff!important}
+.veltora-admin-login button{background:linear-gradient(115deg,#315ee8,#7042c5)!important}
+@media(max-width:1023px){.veltora-admin aside{background:linear-gradient(100deg,#243b78,#423681,#155e70)!important}}
