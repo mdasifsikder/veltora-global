@@ -30,6 +30,8 @@ import agentRouting from '../../../lib/agent-routing.cjs';
 import { runCeoDelegationWorkflow } from '../../../lib/ceo-delegation-graph.mjs';
 import googleReadOnlyAnalytics from '../../../lib/google-readonly-analytics.cjs';
 const { getGoogleReadOnlyAnalytics } = googleReadOnlyAnalytics;
+import openSeoSnapshot from '../../../lib/openseo-analytics-snapshot.cjs';
+const { normalizeOpenSeoAnalyticsSnapshot } = openSeoSnapshot;
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import passiveSecurityAudit from '../../../lib/passive-security-audit.cjs';
@@ -60,11 +62,15 @@ async function getAgentAnalytics(db) {
  const live=await getGoogleReadOnlyAnalytics();
  if(live.status==='connected'||live.status==='partial')return live;
  const {data,error}=await db.from('site_settings').select('value,updated_at').eq('key','openseo_analytics_snapshot').maybeSingle();
- const snap=data?.value;
- const generated=Date.parse(snap?.generatedAt||'');
- if(error||!snap||snap.status!=='connected_snapshot'||!Number.isFinite(generated)||generated>Date.now()||Date.now()-generated>48*60*60*1000||String(snap.siteUrl||'').replace(/\/$/,'')!==(process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app').replace(/\/$/,'') )return live;
- const sc=snap.searchConsole;
- return {status:'snapshot',source:'OpenSEO dated snapshot',generatedAt:snap.generatedAt,range:snap.range,missing:live.missing||[],errors:live.errors||[],ga4:snap.ga4?{rows:(snap.ga4.channels||[]).map(c=>({source:'OpenSEO snapshot',range:snap.range,...c}))}:null,searchConsole:sc?{rows:Array.isArray(sc.queries)?sc.queries:[]}:null};
+ if(error||!data?.value)return live;
+ const snapshot=normalizeOpenSeoAnalyticsSnapshot(data.value,{
+  siteUrl:process.env.NEXT_PUBLIC_SITE_URL||'https://veltora-global.vercel.app',
+  ga4PropertyId:process.env.GA4_PROPERTY_ID||'',
+  now:new Date(),
+  maxAgeMs:48*60*60*1000
+ });
+ if(!snapshot)return live;
+ return {...snapshot,missing:live.missing||[],errors:live.errors||[]};
 }
 
 
