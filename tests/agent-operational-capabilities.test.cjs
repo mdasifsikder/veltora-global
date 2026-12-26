@@ -67,6 +67,13 @@ test('Catalog Manager reports catalog integrity, not only row counts', () => {
   assert.match(route, /distinct_platform_variants/);
 });
 
+test('Product Research reports joined advertisers from the approved partner registry', () => {
+  assert.match(route, /affiliate_partners/);
+  assert.match(route, /joinedAdvertiserCount/);
+  assert.match(route, /verified_by_catalog_ingestion_agent/);
+  assert.match(route, /maintained_by_catalog_ingestion_agent/);
+});
+
 test('Analytics Agent labels GA4 and Search Console data with the source-reported date ranges', () => {
   assert.match(route, /describeAnalyticsRange/);
   assert.match(route, /describeAnalyticsRange\(ga4Range\)/);
