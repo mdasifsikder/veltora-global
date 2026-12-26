@@ -30,6 +30,19 @@ test('traffic plan excludes unpublished and non-HTTPS products', () => {
   assert.doesNotMatch(result, /Draft App|Unsafe App/);
 });
 
+test('traffic plans use current country evidence instead of implying every market is unverified', () => {
+  const result = buildTrafficGrowthPlan({
+    products: [{
+      id: '1', title: 'Verified App', category: 'Software',
+      affiliate_url: 'https://partner.example/link', is_published: true,
+      market_evidence_status: 'verified', verified_market_count: 2,
+      verified_market_codes: ['BD', 'US']
+    }]
+  });
+  assert.match(result, /2 country\/territory codes \(BD, US\)/);
+  assert.match(result, /does not guarantee postal-code delivery or stock/);
+});
+
 test('traffic growth has actionable organic channels and owner-safe limits', () => {
   const result = buildTrafficGrowthPlan();
   for (const phrase of ['SEARCH ENGINE DISCOVERY', 'Pinterest', 'YouTube Shorts', 'COMMUNITY & REFERRAL DISCOVERY', 'SEVEN-DAY TEST CYCLE', 'No fake traffic']) {
