@@ -99,9 +99,12 @@ async function getInitialCatalog(countryCode) {
   }
 }
 
-export default async function StorefrontPage() {
-  const requestHeaders = await headers();
-  const country = normalizeCountryCode(requestHeaders.get('x-vercel-ip-country'))
+export default async function StorefrontPage({ searchParams }) {
+  const [requestHeaders, query] = await Promise.all([headers(), searchParams || Promise.resolve({})]);
+  // A deliberate market in a shareable URL must win over edge geolocation.
+  const requestedMarket = normalizeCountryCode(query?.market);
+  const country = requestedMarket
+    || normalizeCountryCode(requestHeaders.get('x-vercel-ip-country'))
     || normalizeCountryCode(requestHeaders.get('x-market-country'));
   const initial = await getInitialCatalog(country);
   return (
