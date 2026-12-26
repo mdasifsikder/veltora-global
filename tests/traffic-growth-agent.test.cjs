@@ -30,6 +30,21 @@ test('traffic plan excludes unpublished and non-HTTPS products', () => {
   assert.doesNotMatch(result, /Draft App|Unsafe App/);
 });
 
+test('traffic plan includes actual dated GA4 and Search Console evidence when connected', () => {
+  const result = buildTrafficGrowthPlan({
+    googleReport: {
+      status: 'connected',
+      source: 'OpenSEO dated snapshot',
+      generatedAt: '2026-12-26T06:23:24.096Z',
+      ga4: { rows: [{ channel: 'Organic Search', sessions: 3, users: 1 }] },
+      searchConsole: { rows: [{ query: 'veltora', clicks: 0, impressions: 3, position: 4 }] }
+    }
+  });
+  assert.match(result, /OpenSEO dated snapshot/);
+  assert.match(result, /Organic Search/);
+  assert.match(result, /veltora/);
+});
+
 test('traffic plans use current country evidence instead of implying every market is unverified', () => {
   const result = buildTrafficGrowthPlan({
     products: [{
