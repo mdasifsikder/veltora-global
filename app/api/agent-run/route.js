@@ -32,6 +32,8 @@ import googleReadOnlyAnalytics from '../../../lib/google-readonly-analytics.cjs'
 const { getGoogleReadOnlyAnalytics } = googleReadOnlyAnalytics;
 import openSeoSnapshot from '../../../lib/openseo-analytics-snapshot.cjs';
 const { normalizeOpenSeoAnalyticsSnapshot } = openSeoSnapshot;
+import marketAvailability from '../../../lib/market-availability.cjs';
+const { isCurrentAvailableMarket } = marketAvailability;
 import seoAudit from '../../../lib/seo-technical-audit.cjs';
 import safeUrl from '../../../lib/safe-public-url.cjs';
 import passiveSecurityAudit from '../../../lib/passive-security-audit.cjs';
@@ -150,7 +152,7 @@ async function buildMarketingDraft(products,clicks,googleReport={}){
  const safeProducts=products.slice(0,12).map(p=>({
   title:p.title,category:p.category||'General',description:String(p.description||'').slice(0,240),
   seller:p.partner_name||'Partner seller',
-  market_eligibility:'UNVERIFIED — country-specific delivery/availability evidence is not present in the current product record'
+  market_eligibility:p.market_evidence_status==='verified'&&p.verified_market_count>0?('Current network API evidence confirms '+p.verified_market_count+' country/territory service-area codes: '+(p.verified_market_codes||[]).slice(0,16).join(', ')+(p.verified_market_count>16?', and '+(p.verified_market_count-16)+' more':'')+'. This is not a postal-code delivery or stock guarantee.'):p.market_evidence_status==='unavailable'?'Current country evidence could not be read in this run. Do not claim market eligibility.':'No current country-specific merchant evidence is available. Do not claim market eligibility.'
  }));
  const systemPrompt="You are Veltora Global's senior international affiliate growth strategist. Be specific, evidence-led and commercially practical. Never invent product facts, market eligibility, search volumes, prices, discounts, ratings, reviews, stock, shipping, commissions or sales. Distinguish observed data from hypotheses. Do not recommend paid tools, ads, or external publishing.";
  const userPrompt=`Create today's practical organic growth operating plan from these verified published products and measured outbound click count.
@@ -578,6 +580,18 @@ async function syncJoinedCjDrafts(db){
    : 'IMPORT BLOCKED: CJ returned '+productResult.resultList.length+' candidate(s), but none passed validation. Exact skip reasons are included. No products were published.'};
 }
 
+async function attachCurrentMarketEvidence(db, products) {
+ const now=Date.now();
+ return Promise.all((products||[]).map(async product=>{
+  const {data,error}=await db.from('product_market_availability')
+   .select('country_code,availability_status,currency,merchant_destination_url,evidence_url,evidence_type,verified_at,expires_at,checkout_embed_enabled,checkout_url')
+   .eq('product_id',product.id).eq('availability_status','available').limit(300);
+  if(error)return {...product,market_evidence_status:'unavailable',verified_market_codes:[],verified_market_count:0};
+  const verified=(data||[]).filter(row=>isCurrentAvailableMarket(row,now));
+  return {...product,market_evidence_status:'verified',verified_market_codes:verified.map(row=>row.country_code).sort(),verified_market_count:verified.length};
+ }));
+}
+
 function makeFallback(products,clicks,googleReport={}){
  return buildOrganicGrowthFallback(products,clicks,googleReport);
 }
@@ -690,12 +704,13 @@ export async function POST(req){
     if(failed)throw failed.error;
     const products=productResult.data||[];
     const valid=products.filter(p=>/^https:\/\//i.test(String(p.affiliate_url||'')));
+    const marketAwareProducts=await attachCurrentMarketEvidence(db,valid.slice(0,12));
     let googleReport={status:'unavailable',missing:['Google read-only analytics could not be queried.'],errors:[]};
     try{googleReport=await getAgentAnalytics(db);}catch(error){googleReport={status:'error',missing:['Google read-only analytics request failed.'],errors:[String(error?.message||'Analytics unavailable.').slice(0,180)]};}
     let trendReport={source:'Google Trends public RSS',trends_collected:0,exact_product_matches:0,feed_errors:['Trend research was unavailable in this run.']};
     try{trendReport=await collectAndPersistTrendOpportunities(db);}catch(error){trendReport.feed_errors=[String(error?.message||'Trend research unavailable.').slice(0,180)];}
     const plan=buildTrafficGrowthPlan({
-     products:valid,
+     products:marketAwareProducts,
      clicks7d:click7Result.count||0,
      clicks28d:click28Result.count||0,
      conversions:conversionResult.data||[],
@@ -746,6 +761,7 @@ export async function POST(req){
      .eq('is_published',true).limit(100);
     if(productError)throw productError;
     const valid=(products||[]).filter(p=>/^https:\/\//i.test(p.affiliate_url||''));
+    const marketAwareProducts=await attachCurrentMarketEvidence(db,valid.slice(0,12));
     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
     const {count:clickCount,error:clickError}=await db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since);
     if(clickError)throw clickError;
@@ -755,7 +771,7 @@ export async function POST(req){
      result='Daily marketing review completed. No campaign was drafted because the store has no published products with verified HTTPS affiliate links.\n\nTREND RESEARCH / CJ CATALOG MATCH: '+JSON.stringify(trendReport)+'.\nNo trend was converted into a new product; unmatched trends remain private research records. No social posts, messages or paid campaigns were made.';
     }else{
      const googleReport=await getAgentAnalytics(db);
-     const draft=await buildMarketingDraft(valid,clickCount||0,googleReport);
+     const draft=await buildMarketingDraft(marketAwareProducts,clickCount||0,googleReport);
      status='completed';
      result='Marketing review completed ('+draft.mode+').\n\nTREND RESEARCH / CJ CATALOG MATCH: '+JSON.stringify(trendReport)+'\n\n'+draft.text+'\n\nAUTOMATION SAFETY: Drafts are saved for owner review only. No social account is connected for publishing; no emails were sent; no paid ads or spend were initiated. Trend records are private research only; Product Quality remains the only publication gate.';
     }
@@ -766,11 +782,12 @@ export async function POST(req){
      .eq('is_published',true).limit(100);
     if(productError)throw productError;
     const valid=(products||[]).filter(p=>/^https:\/\//i.test(p.affiliate_url||''));
+    const marketAwareProducts=await attachCurrentMarketEvidence(db,valid.slice(0,12));
     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
     const {count:clickCount,error:clickError}=await db.from('affiliate_clicks')
      .select('id',{count:'exact',head:true}).gte('clicked_at',since);
     if(clickError)throw clickError;
-    const draft=await buildConsumerPsychologyDraft(valid,clickCount||0);
+    const draft=await buildConsumerPsychologyDraft(marketAwareProducts,clickCount||0);
     status='completed';
     result='Consumer psychology and platform creative review completed ('+draft.mode+').\n\n'+draft.text+'\n\nAUTOMATION SAFETY: Research and copy drafts only. No personal profiles, sensitive audience targeting, external posts, direct messages, paid campaigns or product changes were made.';
    }else if(agentId==='market-research'){
