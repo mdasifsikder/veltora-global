@@ -2,9 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildCeoDelegationPlan } = require('../lib/ceo-delegation.cjs');
 
-test('delegates product and country-market work to product research and link audit', () => {
-  const plan = buildCeoDelegationPlan('Audit product catalog and country availability');
-  assert.deepEqual(plan.map(item => item.agentId), ['product-research','affiliate-auditor']);
+test('product work delegates the complete catalog-to-publication chain', () => {
+  const plan = buildCeoDelegationPlan('Repair product catalog and country availability');
+  assert.deepEqual(plan.map(item => item.agentId), ['catalog-ingestion-agent','product-quality-agent','product-research','affiliate-auditor','catalog-manager']);
 });
 
 test('delegates SEO and growth work to marketing, SEO and analytics specialists', () => {
@@ -23,19 +23,11 @@ test('does not fan out vague or unrelated CEO commands', () => {
 
 test('deduplicates specialist assignments and caps fan-out', () => {
   const plan = buildCeoDelegationPlan('Product catalog, SEO traffic, affiliate network partner research');
-  assert.equal(plan.length, 5);
+  assert.equal(plan.length, 9);
   assert.equal(new Set(plan.map(item => item.agentId)).size, plan.length);
 });
 
-test('daily CEO operations command delegates product, marketing, SEO and analytics work', () => {
-  const plan = buildCeoDelegationPlan(
-    'CEO operations review: inspect product catalog, partner approvals, marketing, SEO, organic traffic, clicks, conversions, funnel and blockers.'
-  );
-  assert.deepEqual(plan.map(item => item.agentId), [
-    'product-research',
-    'affiliate-auditor',
-    'marketing-agent',
-    'seo-agent',
-    'analytics-agent'
-  ]);
+test('daily CEO operations command delegates the full catalog chain plus growth and partner review', () => {
+  const plan = buildCeoDelegationPlan('CEO operations review: inspect product catalog, partner approvals, marketing, SEO, organic traffic, clicks, conversions, funnel and blockers.');
+  assert.deepEqual(plan.map(item => item.agentId), ['catalog-ingestion-agent','product-quality-agent','product-research','affiliate-auditor','catalog-manager','marketing-agent','seo-agent','analytics-agent','market-research']);
 });

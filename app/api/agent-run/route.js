@@ -1079,10 +1079,10 @@ export async function POST(req){
     for(const handoff of delegationPlan){
      const target=settings.get(handoff.agentId);
      if(!target||!target.enabled||target.integration_status!=='ready')continue;
-     const cutoff=new Date(Date.now()-6*60*60*1000).toISOString();
+     const cutoff=new Date(Date.now()-30*60*1000).toISOString();
      const {data:recentHandoff,error:handoffLookupError}=await db.from('ai_tasks')
       .select('id').eq('agent_name',handoff.agentId)
-      .in('status',['queued','running','completed','failed','needs_approval']).gte('created_at',cutoff).limit(1);
+      .in('status',['queued','running','needs_approval']).gte('created_at',cutoff).limit(1);
      if(handoffLookupError)throw handoffLookupError;
      if(recentHandoff?.length)continue;
      const {data:createdHandoff,error:handoffInsertError}=await db.from('ai_tasks').insert({
@@ -1101,9 +1101,29 @@ export async function POST(req){
    }else if(agentId==='product-research'||agentId==='catalog-ingestion-agent'){
     agent=agentId;
     let cjSync={status:'not_run',joined_advertisers:0,imported:0,images_saved:0,skipped:0,message:'Product ingestion is scheduled separately.'};
+    let qualityHandoffId='';
     if(agentId==='catalog-ingestion-agent'){
      const cjAttempt=await runOptionalProviderTask(()=>syncJoinedCjDrafts(db));
      cjSync=cjAttempt.ok?cjAttempt.result:{status:'unavailable',joined_advertisers:0,imported:0,images_saved:0,skipped:0,message:'CJ sync was skipped because its saved connection is unavailable. Reconnect CJ from Admin.'};
+     // Every successful feed refresh immediately queues the strict publication
+     // gate. This closes the ingestion -> evidence -> quality -> publication loop
+     // for future batches instead of waiting for the next hourly quality cycle.
+     if(cjAttempt.ok&&['synced','refreshed','no_valid_products_imported'].includes(String(cjSync.status||''))){
+      const qualityCutoff=new Date(Date.now()-10*60*1000).toISOString();
+      const {data:activeQuality,error:qualityLookupError}=await db.from('ai_tasks')
+       .select('id').eq('agent_name','product-quality-agent')
+       .in('status',['queued','running','needs_approval']).gte('created_at',qualityCutoff).limit(1);
+      if(qualityLookupError)throw qualityLookupError;
+      if(!activeQuality?.length){
+       const {data:qualityTask,error:qualityInsertError}=await db.from('ai_tasks').insert({
+        title:'Post-ingestion product quality and auto-publication check',
+        command:'Run the strict product publication gate immediately after the latest successful CJ feed and country-evidence refresh. Publish only records passing every existing gate; keep all others unpublished and report exact product IDs and reason codes. Never fabricate evidence or weaken checks.',
+        agent_name:'product-quality-agent',status:'queued'
+       }).select('id').single();
+       if(qualityInsertError)throw qualityInsertError;
+       qualityHandoffId=String(qualityTask.id);
+      }else qualityHandoffId=String(activeQuality[0].id);
+     }
     }
     let cjProspects={status:'not_run',saved_count:0,message:'Advertiser prospect discovery is scheduled separately.'};
     if(agentId==='product-research'){
@@ -1130,6 +1150,7 @@ export async function POST(req){
      'CJ joined advertiser samples: '+JSON.stringify(cjSync.advertiser_samples||[]) +'.',
      'CJ click URL diagnostics: '+JSON.stringify(cjSync.tracking_link_diagnostics||{})+'.',
      'CJ country market evidence: '+JSON.stringify(cjSync.market_evidence||{})+'.',
+     'Post-ingestion Product Quality handoff: '+(qualityHandoffId?'queued/active task #'+qualityHandoffId:'not queued (feed refresh did not complete or no handoff was required)')+'.',
      'CJ sample product link states: '+JSON.stringify(cjSync.sample_tracking_link_states||[]) +'.',
      'IMPORT SKIP REASONS: '+JSON.stringify(cjSync.skip_reasons||{})+'.',
      'CJ daily non-joined advertiser discovery: '+cjProspects.status+'. Total matched: '+Number(cjProspects.total_matched||0)+'. Pages scanned: '+(cjProspects.pages_scanned||[]).join(', ')+'. Records saved or refreshed: '+Number(cjProspects.saved_count||0)+'.',
