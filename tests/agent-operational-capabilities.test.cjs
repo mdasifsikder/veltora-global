@@ -97,3 +97,10 @@ test('successful CJ ingestion immediately queues strict Product Quality validati
   assert.match(route, /agent_name:'product-quality-agent',status:'queued'/);
   assert.match(route, /\['synced','refreshed','no_valid_products_imported'\]/);
 });
+
+test('Product Quality reports final published and held counts after both publish and unpublish actions', () => {
+  assert.match(route, /Previously published but unpublished after failing a gate/);
+  assert.match(route, /Total published after checks/);
+  assert.match(route, /Total drafts held after checks/);
+  assert.match(route, /const totalDraftsAfterChecks=products\.length-totalPublishedAfterChecks/);
+});

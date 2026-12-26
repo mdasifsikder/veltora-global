@@ -919,14 +919,20 @@ export async function POST(req){
      if(error)throw error;
      if(data)autoUnpublished++;
     }
-    const alreadyPublished=products.filter(p=>p.is_published===true).length-autoUnpublished+autoPublished;
+    const initiallyPublished=products.filter(p=>p.is_published===true).length;
+    const totalPublishedAfterChecks=initiallyPublished-autoUnpublished+autoPublished;
+    const totalDraftsAfterChecks=products.length-totalPublishedAfterChecks;
+    const retainedPublished=initiallyPublished-autoUnpublished;
     status='completed';
     result=[
      'AUTOMATIC PRODUCT PUBLICATION AGENT — SERVER-SIDE VALIDATION',
-     'Drafts reviewed: '+drafts.length+'.',
-     'Automatically published after all checks passed: '+autoPublished+'.',
-     'Already published: '+alreadyPublished+'.',
-     'Drafts held back: '+Math.max(0,drafts.length-autoPublished)+'.',
+     'Products reviewed: '+products.length+'.',
+     'Drafts at start: '+drafts.length+'.',
+     'Newly published after all checks passed: '+autoPublished+'.',
+     'Previously published and retained after revalidation: '+retainedPublished+'.',
+     'Previously published but unpublished after failing a gate: '+autoUnpublished+'.',
+     'Total published after checks: '+totalPublishedAfterChecks+'.',
+     'Total drafts held after checks: '+totalDraftsAfterChecks+'.',
      'Blocker counts (a product may have more than one): '+JSON.stringify(blockers)+'.',
      'Publication requires an enabled, approved affiliate network and a separate active, approved advertiser programme record; acceptable HTTPS provider tracking URL; an existing trusted timestamp for that exact URL; complete product facts and HTTPS image; affiliate disclosure; and current country-specific merchant evidence.',
      'No verification timestamp, market evidence, product fact or affiliate approval was fabricated. Ineligible products remain unpublished.'
