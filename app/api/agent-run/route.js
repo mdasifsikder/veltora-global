@@ -1041,15 +1041,18 @@ export async function POST(req){
      ?JSON.stringify(googleReport.searchConsole.rows.slice(0,12))
      :'not available';
     status=commissionSync.status==='error'?'failed':'completed';
+    const describeAnalyticsRange=range=>range?.startDate&&range?.endDate?(range.startDate+' to '+range.endDate):'date range not supplied by source';
+    const ga4Range=googleReport.ga4?.rows?.[0]?.range||googleReport.range?.ga4||googleReport.dateRanges?.ga4;
+    const searchConsoleRange=googleReport.searchConsole?.range||googleReport.range?.searchConsole||googleReport.dateRanges?.searchConsole;
     result=[
      'AFFILIATE ANALYTICS & COMMISSION SYNC',
      'CJ Commission Detail API sync: '+commissionSync.status+'. Records processed: '+Number(commissionSync.synced||0)+'. Pages: '+Number(commissionSync.pages||0)+'.',
      commissionSync.message,
      'Recorded outbound affiliate clicks in the last 7 days: '+(clickResult.data?.length||0)+'.',
      'Top clicked product/seller pairs: '+JSON.stringify(Object.entries((clickResult.data||[]).reduce((acc,row)=>{const key=String(row.product_title||'Unknown product')+' — '+String(row.partner_name||'Unknown seller');acc[key]=(acc[key]||0)+1;return acc;},{})).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([label,count])=>({label,count})))+'.',
-     'Google analytics source: '+(googleReport.source||'Google read-only API')+'; snapshot generated at: '+(googleReport.generatedAt||'not applicable')+'; status: '+googleReport.status+'. Missing configuration: '+(googleReport.missing||[]).join(', ')+'. Errors: '+(googleReport.errors||[]).join('; ')+'. Live Google API status: '+(googleReport.liveApiStatus||googleReport.status)+'. Live API missing configuration: '+(googleReport.liveApiMissing||[]).join(', ')+'.'+'.',
-     'GA4 sessions/users/engagement by channel and landing page (last 7 completed days): '+ga4Summary+'.',
-     'Search Console queries/pages/countries (last 7 completed days; 3-day freshness buffer): '+searchSummary+'.',
+     'Google analytics source: '+(googleReport.source||'Google read-only API')+'; snapshot generated at: '+(googleReport.generatedAt||'not applicable')+'; status: '+googleReport.status+'. Missing configuration: '+(googleReport.missing||[]).join(', ')+'. Errors: '+(googleReport.errors||[]).join('; ')+'. Live Google API status: '+(googleReport.liveApiStatus||googleReport.status)+'. Live API missing configuration: '+(googleReport.liveApiMissing||[]).join(', ')+'.',
+     'GA4 sessions/users/engagement by channel and landing page ('+describeAnalyticsRange(ga4Range)+'): '+ga4Summary+'.',
+     'Search Console queries/pages/countries ('+describeAnalyticsRange(searchConsoleRange)+'): '+searchSummary+'.',
      'GA4 sessions and Search Console clicks/impressions are separate measurements from affiliate outbound clicks; do not equate any one of them with sales or commissions.',
      'Commission ledger: '+conversions.length+' total records; '+approved.length+' approved; '+pending.length+' pending; '+rejected.length+' rejected.',
      'Net approved USD commission recorded (including provider corrections): ' + approvedUsd.toFixed(2) + ' USD.',
