@@ -28,6 +28,7 @@ The owner-only Admin credential form is the approved way to replace provider cre
 - Admin sessions use a signed, server-checked cookie and expire after 30 minutes.
 - The scheduled worker secret is synchronized between Vercel Production and Supabase Vault.
 - The only recurring scheduler is Supabase Cron: it calls `https://veltora-global.vercel.app/api/agent-run` every 15 minutes. Vercel Cron is intentionally disabled to prevent duplicate worker runs.
+- The GitHub Actions workflow `.github/workflows/daily_autonomous_bot.yml` is manual-dispatch only; it is not a second recurring scheduler.
 - The worker processes up to three queued tasks per run. The latest observed cron invocation at 2026-12-26 16:30 UTC returned HTTP 200 and processed one task. Nine specialist handoffs created at that same run were newly queued and were not yet overdue.
 - At the latest database snapshot, 14 of 17 agents were enabled. Social Media is paused until official OAuth is connected. Developer Agent is paused pending an owner-approved code workflow. Supplier Verification is not applicable to the affiliate-only model.
 - Three medium-risk CJ advertiser proposal requests were pending owner review. A proposal is not an application: no advertiser application is submitted automatically. EPC is a publisher-performance signal, not the commission rate.
