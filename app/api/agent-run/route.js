@@ -973,16 +973,16 @@ export async function POST(req){
      db.from('affiliate_conversions').select('status,payout_status,commission_amount,currency,network_name,occurred_at,product_id').gte('created_at',periodStartIso).limit(5000),
      db.from('affiliate_network_accounts').select('network_key,display_name,status,enabled'),
      db.from('affiliate_partners').select('name,active,program_status,source_type'),
-     db.from('trend_opportunities').select('trend_title,category,geography,evaluation_status,observed_at,advertiser_joined,advertiser_active').gte('observed_at',periodStartIso).limit(3000),
-     db.from('ai_tasks').select('id,agent_name,status,created_at,updated_at,last_error').gte('created_at',periodStartIso).limit(3000),
-     db.from('agent_logs').select('agent_name,action_summary,created_at').gte('created_at',periodStartIso).limit(5000)
+     fetchAllRows((from,to)=>db.from('trend_opportunities').select('trend_title,category,geography,evaluation_status,observed_at,advertiser_joined,advertiser_active').gte('observed_at',periodStartIso).range(from,to),{pageSize:1000,maxRows:10000}),
+     fetchAllRows((from,to)=>db.from('ai_tasks').select('id,agent_name,status,created_at,updated_at,last_error').gte('created_at',periodStartIso).range(from,to),{pageSize:1000,maxRows:10000}),
+     fetchAllRows((from,to)=>db.from('agent_logs').select('agent_name,action_summary,created_at').gte('created_at',periodStartIso).range(from,to),{pageSize:1000,maxRows:10000})
     ]);
     const sources=[productResult,clickResult,conversionResult,networkResult,partnerResult,trendResult,taskResult,logResult];
     const failedSource=sources.find(source=>source.error);
     if(failedSource)throw failedSource.error;
     const products=productResult.data||[],clicks=clickResult.data||[],conversions=conversionResult.data||[];
-    const networks=networkResult.data||[],partners=partnerResult.data||[],trends=trendResult.data||[];
-    const tasks=taskResult.data||[],logs=logResult.data||[];
+    const networks=networkResult.data||[],partners=partnerResult.data||[],trends=trendResult||[];
+    const tasks=taskResult||[],logs=logResult||[];
     const groupCount=(rows,keyFn)=>rows.reduce((acc,row)=>{const key=String(keyFn(row)||'Unknown');acc[key]=(acc[key]||0)+1;return acc;},{});
     const published=products.filter(row=>row.is_published===true);
     const drafts=products.filter(row=>row.is_published!==true);
@@ -1153,7 +1153,7 @@ export async function POST(req){
      db.from('site_settings').select('value').eq('key','adsense').maybeSingle(),
      db.from('ai_tasks').select('id,status').gte('created_at',since),
      db.from('ai_tasks').select('id,agent_name,title,status,result,created_at')
-      .in('agent_name',['market-research','product-research','product-quality-agent','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','analytics-agent'])
+      .in('agent_name',['market-research','product-research','product-quality-agent','seo-agent','content-agent','marketing-agent','consumer-psychology-agent','affiliate-auditor','catalog-manager','analytics-agent','business-intelligence-agent'])
       .in('status',['completed','failed','needs_approval'])
       .gte('created_at',new Date(Date.now()-24*60*60*1000).toISOString())
       .order('created_at',{ascending:true}).limit(20)
