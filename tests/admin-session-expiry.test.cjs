@@ -12,7 +12,9 @@ test('expired protected Admin API sessions keep the current Admin tab and reques
   assert.match(helper[0], /String\(url\)\.startsWith\('\/api\/admin'\)/);
   assert.match(helper[0], /window\.dispatchEvent\(new CustomEvent\('veltora:admin-session-expired'\)\)/);
   assert.match(adminPage, /new URLSearchParams\(window\.location\.search\)\.get\('session'\)==='expired'/);
-  assert.match(adminPage, /addEventListener\('veltora:admin-session-expired'/);\n  assert.match(adminPage, /setAuthenticated\(false\)/);\n  assert.match(adminPage, /একই প্যানেলে থাকতে আবার পাসওয়ার্ড দিয়ে প্রবেশ করুন/);
+  assert.match(adminPage, /addEventListener\('veltora:admin-session-expired'/);
+  assert.match(adminPage, /setAuthenticated\(false\)/);
+  assert.match(adminPage, /একই প্যানেলে থাকতে আবার পাসওয়ার্ড দিয়ে প্রবেশ করুন/);
 });
 
 test('wrong password responses are not treated as expired Admin API sessions', () => {
