@@ -27,6 +27,8 @@ import trafficGrowthAgent from '../../../lib/traffic-growth-agent.cjs';
 const { buildTrafficGrowthPlan, SPECIALIST_HANDOFFS } = trafficGrowthAgent;
 const { canRetryTask, normalizeMaxAttempts, nextRetryAt, failureDisposition } = retryPolicy;
 import agentRouting from '../../../lib/agent-routing.cjs';
+import dynamicAgentRuntime from '../../../lib/dynamic-agent-runtime.cjs';
+const { DYNAMIC_AGENT_PROFILES, getUncoveredDynamicProfiles, isDynamicAgentId, buildDynamicAgentMessages, buildDynamicAgentFallback } = dynamicAgentRuntime;
 import { runCeoDelegationWorkflow } from '../../../lib/ceo-delegation-graph.mjs';
 import googleReadOnlyAnalytics from '../../../lib/google-readonly-analytics.cjs';
 const { getGoogleReadOnlyAnalytics } = googleReadOnlyAnalytics;
@@ -679,7 +681,7 @@ export async function POST(req){
    activeTaskId=task.id;activeAttemptCount=attemptCount;activeMaxAttempts=maxAttempts;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
-   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','traffic-growth','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','business-intelligence-agent','ceo-orchestrator','security-auditor']);
+   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','traffic-growth','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','business-intelligence-agent','ceo-orchestrator','security-auditor',...settings.keys()]);
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
    const agentId=agentRouting.resolveAgentId(task.agent_name,command,{mentionsSocialPlatform,requestsSocialAccount,configuredAgentIds});
@@ -1217,6 +1219,43 @@ export async function POST(req){
      'Priority: obtain a genuine approved affiliate relationship, verify provider-issued tracking and country-specific availability, publish only eligible products, then grow qualified organic traffic.',
      'No records or settings were changed by this CEO summary.'
     ].join('\n');
+    // CEO can provision a missing, bounded specialist role from the capability registry.
+    // The generic runtime executes these roles against verified business evidence; it cannot write code or perform external actions.
+    const dynamicAgentProvisioning=[];
+    const uncoveredProfiles=getUncoveredDynamicProfiles([...settings.values()]);
+    for(const profile of uncoveredProfiles){
+     const {data:createdProfile,error:profileError}=await db.from('agent_settings').insert({
+      id:profile.id,display_name:profile.display_name,enabled:true,integration_status:'ready',
+      description:profile.description,capabilities:profile.capabilities
+     }).select('id,display_name,enabled,integration_status,description,capabilities').maybeSingle();
+     if(profileError){
+      if(profileError.code==='23505'){
+       const {data:existingProfile,error:existingError}=await db.from('agent_settings').select('id,display_name,enabled,integration_status,description,capabilities').eq('id',profile.id).maybeSingle();
+       if(existingError)throw existingError;
+       if(existingProfile)settings.set(existingProfile.id,existingProfile);
+      }else throw profileError;
+     }else if(createdProfile)settings.set(createdProfile.id,createdProfile);
+     const target=settings.get(profile.id);
+     if(target?.enabled&&target.integration_status==='ready'){
+      const dynamicCutoff=new Date(Date.now()-24*60*60*1000).toISOString();
+      const {data:recentDynamic,error:dynamicLookupError}=await db.from('ai_tasks').select('id')
+       .eq('agent_name',profile.id).in('status',['queued','running','completed','failed','needs_approval'])
+       .gte('created_at',dynamicCutoff).limit(1);
+      if(dynamicLookupError)throw dynamicLookupError;
+      if(!recentDynamic?.length){
+       const {data:dynamicTask,error:dynamicTaskError}=await db.from('ai_tasks').insert({
+        title:'CEO-created specialist: '+profile.display_name,
+        command:'CEO PARENT TASK #'+task.id+' — '+profile.command,
+        agent_name:profile.id,status:'queued'
+       }).select('id').single();
+       if(dynamicTaskError)throw dynamicTaskError;
+       dynamicAgentProvisioning.push({agent:profile.id,task_id:dynamicTask.id,created:true});
+      }else dynamicAgentProvisioning.push({agent:profile.id,existing_task_id:recentDynamic[0].id,created:false});
+     }else dynamicAgentProvisioning.push({agent:profile.id,created:false,blocked:'disabled_or_not_ready'});
+    }
+    if(dynamicAgentProvisioning.length){
+     result+='\\n\\nCEO DYNAMIC AGENT REGISTRY — '+JSON.stringify(dynamicAgentProvisioning)+'.';
+    }
     const delegationWorkflow=await runCeoDelegationWorkflow(String(task.command||''),[...settings.values()].map(agentSetting=>({agentId:agentSetting.id,enabled:agentSetting.enabled,integration_status:agentSetting.integration_status})));
     const delegationPlan=delegationWorkflow.readyPlan;
     const plannedDelegations=delegationWorkflow.plan;
@@ -1474,6 +1513,39 @@ export async function POST(req){
     }
     status='completed';
     result='VELTORA PASSIVE SECURITY BASELINE — READ ONLY\\n\\n'+JSON.stringify(completeAudit,null,2)+'\\n\\n'+(reviewRequest?'A private owner-review handoff was saved in agent_approval_requests. Developer remediation is not automated or authorized yet.':'No allowlisted security findings requiring owner review were detected.')+'\\n\\nNo remediation, blocking, account changes, visitor-data access or secret operations were performed. This is a bounded passive baseline, not a penetration test.';
+   }
+   else if(isDynamicAgentId(agentId)&&control?.enabled&&control.integration_status==='ready'){
+    agent=agentId;
+    const since30=new Date(Date.now()-30*24*60*60*1000).toISOString();
+    const [productResult,networkResult,clickResult,conversionResult,taskResult]=await Promise.all([
+     db.from('products').select('id,title,category,is_published,affiliate_url,market_evidence_status,verified_market_count').limit(1500),
+     db.from('affiliate_network_accounts').select('network_key,status,enabled,display_name'),
+     db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since30),
+     db.from('affiliate_conversions').select('status,commission_amount,currency').gte('occurred_at',since30).limit(1000),
+     db.from('ai_tasks').select('agent_name,status').gte('created_at',since30).limit(2000)
+    ]);
+    const failed=[productResult,networkResult,clickResult,conversionResult,taskResult].find(item=>item.error);
+    if(failed)throw failed.error;
+    const rows=productResult.data||[];
+    const published=rows.filter(item=>item.is_published===true);
+    const categories={};
+    for(const item of published){const key=String(item.category||'Uncategorized');categories[key]=(categories[key]||0)+1;}
+    const evidence={
+     window_days:30,
+     catalog:{total_returned:rows.length,published:published.length,drafts:rows.length-published.length,published_category_counts:categories,
+      products_with_current_market_evidence:rows.filter(item=>item.market_evidence_status==='verified'&&Number(item.verified_market_count||0)>0).length},
+     affiliate_networks:(networkResult.data||[]).map(item=>({network:item.network_key||item.display_name,status:item.status,enabled:item.enabled})),
+     outbound_clicks_30d:clickResult.count||0,
+     conversion_records_30d:(conversionResult.data||[]).length,
+     conversion_status_counts:(conversionResult.data||[]).reduce((acc,item)=>{const key=String(item.status||'unknown');acc[key]=(acc[key]||0)+1;return acc;},{}),
+     agent_task_status_30d:(taskResult.data||[]).reduce((acc,item)=>{const key=String(item.agent_name||'unknown')+':'+String(item.status||'unknown');acc[key]=(acc[key]||0)+1;return acc;},{})
+    };
+    const messages=buildDynamicAgentMessages(control,String(task.command||''),evidence);
+    const ai=await generateTextWithFreeFallback(messages,{maxTokens:1000,timeoutMs:18000});
+    result=ai?.text
+     ?'DYNAMIC SPECIALIST EXECUTION — '+ai.provider+' ('+ai.model+').\\n\\n'+ai.text+'\\n\\nEvidence snapshot: '+JSON.stringify(evidence)
+     :buildDynamicAgentFallback(control,String(task.command||''),evidence);
+    status='completed';
    }
    if(status==='needs_approval'){
     const {error:approvalError}=await db.from('agent_approval_requests').upsert({
