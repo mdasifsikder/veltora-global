@@ -681,7 +681,7 @@ export async function POST(req){
    activeTaskId=task.id;activeAttemptCount=attemptCount;activeMaxAttempts=maxAttempts;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
-   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','traffic-growth','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','business-intelligence-agent','ceo-orchestrator','international-localization-agent','security-auditor']);
+   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','traffic-growth','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','business-intelligence-agent','ceo-orchestrator',...DYNAMIC_AGENT_PROFILES.map(profile=>profile.id),'security-auditor']);
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
    const agentId=agentRouting.resolveAgentId(task.agent_name,command,{mentionsSocialPlatform,requestsSocialAccount,configuredAgentIds});
