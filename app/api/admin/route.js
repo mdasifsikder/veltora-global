@@ -61,7 +61,7 @@ export async function GET(req) {
     clicks: db.from('affiliate_clicks').select('*', { count: 'exact' }).order('clicked_at', { ascending: false }).limit(100),
     conversions: db.from('affiliate_conversions').select('*').order('created_at', { ascending: false }).limit(200),
     agents: db.from('agent_settings').select('*').order('display_name', { ascending: true }),
-    approvals: db.from('agent_approval_requests').select('*').order('requested_at', { ascending: false }).limit(100)
+    approvals: db.from('agent_approval_requests').select('*').order('requested_at', { ascending: false }).limit(500)
   };
   if (type !== 'overview' && !queries[type]) return fail('Unknown data type.');
   const selected = type === 'overview' ? ['products','markets','partners','tasks','logs','clicks','conversions','agents','approvals'] : [type];
