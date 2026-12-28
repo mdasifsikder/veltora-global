@@ -37,3 +37,29 @@ test('dynamic specialist prompt enforces evidence-only, no-external-action bound
   assert.match(prompt, /Do not modify code/i);
   assert.match(prompt, /spend money/i);
 });
+
+test('dynamic localization fallback converts verified evidence into actionable findings', () => {
+  const report = runtime.buildDynamicAgentFallback({
+    id: 'international-localization-agent',
+    display_name: 'International Market Localization Agent',
+    capabilities: ['country_language_localization_research']
+  }, 'Review global localization', {
+    catalog: {
+      total_returned: 53,
+      published: 38,
+      drafts: 15,
+      published_category_counts: { 'Computer & Electronics > Computer SW': 38 },
+      products_with_current_market_evidence: 38,
+      current_market_evidence_rows: 9196,
+      verified_country_count: 242
+    },
+    affiliate_networks: [{ network: 'cj', status: 'approved', enabled: true }],
+    outbound_clicks_30d: 57,
+    conversion_records_30d: 0
+  });
+  assert.match(report, /Category concentration/);
+  assert.match(report, /9,196|9196/);
+  assert.match(report, /242 verified country/);
+  assert.match(report, /Attribution gap/);
+  assert.match(report, /Currency-selector configuration was not part/);
+});
