@@ -1224,10 +1224,13 @@ export async function POST(req){
     for(const handoff of delegationPlan){
      const target=settings.get(handoff.agentId);
      if(!target||!target.enabled||target.integration_status!=='ready')continue;
-     const cutoff=new Date(Date.now()-30*60*1000).toISOString();
+     // A completed CEO handoff is still recent work. Deduplicate across all
+     // task states for six hours so the hourly CEO cycle does not flood the
+     // worker with identical specialist jobs after each quick completion.
+     const cutoff=new Date(Date.now()-6*60*60*1000).toISOString();
      const {data:recentHandoff,error:handoffLookupError}=await db.from('ai_tasks')
       .select('id').eq('agent_name',handoff.agentId)
-      .in('status',['queued','running','needs_approval']).gte('created_at',cutoff).limit(1);
+      .in('status',['queued','running','completed','failed','needs_approval']).gte('created_at',cutoff).limit(1);
      if(handoffLookupError)throw handoffLookupError;
      if(recentHandoff?.length)continue;
      const {data:createdHandoff,error:handoffInsertError}=await db.from('ai_tasks').insert({
