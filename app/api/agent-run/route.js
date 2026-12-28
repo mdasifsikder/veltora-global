@@ -1043,8 +1043,8 @@ export async function POST(req){
      'PRIORITIZED ACTION PLAN: '+JSON.stringify(recommendations)+'.',
      'SOURCE COVERAGE: '+JSON.stringify(sourceStatus)+'.',
      'This agent organizes business data and recommendations; it does not change products, weaken quality rules, spend money, submit applications, or publish externally. Google Analytics sessions/search performance remain with Analytics Agent and are not inferred here.'
-    ].join('\\n');
-   else if(agentId==='affiliate-auditor'){
+    ].join('\n');
+   }else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
     const [productResult,networkResult,partnerResult,markets]=await Promise.all([
      db.from('products').select('id,title,description,category,image_url,affiliate_url,affiliate_network,partner_name,disclosure,link_verified_at,is_published').limit(2000),
