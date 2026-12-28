@@ -1535,23 +1535,30 @@ export async function POST(req){
    else if(isDynamicAgentId(agentId)&&control?.enabled&&control.integration_status==='ready'){
     agent=agentId;
     const since30=new Date(Date.now()-30*24*60*60*1000).toISOString();
-    const [productResult,networkResult,clickResult,conversionResult,taskResult]=await Promise.all([
-     db.from('products').select('id,title,category,is_published,affiliate_url,market_evidence_status,verified_market_count').limit(1500),
+    const [productResult,marketResult,networkResult,clickResult,conversionResult,taskResult]=await Promise.all([
+     db.from('products').select('id,title,category,is_published,affiliate_url').limit(1500),
+     db.from('product_market_availability').select('product_id,country_code,availability_status,verified_at,expires_at,stock_status').limit(5000),
      db.from('affiliate_network_accounts').select('network_key,status,enabled,display_name'),
      db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since30),
      db.from('affiliate_conversions').select('status,commission_amount,currency').gte('occurred_at',since30).limit(1000),
      db.from('ai_tasks').select('agent_name,status').gte('created_at',since30).limit(2000)
     ]);
-    const failed=[productResult,networkResult,clickResult,conversionResult,taskResult].find(item=>item.error);
+    const failed=[productResult,marketResult,networkResult,clickResult,conversionResult,taskResult].find(item=>item.error);
     if(failed)throw failed.error;
     const rows=productResult.data||[];
     const published=rows.filter(item=>item.is_published===true);
     const categories={};
     for(const item of published){const key=String(item.category||'Uncategorized');categories[key]=(categories[key]||0)+1;}
+    const marketRows=marketResult.data||[];
+    const nowMs=Date.now();
+    const currentMarketRows=marketRows.filter(item=>item.verified_at&&(!item.expires_at||new Date(item.expires_at).getTime()>nowMs));
     const evidence={
      window_days:30,
      catalog:{total_returned:rows.length,published:published.length,drafts:rows.length-published.length,published_category_counts:categories,
-      products_with_current_market_evidence:rows.filter(item=>item.market_evidence_status==='verified'&&Number(item.verified_market_count||0)>0).length},
+      products_with_current_market_evidence:new Set(currentMarketRows.map(item=>item.product_id)).size,
+      current_market_evidence_rows:currentMarketRows.length,
+      verified_country_codes:[...new Set(currentMarketRows.map(item=>String(item.country_code||'').toUpperCase()).filter(Boolean))].slice(0,80),
+      availability_status_counts:currentMarketRows.reduce((acc,item)=>{const key=String(item.availability_status||'unknown');acc[key]=(acc[key]||0)+1;return acc;},{})},
      affiliate_networks:(networkResult.data||[]).map(item=>({network:item.network_key||item.display_name,status:item.status,enabled:item.enabled})),
      outbound_clicks_30d:clickResult.count||0,
      conversion_records_30d:(conversionResult.data||[]).length,
