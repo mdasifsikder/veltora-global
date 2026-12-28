@@ -9,7 +9,7 @@ const events = fs.readFileSync(path.join(__dirname, '..', 'lib', 'agent-event-ca
 
 test('every enabled agent in the production roster has a concrete worker handler', () => {
   const enabled = [
-    'affiliate-auditor','analytics-agent','catalog-ingestion-agent','catalog-manager',
+    'affiliate-auditor','analytics-agent','business-intelligence-agent','catalog-ingestion-agent','catalog-manager',
     'ceo-orchestrator','consumer-psychology-agent','content-agent','market-research',
     'marketing-agent','traffic-growth','product-quality-agent','product-research','seo-agent'
   ];
