@@ -679,7 +679,7 @@ export async function POST(req){
    activeTaskId=task.id;activeAttemptCount=attemptCount;activeMaxAttempts=maxAttempts;
    const command=String(task.command||'').toLowerCase();
    let agent='ceo',status='needs_approval',result='This command needs a configured specialist or owner approval. No changes were made.';
-   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','traffic-growth','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','ceo-orchestrator','security-auditor']);
+   const configuredAgentIds=new Set(['catalog-ingestion-agent','market-research','product-research','seo-agent','content-agent','marketing-agent','traffic-growth','consumer-psychology-agent','affiliate-auditor','product-quality-agent','catalog-manager','analytics-agent','business-intelligence-agent','ceo-orchestrator','security-auditor']);
    const mentionsSocialPlatform=/(social media|facebook|instagram|tiktok|youtube|threads)/i.test(command);
    const requestsSocialAccount=/(account|page|profile|register|registration|create|open|setup|set up|খুলে|খুলো|একাউন্ট|অ্যাকাউন্ট|তৈরি)/i.test(command);
    const agentId=agentRouting.resolveAgentId(task.agent_name,command,{mentionsSocialPlatform,requestsSocialAccount,configuredAgentIds});
@@ -962,7 +962,89 @@ export async function POST(req){
      'Publication requires an enabled, approved affiliate network and a separate active, approved advertiser programme record; acceptable HTTPS provider tracking URL; an existing trusted timestamp for that exact URL; complete product facts and HTTPS image; affiliate disclosure; and current country-specific merchant evidence.',
      'No verification timestamp, market evidence, product fact or affiliate approval was fabricated. Ineligible products remain unpublished.'
     ].join('\n');
-   }else if(agentId==='affiliate-auditor'){
+   }else if(agentId==='business-intelligence-agent'){
+    agent='business-intelligence-agent';
+    const periodEnd=new Date();
+    const periodStart=new Date(periodEnd.getTime()-30*24*60*60*1000);
+    const periodStartIso=periodStart.toISOString();
+    const [productResult,clickResult,conversionResult,networkResult,partnerResult,trendResult,taskResult,logResult]=await Promise.all([
+     db.from('products').select('id,title,category,partner_name,affiliate_network,is_published,created_at').limit(3000),
+     db.from('affiliate_clicks').select('id,clicked_at,product_title,partner_name,destination_host').gte('clicked_at',periodStartIso).limit(10000),
+     db.from('affiliate_conversions').select('status,payout_status,commission_amount,currency,network_name,occurred_at,product_id').gte('created_at',periodStartIso).limit(5000),
+     db.from('affiliate_network_accounts').select('network_key,display_name,status,enabled'),
+     db.from('affiliate_partners').select('name,active,program_status,source_type'),
+     db.from('trend_opportunities').select('trend_title,category,geography,evaluation_status,observed_at,advertiser_joined,advertiser_active').gte('observed_at',periodStartIso).limit(3000),
+     db.from('ai_tasks').select('id,agent_name,status,created_at,updated_at,last_error').gte('created_at',periodStartIso).limit(3000),
+     db.from('agent_logs').select('agent_name,action_summary,created_at').gte('created_at',periodStartIso).limit(5000)
+    ]);
+    const sources=[productResult,clickResult,conversionResult,networkResult,partnerResult,trendResult,taskResult,logResult];
+    const failedSource=sources.find(source=>source.error);
+    if(failedSource)throw failedSource.error;
+    const products=productResult.data||[],clicks=clickResult.data||[],conversions=conversionResult.data||[];
+    const networks=networkResult.data||[],partners=partnerResult.data||[],trends=trendResult.data||[];
+    const tasks=taskResult.data||[],logs=logResult.data||[];
+    const groupCount=(rows,keyFn)=>rows.reduce((acc,row)=>{const key=String(keyFn(row)||'Unknown');acc[key]=(acc[key]||0)+1;return acc;},{});
+    const published=products.filter(row=>row.is_published===true);
+    const drafts=products.filter(row=>row.is_published!==true);
+    const approvedNetworks=networks.filter(row=>row.status==='approved'&&row.enabled===true);
+    const approvedPartners=partners.filter(row=>row.active===true&&row.program_status==='approved');
+    const approvedConversions=conversions.filter(row=>row.status==='approved');
+    const pendingConversions=conversions.filter(row=>row.status==='pending');
+    const rejectedConversions=conversions.filter(row=>row.status==='rejected');
+    const commissionByCurrency=approvedConversions.reduce((acc,row)=>{const currency=String(row.currency||'UNKNOWN');acc[currency]=(acc[currency]||0)+Number(row.commission_amount||0);return acc;},{});
+    const taskCounts=groupCount(tasks,row=>row.status);
+    const agentTaskCounts=groupCount(tasks,row=>row.agent_name);
+    const categoryCounts=groupCount(products,row=>row.category);
+    const clickPartnerCounts=groupCount(clicks,row=>row.partner_name);
+    const clickProductCounts=groupCount(clicks,row=>row.product_title);
+    const trendStatusCounts=groupCount(trends,row=>row.evaluation_status);
+    const topEntries=object=>Object.entries(object).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([label,count])=>({label,count}));
+    const insights=[];
+    const recommendations=[];
+    if(!approvedNetworks.length)insights.push({level:'critical',topic:'monetization_access',finding:'No enabled and approved affiliate network is recorded in the current account data.'});
+    if(!approvedPartners.length)insights.push({level:'critical',topic:'advertiser_access',finding:'No active advertiser programme is marked approved; catalog expansion is constrained by partner access.'});
+    if(published.length===0)insights.push({level:'critical',topic:'catalog',finding:'No published products are currently recorded.'});
+    else if(published.length<20)insights.push({level:'high',topic:'catalog_depth',finding:'The published catalog is still small for a multi-category global marketplace.'});
+    if(clicks.length>0&&conversions.length===0)insights.push({level:'high',topic:'measurement',finding:'Outbound clicks are recorded but no conversion rows appear in the 30-day ledger; verify network reporting and attribution before judging sales performance.'});
+    if(clicks.length===0)insights.push({level:'high',topic:'demand_validation',finding:'No outbound affiliate clicks were recorded in the 30-day click ledger; first validate discovery, product appeal and click tracking.'});
+    if(drafts.length>published.length)insights.push({level:'medium',topic:'publication_bottleneck',finding:'Draft inventory exceeds published inventory; inspect the strict quality-gate reasons rather than weakening approval checks.'});
+    if(trends.length===0)insights.push({level:'medium',topic:'market_research',finding:'No trend opportunity observations were recorded in this 30-day window.'});
+    const concentration=topEntries(groupCount(published,row=>row.partner_name));
+    if(concentration.length===1&&published.length>=5)insights.push({level:'medium',topic:'partner_concentration',finding:'Published inventory depends on one recorded advertiser/partner; diversify only through genuinely approved programmes.'});
+    if((taskCounts.queued||0)>5)insights.push({level:'high',topic:'agent_capacity',finding:(taskCounts.queued||0)+' tasks remain queued in the last 30 days; resolve worker throughput and task prioritization before adding more workload.'});
+    recommendations.push({priority:1,action:'Expand approved advertiser coverage',why:'More approved partner programmes are the prerequisite for genuine catalog breadth.',owner:'market-research',success_measure:'Active approved advertiser programme count increases with provider evidence.'});
+    recommendations.push({priority:2,action:'Resolve the largest product-quality blockers',why:'Keep the publication gate strict and improve source facts, exact tracking-link evidence, image and current market evidence.',owner:'product-quality-agent',success_measure:'More eligible real products pass the existing gate without relaxing criteria.'});
+    recommendations.push({priority:3,action:'Reconcile outbound clicks with network conversion reports',why:'Separate visits, outbound clicks, conversions and approved commissions; investigate missing attribution.',owner:'analytics-agent',success_measure:'Dated network conversion records reconcile with Veltora click and commission reporting.'});
+    recommendations.push({priority:4,action:'Prioritize categories using observed demand and actual click evidence',why:'Avoid filling the marketplace with unsupported products or unmeasured categories.',owner:'marketing-agent',success_measure:'Category-level click and search evidence informs the next content/product priorities.'});
+    if((taskCounts.queued||0)>5)recommendations.push({priority:5,action:'Clear the oldest queued agent tasks and cap duplicate handoffs',why:'A growing queue delays analysis and operating decisions.',owner:'ceo-orchestrator',success_measure:'Queued task count falls and completed task outcomes are recorded.'});
+    const metrics={
+     period_days:30,
+     products:{total:products.length,published:published.length,drafts:drafts.length,categories:topEntries(categoryCounts),published_by_partner:concentration},
+     affiliate:{registered_networks:networks.length,approved_enabled_networks:approvedNetworks.length,active_approved_advertisers:approvedPartners.length,registered_advertisers:partners.length},
+     demand:{outbound_clicks:clicks.length,clicks_by_partner:topEntries(clickPartnerCounts),top_clicked_products:topEntries(clickProductCounts)},
+     commissions:{total_records:conversions.length,approved:approvedConversions.length,pending:pendingConversions.length,rejected:rejectedConversions.length,approved_amount_by_currency:commissionByCurrency},
+     market_research:{observations:trends.length,status_counts:trendStatusCounts,top_geographies:topEntries(groupCount(trends,row=>row.geography)),joined_active_observations:trends.filter(row=>row.advertiser_joined===true&&row.advertiser_active===true).length},
+     operations:{tasks:tasks.length,task_status_counts:taskCounts,task_counts_by_agent:agentTaskCounts,agent_log_entries:logs.length}
+    };
+    const sourceStatus={products:{rows:products.length},clicks:{rows:clicks.length,window:'30 days'},conversions:{rows:conversions.length,window:'30 days'},networks:{rows:networks.length},advertisers:{rows:partners.length},trend_opportunities:{rows:trends.length},tasks:{rows:tasks.length},agent_logs:{rows:logs.length},google_analytics:'Not included in this snapshot; use Analytics Agent live GA4/Search Console report when connected.'};
+    const snapshotKey=periodEnd.toISOString().slice(0,10);
+    const {data:savedSnapshot,error:snapshotError}=await db.from('business_intelligence_snapshots').upsert({
+     snapshot_key:snapshotKey,period_start:periodStartIso,period_end:periodEnd.toISOString(),
+     metrics,insights,recommendations,source_status:sourceStatus,updated_at:periodEnd.toISOString()
+    },{onConflict:'snapshot_key'}).select('id,snapshot_key').single();
+    if(snapshotError)throw snapshotError;
+    status='completed';
+    result=[
+     'BUSINESS INTELLIGENCE & STRATEGY REPORT — '+snapshotKey,
+     'Persistent snapshot saved: #'+savedSnapshot.id+' (one consolidated record per business day).',
+     'Analysis window: '+periodStartIso+' through '+periodEnd.toISOString()+'.',
+     'BUSINESS DASHBOARD DATA: '+JSON.stringify(metrics)+'.',
+     'EVIDENCE-BASED FINDINGS: '+JSON.stringify(insights)+'.',
+     'PRIORITIZED ACTION PLAN: '+JSON.stringify(recommendations)+'.',
+     'SOURCE COVERAGE: '+JSON.stringify(sourceStatus)+'.',
+     'This agent organizes business data and recommendations; it does not change products, weaken quality rules, spend money, submit applications, or publish externally. Google Analytics sessions/search performance remain with Analytics Agent and are not inferred here.'
+    ].join('\\n');
+   else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
     const [productResult,networkResult,partnerResult,markets]=await Promise.all([
      db.from('products').select('id,title,description,category,image_url,affiliate_url,affiliate_network,partner_name,disclosure,link_verified_at,is_published').limit(2000),
