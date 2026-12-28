@@ -1253,6 +1253,24 @@ export async function POST(req){
       }else dynamicAgentProvisioning.push({agent:profile.id,existing_task_id:recentDynamic[0].id,created:false});
      }else dynamicAgentProvisioning.push({agent:profile.id,created:false,blocked:'disabled_or_not_ready'});
     }
+    // Keep CEO-created specialist roles on a daily operating cadence after provisioning.
+    for(const profile of DYNAMIC_AGENT_PROFILES){
+     const target=settings.get(profile.id);
+     if(!target?.enabled||target.integration_status!=='ready')continue;
+     const dynamicCutoff=new Date(Date.now()-24*60*60*1000).toISOString();
+     const {data:recentDynamic,error:dynamicLookupError}=await db.from('ai_tasks').select('id')
+      .eq('agent_name',profile.id).in('status',['queued','running','completed','failed','needs_approval'])
+      .gte('created_at',dynamicCutoff).limit(1);
+     if(dynamicLookupError)throw dynamicLookupError;
+     if(recentDynamic?.length)continue;
+     const {data:dynamicTask,error:dynamicTaskError}=await db.from('ai_tasks').insert({
+      title:'CEO recurring specialist review: '+profile.display_name,
+      command:'CEO PARENT TASK #'+task.id+' — '+profile.command,
+      agent_name:profile.id,status:'queued'
+     }).select('id').single();
+     if(dynamicTaskError)throw dynamicTaskError;
+     dynamicAgentProvisioning.push({agent:profile.id,task_id:dynamicTask.id,created:true,scheduled:'daily'});
+    }
     if(dynamicAgentProvisioning.length){
      result+='\\n\\nCEO DYNAMIC AGENT REGISTRY — '+JSON.stringify(dynamicAgentProvisioning)+'.';
     }
