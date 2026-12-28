@@ -1253,23 +1253,24 @@ export async function POST(req){
       }else dynamicAgentProvisioning.push({agent:profile.id,existing_task_id:recentDynamic[0].id,created:false});
      }else dynamicAgentProvisioning.push({agent:profile.id,created:false,blocked:'disabled_or_not_ready'});
     }
-    // Keep CEO-created specialist roles on a daily operating cadence after provisioning.
-    for(const profile of DYNAMIC_AGENT_PROFILES){
-     const target=settings.get(profile.id);
-     if(!target?.enabled||target.integration_status!=='ready')continue;
+    // Keep every enabled CEO-created dynamic role on a daily cadence, including future registry entries.
+    for(const target of [...settings.values()].filter(item=>isDynamicAgentId(item.id))){
+     if(!target.enabled||target.integration_status!=='ready')continue;
+     const profile=DYNAMIC_AGENT_PROFILES.find(item=>item.id===target.id);
      const dynamicCutoff=new Date(Date.now()-24*60*60*1000).toISOString();
      const {data:recentDynamic,error:dynamicLookupError}=await db.from('ai_tasks').select('id')
-      .eq('agent_name',profile.id).in('status',['queued','running','completed','failed','needs_approval'])
+      .eq('agent_name',target.id).in('status',['queued','running','completed','failed','needs_approval'])
       .gte('created_at',dynamicCutoff).limit(1);
      if(dynamicLookupError)throw dynamicLookupError;
      if(recentDynamic?.length)continue;
+     const dynamicCommand=profile?.command||('Review current Veltora business evidence for the registered role: '+String(target.description||target.display_name||target.id));
      const {data:dynamicTask,error:dynamicTaskError}=await db.from('ai_tasks').insert({
-      title:'CEO recurring specialist review: '+profile.display_name,
-      command:'CEO PARENT TASK #'+task.id+' — '+profile.command,
-      agent_name:profile.id,status:'queued'
+      title:'CEO recurring specialist review: '+target.display_name,
+      command:'CEO PARENT TASK #'+task.id+' — '+dynamicCommand,
+      agent_name:target.id,status:'queued'
      }).select('id').single();
      if(dynamicTaskError)throw dynamicTaskError;
-     dynamicAgentProvisioning.push({agent:profile.id,task_id:dynamicTask.id,created:true,scheduled:'daily'});
+     dynamicAgentProvisioning.push({agent:target.id,task_id:dynamicTask.id,created:true,scheduled:'daily'});
     }
     if(dynamicAgentProvisioning.length){
      result+='\\n\\nCEO DYNAMIC AGENT REGISTRY — '+JSON.stringify(dynamicAgentProvisioning)+'.';
