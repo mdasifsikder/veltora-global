@@ -812,9 +812,12 @@ export async function POST(req){
     let approvalProposal={created:false,candidates:0,reason:'No new verified advertiser prospects are available.'};
     if(cjProspectSnapshot?.prospects?.length){
      const priorApprovalRequests=await fetchAllRows((from,to)=>db.from('agent_approval_requests')
-      .select('requested_payload').eq('action_type','cj_advertiser_application')
+      .select('status,requested_payload').eq('action_type','cj_advertiser_application')
       .in('status',['pending','approved','rejected']).range(from,to),{pageSize:1000,maxRows:50000});
-     const candidates=buildCjApplicationCandidates(
+     // Keep the owner inbox actionable: do not create another five-advertiser
+     // batch while an earlier CJ proposal is still awaiting the owner's decision.
+     const pendingProposalExists=priorApprovalRequests.some(item=>item.status==='pending');
+     const candidates=pendingProposalExists?[]:buildCjApplicationCandidates(
       cjProspectSnapshot.prospects.map(item=>({...item,program_url:buildCjPublisherSignupUrl(item.advertiser_id)}))
        .filter(item=>isOfficialCjPublisherSignupUrl(item.program_url,item.advertiser_id)),
       priorApprovalRequests,isOfficialCjPublisherSignupUrl,5
@@ -831,7 +834,7 @@ export async function POST(req){
       if(proposalError)throw proposalError;
       approvalProposal={created:true,candidates:candidates.length,reason:''};
      }else{
-      approvalProposal.reason='All currently eligible prospects already have a pending, approved or rejected Admin decision; no duplicate proposal was created.';
+      approvalProposal.reason=pendingProposalExists?'An earlier CJ advertiser proposal is still awaiting owner review; additional proposal batches are paused to prevent inbox flooding.':'All currently eligible prospects already have a pending, approved or rejected Admin decision; no duplicate proposal was created.';
      }
     }
     const networks=networkResult.data||[];
