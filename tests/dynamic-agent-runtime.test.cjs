@@ -70,4 +70,5 @@ test('worker routes registry roles and namespaced dynamic agent settings to the 
   assert.match(route, /DYNAMIC_AGENT_PROFILES\.map\(profile=>profile\.id\)/);
   assert.match(route, /settings\.keys\(\)\]\.filter\(id=>\/\^dynamic-/);
   assert.match(route, /isDynamicAgentId\(agentId\)/);
+  assert.match(route, /settings\.values\(\)\]\.filter\(item=>isDynamicAgentId\(item\.id\)\)/);
 });
