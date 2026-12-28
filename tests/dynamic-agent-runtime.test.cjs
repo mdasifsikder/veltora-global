@@ -19,9 +19,10 @@ test('CEO does not recreate an already registered dynamic specialist', () => {
   assert.equal(profiles.length, 0);
 });
 
-test('dynamic specialist runtime accepts only the registered dynamic role', () => {
+test('dynamic specialist runtime accepts registry roles and namespaced future dynamic roles only', () => {
   assert.equal(runtime.isDynamicAgentId('international-localization-agent'), true);
-  assert.equal(runtime.isDynamicAgentId('dynamic-arbitrary-code-agent'), false);
+  assert.equal(runtime.isDynamicAgentId('dynamic-customer-insights-agent'), true);
+  assert.equal(runtime.isDynamicAgentId('customer-insights-agent'), false);
   assert.equal(runtime.isDynamicAgentId('security-auditor'), false);
 });
 
@@ -62,4 +63,11 @@ test('dynamic localization fallback converts verified evidence into actionable f
   assert.match(report, /242 verified country/);
   assert.match(report, /Attribution gap/);
   assert.match(report, /Currency-selector configuration was not part/);
+});
+
+test('worker routes registry roles and namespaced dynamic agent settings to the generic executor', () => {
+  const route = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app', 'api', 'agent-run', 'route.js'), 'utf8');
+  assert.match(route, /DYNAMIC_AGENT_PROFILES\.map\(profile=>profile\.id\)/);
+  assert.match(route, /settings\.keys\(\)\]\.filter\(id=>\/\^dynamic-/);
+  assert.match(route, /isDynamicAgentId\(agentId\)/);
 });
