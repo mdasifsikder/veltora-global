@@ -1028,6 +1028,31 @@ export async function POST(req){
     };
     const sourceStatus={products:{rows:products.length},clicks:{rows:clicks.length,window:'30 days'},conversions:{rows:conversions.length,window:'30 days'},networks:{rows:networks.length},advertisers:{rows:partners.length},trend_opportunities:{rows:trends.length},tasks:{rows:tasks.length},agent_logs:{rows:logs.length},google_analytics:'Not included in this snapshot; use Analytics Agent live GA4/Search Console report when connected.'};
     const snapshotKey=periodEnd.toISOString().slice(0,10);
+    // Compare today's metrics with the latest earlier saved daily snapshot.
+    const {data:previousSnapshot,error:previousSnapshotError}=await db.from('business_intelligence_snapshots')
+     .select('snapshot_key,metrics').lt('snapshot_key',snapshotKey)
+     .order('snapshot_key',{ascending:false}).limit(1).maybeSingle();
+    if(previousSnapshotError)throw previousSnapshotError;
+    const comparison={baseline_date:previousSnapshot?.snapshot_key||null,days_since_baseline:previousSnapshot
+     ?Math.max(1,Math.round((new Date(snapshotKey+'T00:00:00Z').getTime()-new Date(previousSnapshot.snapshot_key+'T00:00:00Z').getTime())/86400000)):null,changes:{}};
+    if(previousSnapshot?.metrics){
+     const previous=previousSnapshot.metrics;
+     const tracked=[['products.total','products','total'],['products.published','products','published'],['products.drafts','products','drafts'],['demand.outbound_clicks','demand','outbound_clicks'],['commissions.total_records','commissions','total_records'],['commissions.approved','commissions','approved'],['affiliate.active_approved_advertisers','affiliate','active_approved_advertisers'],['market_research.observations','market_research','observations'],['operations.tasks','operations','tasks']];
+     for(const [key,section,field] of tracked){
+      const before=Number(previous?.[section]?.[field]||0),after=Number(metrics?.[section]?.[field]||0);
+      comparison.changes[key]={previous:before,current:after,delta:after-before};
+     }
+     const clickDelta=comparison.changes['demand.outbound_clicks'].delta;
+     const publishedDelta=comparison.changes['products.published'].delta;
+     const partnerDelta=comparison.changes['affiliate.active_approved_advertisers'].delta;
+     if(clickDelta>0)insights.push({level:'positive',topic:'demand_trend',finding:'Tracked outbound affiliate clicks increased by '+clickDelta+' compared with the previous saved snapshot.'});
+     else if(clickDelta<0)insights.push({level:'medium',topic:'demand_trend',finding:'Tracked outbound affiliate clicks decreased by '+Math.abs(clickDelta)+' compared with the previous saved snapshot; investigate traffic and product-page changes.'});
+     if(publishedDelta>0)insights.push({level:'positive',topic:'catalog_progress',finding:publishedDelta+' additional products are published compared with the previous saved snapshot.'});
+     else if(publishedDelta<0)insights.push({level:'high',topic:'catalog_progress',finding:'Published product count decreased by '+Math.abs(publishedDelta)+'; review availability and publication-gate outcomes.'});
+     if(partnerDelta>0)insights.push({level:'positive',topic:'partner_diversification',finding:partnerDelta+' additional approved advertiser programmes are active compared with the previous saved snapshot.'});
+     else if(partnerDelta<0)insights.push({level:'high',topic:'partner_diversification',finding:'Active approved advertiser programmes decreased by '+Math.abs(partnerDelta)+'; verify programme status with the network.'});
+    }else comparison.status='first_snapshot_no_historical_baseline';
+    metrics.comparison=comparison;
     const {data:savedSnapshot,error:snapshotError}=await db.from('business_intelligence_snapshots').upsert({
      snapshot_key:snapshotKey,period_start:periodStartIso,period_end:periodEnd.toISOString(),
      metrics,insights,recommendations,source_status:sourceStatus,updated_at:periodEnd.toISOString()
