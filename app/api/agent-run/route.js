@@ -1217,7 +1217,7 @@ export async function POST(req){
      '',
      'CEO NEXT-ACTION RULE: resolve upstream blockers first; do not ask marketing/content agents to promote products until Product Research and Affiliate Auditor confirm publishable product data. SEO may optimize only real indexable pages. Analytics reports provider-confirmed commissions only.',
      'Priority: obtain a genuine approved affiliate relationship, verify provider-issued tracking and country-specific availability, publish only eligible products, then grow qualified organic traffic.',
-     'No records or settings were changed by this CEO summary.'
+     'The CEO summary itself is read-only; the following registry step may create a missing bounded specialist profile and queue its work, without changing storefront or product records.'
     ].join('\n');
     // CEO can provision a missing, bounded specialist role from the capability registry.
     // The generic runtime executes these roles against verified business evidence; it cannot write code or perform external actions.
