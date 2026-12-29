@@ -951,15 +951,17 @@ export async function POST(req){
      contentEnabled:contentControl?.enabled===true&&contentControl?.integration_status==='ready',
      marketingEnabled:marketingControl?.enabled===true&&marketingControl?.integration_status==='ready'
     });
+    const handoffTaskIds=[];
     for(const handoff of handoffTasks){
      const {data:existing,error:lookupError}=await db.from('ai_tasks')
       .select('id').eq('title',handoff.title).limit(1).maybeSingle();
      if(lookupError)throw lookupError;
-     if(existing)continue;
-     const {error:handoffError}=await db.from('ai_tasks').insert({
+     if(existing){handoffTaskIds.push(existing.id);continue;}
+     const {data:queuedHandoff,error:handoffError}=await db.from('ai_tasks').insert({
       title:handoff.title,command:handoff.command,agent_name:handoff.agent_name,status:'queued',max_attempts:3
-     });
+     }).select('id').maybeSingle();
      if(handoffError)throw handoffError;
+     if(queuedHandoff?.id)handoffTaskIds.push(queuedHandoff.id);
     }
     for(const p of products.filter(item=>item.is_published===true)){
      const network=normalizeNetworkKey(p.affiliate_network),approved=approvedNetworks.has(network);
@@ -991,6 +993,7 @@ export async function POST(req){
      'Previously published but unpublished after failing a gate: '+autoUnpublished+'.',
      'Total published after checks: '+totalPublishedAfterChecks+'.',
      'Total drafts held after checks: '+totalDraftsAfterChecks+'.',
+     'New-publication specialist handoff task IDs (existing idempotent tasks included): '+JSON.stringify(handoffTaskIds)+'.',
      'Blocker counts (a product may have more than one): '+JSON.stringify(blockers)+'.',
      'Publication requires an enabled, approved affiliate network and a separate active, approved advertiser programme record; acceptable HTTPS provider tracking URL; an existing trusted timestamp for that exact URL; complete product facts and HTTPS image; affiliate disclosure; and current country-specific merchant evidence.',
      'No verification timestamp, market evidence, product fact or affiliate approval was fabricated. Ineligible products remain unpublished.'
