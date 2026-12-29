@@ -46,6 +46,8 @@ import securityFindingHandoff from '../../../lib/security-finding-handoff.cjs';
 const { buildSecurityReviewRequest } = securityFindingHandoff;
 import catalogUpsert from '../../../lib/catalog-upsert.cjs';
 import publicationGate from '../../../lib/product-publication-gate.cjs';
+import publicationAgentHandoff from '../../../lib/product-publication-agent-handoff.cjs';
+const { buildProductPublicationHandoffTasks } = publicationAgentHandoff;
 import productResearchTaskStatus from '../../../lib/product-research-task-status.cjs';
 import cjApprovalDedupe from '../../../lib/cj-approval-dedupe.cjs';
 const { buildCjApplicationCandidates } = cjApprovalDedupe;
@@ -925,13 +927,37 @@ export async function POST(req){
      else if(p.is_published===true){blockers.published_product_failed_gate=(blockers.published_product_failed_gate||0)+1;}
     }
     let autoPublished=0,autoUnpublished=0;
+    const newlyPublished=[];
     for(const p of eligible){
      const {data,error}=await db.from('products').update({is_published:true})
       .eq('id',p.id).eq('is_published',false)
       .eq('affiliate_url',p.affiliate_url).eq('link_verified_at',p.link_verified_at)
       .select('id').maybeSingle();
      if(error)throw error;
-     if(data)autoPublished++;
+     if(data){
+      autoPublished++;
+      const evidenceRows=byProduct.get(p.id)||[];
+      const marketVerifiedAt=evidenceRows
+       .filter(row=>row.availability_status==='available'&&row.verified_at)
+       .map(row=>String(row.verified_at)).sort().at(-1)||'';
+      newlyPublished.push({...p,market_verified_at:marketVerifiedAt});
+     }
+    }
+    const contentControl=settings.get('content-agent');
+    const marketingControl=settings.get('marketing-agent');
+    const handoffTasks=buildProductPublicationHandoffTasks(newlyPublished,{
+     contentEnabled:contentControl?.enabled===true&&contentControl?.integration_status==='ready',
+     marketingEnabled:marketingControl?.enabled===true&&marketingControl?.integration_status==='ready'
+    });
+    for(const handoff of handoffTasks){
+     const {data:existing,error:lookupError}=await db.from('ai_tasks')
+      .select('id').eq('title',handoff.title).limit(1).maybeSingle();
+     if(lookupError)throw lookupError;
+     if(existing)continue;
+     const {error:handoffError}=await db.from('ai_tasks').insert({
+      title:handoff.title,command:handoff.command,agent_name:handoff.agent_name,status:'queued',max_attempts:3
+     });
+     if(handoffError)throw handoffError;
     }
     for(const p of products.filter(item=>item.is_published===true)){
      const network=normalizeNetworkKey(p.affiliate_network),approved=approvedNetworks.has(network);
