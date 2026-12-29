@@ -48,6 +48,8 @@ import catalogUpsert from '../../../lib/catalog-upsert.cjs';
 import publicationGate from '../../../lib/product-publication-gate.cjs';
 import publicationAgentHandoff from '../../../lib/product-publication-agent-handoff.cjs';
 const { buildProductPublicationHandoffTasks } = publicationAgentHandoff;
+import factualContentDraft from '../../../lib/factual-content-agent-draft.cjs';
+const { buildFactualContentDraft } = factualContentDraft;
 import productResearchTaskStatus from '../../../lib/product-research-task-status.cjs';
 import cjApprovalDedupe from '../../../lib/cj-approval-dedupe.cjs';
 const { buildCjApplicationCandidates } = cjApprovalDedupe;
@@ -1434,21 +1436,16 @@ export async function POST(req){
     ].join('\\n');
    }else if(agentId==='content-agent'){
     agent='content-agent';
-    const {data:products,error:productError}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,partner_name').eq('is_published',true).limit(100);
+    const {data:products,error:productError}=await db.from('products')
+     .select('id,title,description,category,affiliate_url,partner_name')
+     .eq('is_published',true).order('updated_at',{ascending:false}).limit(100);
     if(productError)throw productError;
-    const valid=(products||[]).filter(p=>/^https:\/\//.test(p.affiliate_url||''));
-    if(!valid.length){
-     status='completed';
-     result='CONTENT DRAFT REVIEW: No published products with verified HTTPS affiliate links are available. No product-specific article or social copy was generated to avoid invented claims. Add real approved affiliate products first. No content was published.';
-    }else{
-     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
-     const {count,error:clickError}=await db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since);
-     if(clickError)throw clickError;
-     const googleReport=await getAgentAnalytics(db);
-     const draft=await buildMarketingDraft(valid,count||0,googleReport);
-     status='completed';
-     result='CONTENT DRAFT — OWNER REVIEW REQUIRED\n\n'+draft.text+'\n\nNo content was published and no external account was accessed.';
-    }
+    const draft=buildFactualContentDraft(products||[],{limit:8});
+    status='completed';
+    result='CONTENT AGENT — FACTUAL PRODUCT DRAFTS FOR OWNER REVIEW\n'
+     +'Products reviewed: '+draft.reviewed+'. Eligible with complete source facts: '+draft.eligible+'. Drafts prepared: '+draft.drafted+'. Skipped: '+draft.skipped+'.\n\n'
+     +(draft.drafted?draft.text:'No published products had sufficient title, description, category, merchant and HTTPS affiliate destination facts. No content was invented.')
+     +'\n\nDrafts only. No website or external account was changed or published.';
    }else if(agentId==='security-auditor'){
     agent='security-auditor';
     const audit=await runPassiveSecurityAudit();
