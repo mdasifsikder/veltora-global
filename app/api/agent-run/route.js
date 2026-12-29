@@ -46,6 +46,10 @@ import securityFindingHandoff from '../../../lib/security-finding-handoff.cjs';
 const { buildSecurityReviewRequest } = securityFindingHandoff;
 import catalogUpsert from '../../../lib/catalog-upsert.cjs';
 import publicationGate from '../../../lib/product-publication-gate.cjs';
+import publicationAgentHandoff from '../../../lib/product-publication-agent-handoff.cjs';
+const { buildProductPublicationHandoffTasks } = publicationAgentHandoff;
+import factualContentDraft from '../../../lib/factual-content-agent-draft.cjs';
+const { buildFactualContentDraft } = factualContentDraft;
 import productResearchTaskStatus from '../../../lib/product-research-task-status.cjs';
 import cjApprovalDedupe from '../../../lib/cj-approval-dedupe.cjs';
 const { buildCjApplicationCandidates } = cjApprovalDedupe;
@@ -925,13 +929,39 @@ export async function POST(req){
      else if(p.is_published===true){blockers.published_product_failed_gate=(blockers.published_product_failed_gate||0)+1;}
     }
     let autoPublished=0,autoUnpublished=0;
+    const newlyPublished=[];
     for(const p of eligible){
      const {data,error}=await db.from('products').update({is_published:true})
       .eq('id',p.id).eq('is_published',false)
       .eq('affiliate_url',p.affiliate_url).eq('link_verified_at',p.link_verified_at)
       .select('id').maybeSingle();
      if(error)throw error;
-     if(data)autoPublished++;
+     if(data){
+      autoPublished++;
+      const evidenceRows=byProduct.get(p.id)||[];
+      const marketVerifiedAt=evidenceRows
+       .filter(row=>row.availability_status==='available'&&row.verified_at)
+       .map(row=>String(row.verified_at)).sort().at(-1)||'';
+      newlyPublished.push({...p,market_verified_at:marketVerifiedAt});
+     }
+    }
+    const contentControl=settings.get('content-agent');
+    const marketingControl=settings.get('marketing-agent');
+    const handoffTasks=buildProductPublicationHandoffTasks(newlyPublished,{
+     contentEnabled:contentControl?.enabled===true&&contentControl?.integration_status==='ready',
+     marketingEnabled:marketingControl?.enabled===true&&marketingControl?.integration_status==='ready'
+    });
+    const handoffTaskIds=[];
+    for(const handoff of handoffTasks){
+     const {data:existing,error:lookupError}=await db.from('ai_tasks')
+      .select('id').eq('title',handoff.title).limit(1).maybeSingle();
+     if(lookupError)throw lookupError;
+     if(existing){handoffTaskIds.push(existing.id);continue;}
+     const {data:queuedHandoff,error:handoffError}=await db.from('ai_tasks').insert({
+      title:handoff.title,command:handoff.command,agent_name:handoff.agent_name,status:'queued',max_attempts:3
+     }).select('id').maybeSingle();
+     if(handoffError)throw handoffError;
+     if(queuedHandoff?.id)handoffTaskIds.push(queuedHandoff.id);
     }
     for(const p of products.filter(item=>item.is_published===true)){
      const network=normalizeNetworkKey(p.affiliate_network),approved=approvedNetworks.has(network);
@@ -963,6 +993,7 @@ export async function POST(req){
      'Previously published but unpublished after failing a gate: '+autoUnpublished+'.',
      'Total published after checks: '+totalPublishedAfterChecks+'.',
      'Total drafts held after checks: '+totalDraftsAfterChecks+'.',
+     'New-publication specialist handoff task IDs (existing idempotent tasks included): '+JSON.stringify(handoffTaskIds)+'.',
      'Blocker counts (a product may have more than one): '+JSON.stringify(blockers)+'.',
      'Publication requires an enabled, approved affiliate network and a separate active, approved advertiser programme record; acceptable HTTPS provider tracking URL; an existing trusted timestamp for that exact URL; complete product facts and HTTPS image; affiliate disclosure; and current country-specific merchant evidence.',
      'No verification timestamp, market evidence, product fact or affiliate approval was fabricated. Ineligible products remain unpublished.'
@@ -1162,7 +1193,9 @@ export async function POST(req){
      commissionSync.message,
      'Recorded outbound affiliate clicks in the last 7 days: '+(clickResult.data?.length||0)+'.',
      'Top clicked product/seller pairs: '+JSON.stringify(Object.entries((clickResult.data||[]).reduce((acc,row)=>{const key=String(row.product_title||'Unknown product')+' — '+String(row.partner_name||'Unknown seller');acc[key]=(acc[key]||0)+1;return acc;},{})).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([label,count])=>({label,count})))+'.',
-     'Google analytics source: '+(googleReport.source||'Google read-only API')+'; snapshot generated at: '+(googleReport.generatedAt||'not applicable')+'; status: '+googleReport.status+'. Missing configuration: '+(googleReport.missing||[]).join(', ')+'. Errors: '+(googleReport.errors||[]).join('; ')+'. Live Google API status: '+(googleReport.liveApiStatus||googleReport.status)+'. Live API missing configuration: '+(googleReport.liveApiMissing||[]).join(', ')+'.',
+     (googleReport.snapshot
+      ?'Google analytics source: OpenSEO connected OAuth dated snapshot; snapshot generated at: '+(googleReport.generatedAt||'not applicable')+'; snapshot status: connected. Direct worker Google API status: '+(googleReport.liveApiStatus||'not queried')+' (optional direct-worker path; not required for this OpenSEO snapshot).'+((googleReport.liveApiErrors||[]).length?' Direct-worker diagnostics: '+googleReport.liveApiErrors.join('; ')+'.':'')
+      :'Google analytics source: '+(googleReport.source||'Google read-only API')+'; snapshot generated at: '+(googleReport.generatedAt||'not applicable')+'; status: '+googleReport.status+'. Missing configuration: '+(googleReport.missing||[]).join(', ')+'. Errors: '+(googleReport.errors||[]).join('; ')+'. Live Google API status: '+(googleReport.liveApiStatus||googleReport.status)+'. Live API missing configuration: '+(googleReport.liveApiMissing||[]).join(', ')+'.'),
      'GA4 sessions/users/engagement by channel and landing page ('+describeAnalyticsRange(ga4Range)+'): '+ga4Summary+'.',
      'Search Console queries/pages/countries ('+describeAnalyticsRange(searchConsoleRange)+'): '+searchSummary+'.',
      'GA4 sessions and Search Console clicks/impressions are separate measurements from affiliate outbound clicks; do not equate any one of them with sales or commissions.',
@@ -1408,21 +1441,16 @@ export async function POST(req){
     ].join('\\n');
    }else if(agentId==='content-agent'){
     agent='content-agent';
-    const {data:products,error:productError}=await db.from('products').select('id,title,description,category,image_url,affiliate_url,partner_name').eq('is_published',true).limit(100);
+    const {data:products,error:productError}=await db.from('products')
+     .select('id,title,description,category,affiliate_url,partner_name')
+     .eq('is_published',true).order('updated_at',{ascending:false}).limit(100);
     if(productError)throw productError;
-    const valid=(products||[]).filter(p=>/^https:\/\//.test(p.affiliate_url||''));
-    if(!valid.length){
-     status='completed';
-     result='CONTENT DRAFT REVIEW: No published products with verified HTTPS affiliate links are available. No product-specific article or social copy was generated to avoid invented claims. Add real approved affiliate products first. No content was published.';
-    }else{
-     const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
-     const {count,error:clickError}=await db.from('affiliate_clicks').select('id',{count:'exact',head:true}).gte('clicked_at',since);
-     if(clickError)throw clickError;
-     const googleReport=await getAgentAnalytics(db);
-     const draft=await buildMarketingDraft(valid,count||0,googleReport);
-     status='completed';
-     result='CONTENT DRAFT — OWNER REVIEW REQUIRED\n\n'+draft.text+'\n\nNo content was published and no external account was accessed.';
-    }
+    const draft=buildFactualContentDraft(products||[],{limit:8});
+    status='completed';
+    result='CONTENT AGENT — FACTUAL PRODUCT DRAFTS FOR OWNER REVIEW\n'
+     +'Products reviewed: '+draft.reviewed+'. Eligible with complete source facts: '+draft.eligible+'. Drafts prepared: '+draft.drafted+'. Skipped: '+draft.skipped+'.\n\n'
+     +(draft.drafted?draft.text:'No published products had sufficient title, description, category, merchant and HTTPS affiliate destination facts. No content was invented.')
+     +'\n\nDrafts only. No website or external account was changed or published.';
    }else if(agentId==='security-auditor'){
     agent='security-auditor';
     const audit=await runPassiveSecurityAudit();
