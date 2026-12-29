@@ -1443,7 +1443,7 @@ export async function POST(req){
     agent='content-agent';
     const {data:products,error:productError}=await db.from('products')
      .select('id,title,description,category,affiliate_url,partner_name')
-     .eq('is_published',true).order('updated_at',{ascending:false}).limit(100);
+     .eq('is_published',true).order('created_at',{ascending:false}).limit(100);
     if(productError)throw productError;
     const draft=buildFactualContentDraft(products||[],{limit:8});
     status='completed';
