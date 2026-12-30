@@ -981,7 +981,7 @@ export async function POST(req){
    }else if(agentId==='product-quality-agent'){
     agent='product-quality-agent';
     const [productResult,markets,networkResult,partnerResult]=await Promise.all([
-     db.from('products').select('id,title,description,category,image_url,affiliate_url,affiliate_network,partner_name,disclosure,link_verified_at,is_published').limit(2000),
+     db.from('products').select('id,title,description,category,image_url,affiliate_url,affiliate_network,partner_name,disclosure,link_verified_at,is_published,commission_rate,commission_type').limit(2000),
      // PostgREST's project-level max_rows is 1,000. Fetch every evidence page so
      // later products are not incorrectly treated as missing market proof.
      fetchAllRows((from,to)=>db.from('product_market_availability')
@@ -1112,6 +1112,21 @@ export async function POST(req){
     const products=productResult.data||[],clicks=clickResult.data||[],conversions=conversionResult.data||[];
     const networks=networkResult.data||[],partners=partnerResult.data||[],trends=trendResult||[];
     const tasks=taskResult||[],logs=logResult||[];
+     const googleReport=await getAgentAnalytics(db);
+     const ga4Rows=Array.isArray(googleReport.ga4?.rows)?googleReport.ga4.rows:[];
+     const searchRows=Array.isArray(googleReport.searchConsole?.rows)?googleReport.searchConsole.rows:[];
+     const ga4Sessions=ga4Rows.reduce((sum,row)=>sum+Number(row.sessions||0),0);
+     const organicSearchSessions=ga4Rows.filter(row=>/organic search/i.test(String(row.channel||row.channelGroup||''))).reduce((sum,row)=>sum+Number(row.sessions||0),0);
+     const searchConsoleClicks=Number(googleReport.searchConsole?.totalClicks??searchRows.reduce((sum,row)=>sum+Number(row.clicks||0),0));
+     const searchConsoleImpressions=Number(googleReport.searchConsole?.totalImpressions??searchRows.reduce((sum,row)=>sum+Number(row.impressions||0),0));
+     const analyticsSummary={
+      status:googleReport.status||'not_configured',
+      source:googleReport.source||'Google read-only API',
+      snapshot:googleReport.snapshot===true,
+      generated_at:googleReport.generatedAt||null,
+      ga4:{sessions:ga4Sessions,organic_search_sessions:organicSearchSessions,range:ga4Rows[0]?.range||googleReport.range?.ga4||googleReport.dateRanges?.ga4||null},
+      search_console:{clicks:searchConsoleClicks,impressions:searchConsoleImpressions,range:googleReport.searchConsole?.range||googleReport.range?.searchConsole||googleReport.dateRanges?.searchConsole||null,top_queries:searchRows.slice(0,8)}
+     };
     const groupCount=(rows,keyFn)=>rows.reduce((acc,row)=>{const key=String(keyFn(row)||'Unknown');acc[key]=(acc[key]||0)+1;return acc;},{});
     const published=products.filter(row=>row.is_published===true);
     const drafts=products.filter(row=>row.is_published!==true);
@@ -1153,9 +1168,10 @@ export async function POST(req){
      demand:{outbound_clicks:clicks.length,clicks_by_partner:topEntries(clickPartnerCounts),top_clicked_products:topEntries(clickProductCounts)},
      commissions:{total_records:conversions.length,approved:approvedConversions.length,pending:pendingConversions.length,rejected:rejectedConversions.length,approved_amount_by_currency:commissionByCurrency},
      market_research:{observations:trends.length,status_counts:trendStatusCounts,top_geographies:topEntries(groupCount(trends,row=>row.geography)),joined_active_observations:trends.filter(row=>row.advertiser_joined===true&&row.advertiser_active===true).length},
-     operations:{tasks:tasks.length,task_status_counts:taskCounts,task_counts_by_agent:agentTaskCounts,agent_log_entries:logs.length}
+     operations:{tasks:tasks.length,task_status_counts:taskCounts,task_counts_by_agent:agentTaskCounts,agent_log_entries:logs.length},
+      analytics:analyticsSummary
     };
-    const sourceStatus={products:{rows:products.length},clicks:{rows:clicks.length,window:'30 days'},conversions:{rows:conversions.length,window:'30 days'},networks:{rows:networks.length},advertisers:{rows:partners.length},trend_opportunities:{rows:trends.length},tasks:{rows:tasks.length},agent_logs:{rows:logs.length},google_analytics:'Not included in this snapshot; use Analytics Agent live GA4/Search Console report when connected.'};
+    const sourceStatus={products:{rows:products.length},clicks:{rows:clicks.length,window:'30 days'},conversions:{rows:conversions.length,window:'30 days'},networks:{rows:networks.length},advertisers:{rows:partners.length},trend_opportunities:{rows:trends.length},tasks:{rows:tasks.length},agent_logs:{rows:logs.length},google_analytics:{status:analyticsSummary.status,source:analyticsSummary.source,snapshot:analyticsSummary.snapshot,generated_at:analyticsSummary.generated_at},search_console:{status:analyticsSummary.status,source:analyticsSummary.source,snapshot:analyticsSummary.snapshot}};
     const snapshotKey=periodEnd.toISOString().slice(0,10);
     // Compare today's metrics with the latest earlier saved daily snapshot.
     const {data:previousSnapshot,error:previousSnapshotError}=await db.from('business_intelligence_snapshots')
@@ -1166,7 +1182,7 @@ export async function POST(req){
      ?Math.max(1,Math.round((new Date(snapshotKey+'T00:00:00Z').getTime()-new Date(previousSnapshot.snapshot_key+'T00:00:00Z').getTime())/86400000)):null,changes:{}};
     if(previousSnapshot?.metrics){
      const previous=previousSnapshot.metrics;
-     const tracked=[['products.total','products','total'],['products.published','products','published'],['products.drafts','products','drafts'],['demand.outbound_clicks','demand','outbound_clicks'],['commissions.total_records','commissions','total_records'],['commissions.approved','commissions','approved'],['affiliate.active_approved_advertisers','affiliate','active_approved_advertisers'],['market_research.observations','market_research','observations'],['operations.tasks','operations','tasks']];
+     const tracked=[['products.total','products','total'],['products.published','products','published'],['products.drafts','products','drafts'],['demand.outbound_clicks','demand','outbound_clicks'],['commissions.total_records','commissions','total_records'],['commissions.approved','commissions','approved'],['affiliate.active_approved_advertisers','affiliate','active_approved_advertisers'],['market_research.observations','market_research','observations'],['operations.tasks','operations','tasks'],['analytics.ga4.sessions','analytics','ga4_sessions'],['analytics.search_console.clicks','analytics','search_console_clicks']];
      for(const [key,section,field] of tracked){
       const before=Number(previous?.[section]?.[field]||0),after=Number(metrics?.[section]?.[field]||0);
       comparison.changes[key]={previous:before,current:after,delta:after-before};
@@ -1227,6 +1243,7 @@ export async function POST(req){
      'AFFILIATE DESTINATION & COMPLIANCE AUDIT — READ ONLY',
      'Products checked: '+products.length+'. Published: '+products.filter(p=>p.is_published===true).length+'. Drafts: '+products.filter(p=>p.is_published!==true).length+'.',
      'HTTPS tracking destinations: '+products.filter(p=>isAcceptableHttpsUrl(String(p.affiliate_url||''))).length+'.',
+      'Published product commission-rate coverage: '+products.filter(p=>p.is_published===true&&p.commission_rate!==null&&p.commission_rate!=='').length+' of '+products.filter(p=>p.is_published===true).length+' populated; '+products.filter(p=>p.is_published===true&&(p.commission_rate===null||p.commission_rate==='')).length+' missing. Missing rates are informational, are not inferred from EPC/clicks, and are not used to invalidate an otherwise verified tracking URL.',
      'Exact-link verification timestamps, network approval, advertiser programme approval, current country evidence and disclosure were checked separately.',
      'Blocker counts (one product may have multiple blockers): '+JSON.stringify(blockers)+'.',
      'First affected products: '+JSON.stringify(affected)+'.',
