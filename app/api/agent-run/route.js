@@ -994,6 +994,8 @@ export async function POST(req){
     if(networkResult.error)throw networkResult.error;
     if(partnerResult.error)throw partnerResult.error;
     const products=productResult.data||[],networks=networkResult.data||[],partners=partnerResult.data||[];
+     const hasCommissionRateValue=p=>p.commission_rate!==null&&String(p.commission_rate??'').trim()!==''&&Number.isFinite(Number(p.commission_rate))&&Number(p.commission_rate)>0;
+     const hasKnownCommissionType=p=>!['','unknown','unverified'].includes(String(p.commission_type||'').trim().toLowerCase());
     const normalizeNetworkKey=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/affiliate$/,'');
     const approvedNetworks=new Set(networks.filter(n=>n.status==='approved'&&n.enabled===true).map(n=>normalizeNetworkKey(n.network_key)));
     const byProduct=new Map();
@@ -1244,7 +1246,7 @@ export async function POST(req){
      'AFFILIATE DESTINATION & COMPLIANCE AUDIT — READ ONLY',
      'Products checked: '+products.length+'. Published: '+products.filter(p=>p.is_published===true).length+'. Drafts: '+products.filter(p=>p.is_published!==true).length+'.',
      'HTTPS tracking destinations: '+products.filter(p=>isAcceptableHttpsUrl(String(p.affiliate_url||''))).length+'.',
-      'Published product commission-rate coverage: '+products.filter(p=>p.is_published===true&&p.commission_rate!==null&&p.commission_rate!=='').length+' of '+products.filter(p=>p.is_published===true).length+' populated; '+products.filter(p=>p.is_published===true&&(p.commission_rate===null||p.commission_rate==='')).length+' missing. Missing rates are informational, are not inferred from EPC/clicks, and are not used to invalidate an otherwise verified tracking URL.',
+      'Published product commission-rate coverage: '+products.filter(p=>p.is_published===true&&hasCommissionRateValue(p)).length+' of '+products.filter(p=>p.is_published===true).length+' have a positive numeric rate; '+products.filter(p=>p.is_published===true&&!hasCommissionRateValue(p)).length+' are null, blank or zero. '+products.filter(p=>p.is_published===true&&hasKnownCommissionType(p)).length+' have a known commission type; '+products.filter(p=>p.is_published===true&&!hasKnownCommissionType(p)).length+' have unknown commission type. Missing values are informational, are never inferred from EPC/clicks, and do not invalidate an otherwise verified tracking URL.',
      'Exact-link verification timestamps, network approval, advertiser programme approval, current country evidence and disclosure were checked separately.',
      'Blocker counts (one product may have multiple blockers): '+JSON.stringify(blockers)+'.',
      'First affected products: '+JSON.stringify(affected)+'.',
