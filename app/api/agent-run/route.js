@@ -1124,7 +1124,8 @@ export async function POST(req){
       source:googleReport.source||'Google read-only API',
       snapshot:googleReport.snapshot===true,
       generated_at:googleReport.generatedAt||null,
-      ga4:{sessions:ga4Sessions,organic_search_sessions:organicSearchSessions,range:ga4Rows[0]?.range||googleReport.range?.ga4||googleReport.dateRanges?.ga4||null},
+      ga4_sessions:ga4Sessions,search_console_clicks:searchConsoleClicks,
+       ga4:{sessions:ga4Sessions,organic_search_sessions:organicSearchSessions,range:ga4Rows[0]?.range||googleReport.range?.ga4||googleReport.dateRanges?.ga4||null},
       search_console:{clicks:searchConsoleClicks,impressions:searchConsoleImpressions,range:googleReport.searchConsole?.range||googleReport.range?.searchConsole||googleReport.dateRanges?.searchConsole||null,top_queries:searchRows.slice(0,8)}
      };
     const groupCount=(rows,keyFn)=>rows.reduce((acc,row)=>{const key=String(keyFn(row)||'Unknown');acc[key]=(acc[key]||0)+1;return acc;},{});
@@ -1212,7 +1213,7 @@ export async function POST(req){
      'EVIDENCE-BASED FINDINGS: '+JSON.stringify(insights)+'.',
      'PRIORITIZED ACTION PLAN: '+JSON.stringify(recommendations)+'.',
      'SOURCE COVERAGE: '+JSON.stringify(sourceStatus)+'.',
-     'This agent organizes business data and recommendations; it does not change products, weaken quality rules, spend money, submit applications, or publish externally. Google Analytics sessions/search performance remain with Analytics Agent and are not inferred here.'
+     'This agent organizes business data and recommendations; it does not change products, weaken quality rules, spend money, submit applications, or publish externally. Google Analytics and Search Console values are included only from the connected read-only snapshot and remain distinct from affiliate clicks, conversions and commissions.'
     ].join('\n');
    }else if(agentId==='affiliate-auditor'){
     agent='affiliate-auditor';
