@@ -1,12 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeCjFeedSummary } = require('../lib/cj-feed-summary.cjs');
+const { normalizeCjFeedSummary, mergeCjFeedProductRows } = require('../lib/cj-feed-summary.cjs');
 
 test('separates all joined advertiser feeds from shopping-only feed totals', () => {
   const summary = normalizeCjFeedSummary({
     data: {
       allFeeds: { totalCount: 2, count: 2, resultList: [
-        { adId: '10', advertiserId: '7', advertiserName: 'Merchant', feedName: 'Shop', sourceFeedType: 'GOOGLE', productCount: 53 },
+        { adId: '10', advertiserId: '7', advertiserName: 'Merchant', feedName: 'Shop', language: 'de', sourceFeedType: 'GOOGLE', productCount: 53 },
         { adId: '11', advertiserId: '7', advertiserName: 'Merchant', feedName: 'Travel', sourceFeedType: 'TRAVEL', productCount: 45 }
       ] },
       shoppingFeeds: { totalCount: 1, count: 1, resultList: [
@@ -44,4 +44,27 @@ test('does not count malformed feed IDs or duplicate feed IDs', () => {
   });
   assert.equal(summary.all.feed_count, 1);
   assert.equal(summary.all.product_count, 4);
+});
+
+test('feed summaries retain language and duplicate product IDs prefer the English feed', () => {
+  const summary = normalizeCjFeedSummary({
+    data: {
+      allFeeds: { totalCount: 2, count: 2, resultList: [
+        { adId: '10', advertiserId: '7', feedName: 'DE Feed', language: 'de', productCount: 2 },
+        { adId: '11', advertiserId: '7', feedName: 'EN Feed', language: 'en', productCount: 2 }
+      ] },
+      shoppingFeeds: { totalCount: 2, count: 2, resultList: [
+        { adId: '10', advertiserId: '7', feedName: 'DE Feed', language: 'de', productCount: 2 },
+        { adId: '11', advertiserId: '7', feedName: 'EN Feed', language: 'en', productCount: 2 }
+      ] }
+    }
+  });
+  assert.equal(summary.shopping.feeds[1].language, 'en');
+  const merged = mergeCjFeedProductRows([
+    { advertiserId: '7', id: 'p1', title: 'Deutscher Titel', sourceFeedLanguage: 'de' },
+    { advertiserId: '7', id: 'p1', title: 'English title', sourceFeedLanguage: 'en' },
+    { advertiserId: '7', id: 'p2', title: 'Another English title', sourceFeedLanguage: 'en' }
+  ]);
+  assert.equal(merged.length, 2);
+  assert.equal(merged.find(row => row.id === 'p1').title, 'English title');
 });
