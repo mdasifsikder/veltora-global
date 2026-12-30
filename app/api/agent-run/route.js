@@ -58,7 +58,7 @@ import joinedAdvertiserPartner from '../../../lib/cj-joined-advertiser-partner.c
 import cjMarketEvidence from '../../../lib/cj-market-evidence.cjs';
 import cjCatalogState from '../../../lib/cj-catalog-state.cjs';
 import cjFeedSummary from '../../../lib/cj-feed-summary.cjs';
-const { normalizeCjFeedSummary, mergeCjFeedProductRows } = cjFeedSummary;
+const { normalizeCjFeedSummary, mergeCjFeedProductRows, isValidCjFeedId } = cjFeedSummary;
 import trendOpportunityCollector from '../../../lib/trend-opportunity-collector.cjs';
 const { collectGoogleTrendsRss, buildTrendKey, matchTrendToJoinedProduct, DEFAULT_GEOGRAPHIES } = trendOpportunityCollector;
 const { upsertAffiliateProductDraft } = catalogUpsert;
@@ -451,9 +451,9 @@ async function fetchCjShoppingFeedSubscriptions({pat,cid,pid,feeds=[]}){
  const feedRows=[],diagnostics=[];
  for(const feed of Array.isArray(feeds)?feeds:[]){
   const adId=String(feed?.ad_id||'').trim();
-  if(!/^\\d+$/.test(adId)){diagnostics.push({ad_id:adId,status:'invalid_feed_id',expected:Number(feed?.product_count||0),returned:0});continue;}
+  if(!isValidCjFeedId(adId)){diagnostics.push({ad_id:adId,status:'invalid_feed_id',expected:Number(feed?.product_count||0),returned:0});continue;}
   try{
-   const query='subscription { shoppingProductCatalog(companyId: '+JSON.stringify(String(cid))+', adId: '+JSON.stringify(adId)+') { advertiserId catalogId id title description price { amount currency } linkCode(pid: '+JSON.stringify(String(pid))+') { clickUrl } imageLink } }';
+   const query='subscription { shoppingProductCatalog(companyId: '+JSON.stringify(String(cid))+', adId: '+JSON.stringify(adId)+') { adId advertiserId catalogId id title description price { amount currency } linkCode(pid: '+JSON.stringify(String(pid))+') { clickUrl } imageLink } }';
    const response=await fetch('https://ads.api.cj.com/query',{
     method:'POST',
     headers:{Authorization:'Bearer '+pat,'Content-Type':'application/graphql',Accept:'application/json'},
