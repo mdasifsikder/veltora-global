@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeCjFeedSummary, mergeCjFeedProductRows } = require('../lib/cj-feed-summary.cjs');
+const { normalizeCjFeedSummary, mergeCjFeedProductRows, isValidCjFeedId } = require('../lib/cj-feed-summary.cjs');
 
 test('separates all joined advertiser feeds from shopping-only feed totals', () => {
   const summary = normalizeCjFeedSummary({
@@ -67,4 +67,11 @@ test('feed summaries retain language and duplicate product IDs prefer the Englis
   ]);
   assert.equal(merged.length, 2);
   assert.equal(merged.find(row => row.id === 'p1').title, 'English title');
+});
+
+test('validates numeric CJ ad IDs without escaping the digit class', () => {
+  assert.equal(isValidCjFeedId('15374068'), true);
+  assert.equal(isValidCjFeedId('15389918'), true);
+  assert.equal(isValidCjFeedId(''), false);
+  assert.equal(isValidCjFeedId('ad-15374068'), false);
 });
