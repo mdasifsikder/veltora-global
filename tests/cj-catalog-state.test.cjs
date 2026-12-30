@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildProviderCategoryPath, nextCatalogOffset } = require('../lib/cj-catalog-state.cjs');
+const { buildProviderCategoryPath, nextCatalogOffset, classifyCjProductPage } = require('../lib/cj-catalog-state.cjs');
 
 test('CJ parent and child categories form a dynamic hierarchical catalog path', () => {
   assert.equal(buildProviderCategoryPath('Computers','Software'), 'Computers > Software');
@@ -20,4 +20,11 @@ test('catalog pagination advances across runs and resets only after the feed cyc
   assert.equal(nextCatalogOffset({startOffset:501,pagesFetched:5,pageSize:100,totalCount:0,truncated:true}),1001);
   assert.equal(nextCatalogOffset({startOffset:1,pagesFetched:1,recordsFetched:52,pageSize:100,totalCount:98,truncated:true}),53);
   assert.equal(nextCatalogOffset({startOffset:53,pagesFetched:1,recordsFetched:46,pageSize:100,totalCount:98,truncated:false}),1);
+});
+
+test('CJ empty page before reported total is a pagination gap, not a completed feed', () => {
+  assert.deepEqual(classifyCjProductPage({ offset: 1, rowsReturned: 53, totalCount: 98, pageSize: 100 }), { reachedEnd: false, countMismatch: false });
+  assert.deepEqual(classifyCjProductPage({ offset: 54, rowsReturned: 0, totalCount: 98, pageSize: 100 }), { reachedEnd: false, countMismatch: true });
+  assert.deepEqual(classifyCjProductPage({ offset: 99, rowsReturned: 0, totalCount: 98, pageSize: 100 }), { reachedEnd: true, countMismatch: false });
+  assert.deepEqual(classifyCjProductPage({ offset: 1, rowsReturned: 0, totalCount: 0, pageSize: 100 }), { reachedEnd: true, countMismatch: false });
 });
