@@ -66,7 +66,7 @@ const { resolveVerifiedLinkTimestamp, hasCurrentMarketEvidence, hasApprovedAdver
 const { buildJoinedAdvertiserPartnerRow } = joinedAdvertiserPartner;
 const { isAcceptableHttpsUrl } = safeUrl;
 const { runTechnicalSeoAudit } = seoAudit;
-const { nextCatalogOffset, buildProviderCategoryPath } = cjCatalogState;
+const { nextCatalogOffset, buildProviderCategoryPath, classifyCjProductPage } = cjCatalogState;
 
 // Prefer the live Google connector; use a dated, explicitly labelled
 // OpenSEO snapshot when the worker has no Google service account.
@@ -252,7 +252,7 @@ async function fetchAllJoinedCjAdvertisers({pat,cid,maxPages=20,pageSize=100}){
 }
 
 async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100,startOffset=1}){
- const all=[],seen=new Set();let totalCount=0,pages=0,recordsFetched=0,offset=Math.max(1,Math.floor(Number(startOffset)||1)),reachedEnd=false;
+ const all=[],seen=new Set();let totalCount=0,pages=0,recordsFetched=0,offset=Math.max(1,Math.floor(Number(startOffset)||1)),reachedEnd=false,countMismatch=false;
  for(let page=0;page<maxPages;page++){
   const response=await fetch('https://ads.api.cj.com/query',{
    method:'POST',
@@ -264,7 +264,7 @@ async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100,start
   const result=payload?.data?.products;
   if(!response.ok||payload.errors?.length||!Array.isArray(result?.resultList)){
    const detail=(payload.errors||[]).map(x=>String(x.message||'')).filter(Boolean).join('; ').slice(0,220);
-   return {ok:false,error:'CJ product search failed'+(detail?': '+detail: ' (HTTP '+response.status+').'),products:[],totalCount,pages,recordsFetched};
+   return {ok:false,error:'CJ product search failed'+(detail?': '+detail: ' (HTTP '+response.status+').'),products:[],totalCount,pages,recordsFetched,countMismatch};
   }
   const rows=result.resultList;
   totalCount=Math.max(totalCount,Number(result.totalCount||0));
@@ -275,17 +275,16 @@ async function fetchCjProductPages({pat,buildQuery,maxPages=5,pageSize=100,start
    if(!row.id||seen.has(key))continue;
    seen.add(key);all.push(row);
   }
-  if(rows.length===0||(totalCount>0&&offset+rows.length-1>=totalCount)||(!totalCount&&rows.length<pageSize)){
-   reachedEnd=true;break;
-  }
-  // Advance by the number of provider rows actually returned. Some CJ feeds
-  // return a short page before totalCount is exhausted, so pageSize arithmetic
-  // would skip records and treating every short page as EOF would stop early.
+  const pageStatus=classifyCjProductPage({offset,rowsReturned:rows.length,totalCount,pageSize});
+  if(pageStatus.countMismatch){countMismatch=true;break;}
+  if(pageStatus.reachedEnd){reachedEnd=true;break;}
+  // Advance by actual provider rows; an empty page before totalCount is reported as a gap above.
   offset+=rows.length;
  }
- const truncated=!reachedEnd&&pages===maxPages;
+ const truncated=!reachedEnd&&!countMismatch&&pages===maxPages;
+ const paginationComplete=reachedEnd&&!countMismatch;
  const nextOffset=Math.max(1,Math.floor(Number(startOffset)||1))+recordsFetched;
- return {ok:true,products:all,totalCount,pages,recordsFetched,truncated,nextOffset:truncated?nextOffset:1};
+ return {ok:true,products:all,totalCount,pages,recordsFetched,truncated,countMismatch,pagination_complete:paginationComplete,nextOffset:truncated?nextOffset:1};
 }
 
 
@@ -538,14 +537,14 @@ async function syncJoinedCjDrafts(db){
   }
   if(!selectedPageResult.ok)
    throw new Error('CJ Product Feed API could not return joined advertiser products through Shopping or generic product search. '+String(selectedPageResult.error||''));
-  productResult={totalCount:selectedPageResult.totalCount,count:selectedPageResult.products.length,resultList:selectedPageResult.products,pages_fetched:selectedPageResult.pages,records_fetched:selectedPageResult.recordsFetched,truncated:selectedPageResult.truncated};
+  productResult={totalCount:selectedPageResult.totalCount,count:selectedPageResult.products.length,resultList:selectedPageResult.products,pages_fetched:selectedPageResult.pages,records_fetched:selectedPageResult.recordsFetched,truncated:selectedPageResult.truncated,pagination_gap:selectedPageResult.countMismatch===true,pagination_complete:selectedPageResult.pagination_complete===true};
   if(productResult.resultList.length>0&&productResult.resultList.every(p=>!String(p?.linkCode?.clickUrl||'').trim())){
    const fallbackPages=await fetchCjProductPages({pat,startOffset,buildQuery:(offset,limit)=>'{ products: shoppingProducts(companyId: "'+cid+'", offset: '+offset+', limit: '+limit+') { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }'});
    if(fallbackPages.ok){
     const joinedIds=new Set(selected.map(a=>a.id));
     const joinedFallback=fallbackPages.products.filter(p=>joinedIds.has(String(p.advertiserId||'')));
     if(joinedFallback.some(p=>String(p?.linkCode?.clickUrl||'').trim())){
-     productResult={totalCount:fallbackPages.totalCount,count:joinedFallback.length,resultList:joinedFallback,pages_fetched:fallbackPages.pages,truncated:fallbackPages.truncated};
+     productResult={totalCount:fallbackPages.totalCount,count:joinedFallback.length,resultList:joinedFallback,pages_fetched:fallbackPages.pages,truncated:fallbackPages.truncated,pagination_gap:fallbackPages.countMismatch===true,pagination_complete:fallbackPages.pagination_complete===true};
      productQueryMode='company_id_fallback_with_joined_filter';
     }
    }
@@ -602,11 +601,11 @@ async function syncJoinedCjDrafts(db){
    feed_summary:feedSummary,
    tracking_link_diagnostics:linkDiagnostics,
    sample_tracking_link_states:productResult.resultList.slice(0,5).map(p=>({advertiser_id:String(p.advertiserId||''),title:String(p.title||'').slice(0,100),link_code_returned:p?.linkCode!=null,click_url_present:Boolean(String(p?.linkCode?.clickUrl||'').trim())})),
-  products_returned:productResult.resultList.length,total_products_reported:Number(productResult.totalCount||productResult.resultList.length),pages_fetched:Number(productResult.pages_fetched||1),pagination_truncated:productResult.truncated===true,pagination_offset_start:startOffset,pagination_next_offset:nextOffset,pagination_cycle_complete:nextOffset===1,imported,refreshed,skipped,skip_reasons:skipReasons,
+  products_returned:productResult.resultList.length,total_products_reported:Number(productResult.totalCount||productResult.resultList.length),pages_fetched:Number(productResult.pages_fetched||1),pagination_truncated:productResult.truncated===true,pagination_offset_start:startOffset,pagination_next_offset:nextOffset,pagination_gap:productResult.pagination_gap===true,pagination_cycle_complete:productResult.pagination_complete===true,imported,refreshed,skipped,skip_reasons:skipReasons,
   image_ready:productResult.resultList.filter(p=>isAcceptableHttpsUrl(String(p?.imageLink||''))).length,
   published:0,drafts:imported,images_saved:imagesSaved,
   message:imported>0||refreshed>0
-   ? 'CJ catalog sync completed: '+imported+' new draft(s) inserted and '+refreshed+' existing product record(s) refreshed across '+Number(productResult.pages_fetched||1)+' page(s). '+(productResult.truncated?'The safe per-run page cap was reached; additional records remain for the next scheduled sync. ':'')+skipped+' candidate(s) were already present or skipped; exact skip reasons are included. Feed reconciliation: '+feedSummary.status+'; all joined-feed product count '+Number(feedSummary.all?.product_count||0)+', shopping-feed product count '+Number(feedSummary.shopping?.product_count||0)+', non-shopping feed count '+Number(feedSummary.non_shopping_product_count||0)+'. '+String(feedSummary.message||'')+' Joined feed details: '+JSON.stringify(feedSummary.all?.feeds||[]) +'. Shopping feed details: '+JSON.stringify(feedSummary.shopping?.feeds||[]) +'. Provider-issued tracking URLs were refreshed with their source verification timestamp; existing publication state was preserved and new products remain unpublished.'
+   ? 'CJ catalog sync completed: '+imported+' new draft(s) inserted and '+refreshed+' existing product record(s) refreshed across '+Number(productResult.pages_fetched||1)+' page(s). '+(productResult.truncated?'The safe per-run page cap was reached; additional records remain for the next scheduled sync. ':'')+skipped+' candidate(s) were already present or skipped; exact skip reasons are included. Feed reconciliation: '+feedSummary.status+'; all joined-feed product count '+Number(feedSummary.all?.product_count||0)+', shopping-feed product count '+Number(feedSummary.shopping?.product_count||0)+', non-shopping feed count '+Number(feedSummary.non_shopping_product_count||0)+'. '+String(feedSummary.message||'')+' Joined feed details: '+JSON.stringify(feedSummary.all?.feeds||[]) +'. Shopping feed details: '+JSON.stringify(feedSummary.shopping?.feeds||[]) +'. Product pagination status: '+(productResult.pagination_gap?'INCOMPLETE — CJ returned an empty page before the reported totalCount; feed subscription or per-feed investigation is required.':(productResult.pagination_complete?'complete':'page cap reached or status unknown'))+'. Provider-issued tracking URLs were refreshed with their source verification timestamp; existing publication state was preserved and new products remain unpublished.'
    : 'IMPORT BLOCKED: CJ returned '+productResult.resultList.length+' candidate(s), but none passed validation. Exact skip reasons are included. No products were published.'};
 }
 
