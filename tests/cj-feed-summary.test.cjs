@@ -75,3 +75,24 @@ test('validates numeric CJ ad IDs without escaping the digit class', () => {
   assert.equal(isValidCjFeedId(''), false);
   assert.equal(isValidCjFeedId('ad-15374068'), false);
 });
+
+test('flags stale CJ Shopping feeds using a deterministic freshness threshold', () => {
+  const summary = normalizeCjFeedSummary({
+    data: {
+      allFeeds: { totalCount: 2, count: 2, resultList: [
+        { adId: '10', advertiserId: '7', feedName: 'Old feed', productCount: 53, lastUpdated: '2026-10-21T11:00:18.410Z' },
+        { adId: '11', advertiserId: '7', feedName: 'Fresh feed', productCount: 45, lastUpdated: '2026-12-25T10:00:00.000Z' }
+      ] },
+      shoppingFeeds: { totalCount: 2, count: 2, resultList: [
+        { adId: '10', advertiserId: '7', feedName: 'Old feed', productCount: 53, lastUpdated: '2026-10-21T11:00:18.410Z' },
+        { adId: '11', advertiserId: '7', feedName: 'Fresh feed', productCount: 45, lastUpdated: '2026-12-25T10:00:00.000Z' }
+      ] }
+    }
+  }, { nowMs: Date.parse('2026-12-30T00:00:00.000Z'), staleAfterMs: 30 * 86400000 });
+  assert.equal(summary.freshness_status, 'stale');
+  assert.equal(summary.stale_feed_count, 1);
+  assert.equal(summary.stale_feeds[0].ad_id, '10');
+  assert.equal(summary.shopping.feeds[0].age_days, 69);
+  assert.equal(summary.shopping.feeds[0].stale, true);
+  assert.equal(summary.shopping.feeds[1].stale, false);
+});
