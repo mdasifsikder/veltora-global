@@ -59,6 +59,7 @@ import cjMarketEvidence from '../../../lib/cj-market-evidence.cjs';
 import cjCatalogState from '../../../lib/cj-catalog-state.cjs';
 import cjFeedSummary from '../../../lib/cj-feed-summary.cjs';
 const { normalizeCjFeedSummary, mergeCjFeedProductRows, isValidCjFeedId } = cjFeedSummary;
+const affiliateAudit = require('../../../lib/affiliate-audit.cjs');
 import trendOpportunityCollector from '../../../lib/trend-opportunity-collector.cjs';
 const { collectGoogleTrendsRss, buildTrendKey, matchTrendToJoinedProduct, DEFAULT_GEOGRAPHIES } = trendOpportunityCollector;
 const { upsertAffiliateProductDraft } = catalogUpsert;
@@ -994,8 +995,6 @@ export async function POST(req){
     if(networkResult.error)throw networkResult.error;
     if(partnerResult.error)throw partnerResult.error;
     const products=productResult.data||[],networks=networkResult.data||[],partners=partnerResult.data||[];
-     const hasCommissionRateValue=p=>p.commission_rate!==null&&String(p.commission_rate??'').trim()!==''&&Number.isFinite(Number(p.commission_rate))&&Number(p.commission_rate)>0;
-     const hasKnownCommissionType=p=>!['','unknown','unverified'].includes(String(p.commission_type||'').trim().toLowerCase());
     const normalizeNetworkKey=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/affiliate$/,'');
     const approvedNetworks=new Set(networks.filter(n=>n.status==='approved'&&n.enabled===true).map(n=>normalizeNetworkKey(n.network_key)));
     const byProduct=new Map();
@@ -1246,7 +1245,7 @@ export async function POST(req){
      'AFFILIATE DESTINATION & COMPLIANCE AUDIT — READ ONLY',
      'Products checked: '+products.length+'. Published: '+products.filter(p=>p.is_published===true).length+'. Drafts: '+products.filter(p=>p.is_published!==true).length+'.',
      'HTTPS tracking destinations: '+products.filter(p=>isAcceptableHttpsUrl(String(p.affiliate_url||''))).length+'.',
-      'Published product commission-rate coverage: '+products.filter(p=>p.is_published===true&&hasCommissionRateValue(p)).length+' of '+products.filter(p=>p.is_published===true).length+' have a positive numeric rate; '+products.filter(p=>p.is_published===true&&!hasCommissionRateValue(p)).length+' are null, blank or zero. '+products.filter(p=>p.is_published===true&&hasKnownCommissionType(p)).length+' have a known commission type; '+products.filter(p=>p.is_published===true&&!hasKnownCommissionType(p)).length+' have unknown commission type. Missing values are informational, are never inferred from EPC/clicks, and do not invalidate an otherwise verified tracking URL.',
+      'Published product commission-rate coverage: '+products.filter(p=>p.is_published===true&&affiliateAudit.hasCommissionRateValue(p.commission_rate)).length+' of '+products.filter(p=>p.is_published===true).length+' have a positive numeric rate; '+products.filter(p=>p.is_published===true&&!hasCommissionRateValue(p)).length+' are null, blank or zero. '+products.filter(p=>p.is_published===true&&affiliateAudit.hasKnownCommissionType(p.commission_type)).length+' have a known commission type; '+products.filter(p=>p.is_published===true&&!hasKnownCommissionType(p)).length+' have unknown commission type. Missing values are informational, are never inferred from EPC/clicks, and do not invalidate an otherwise verified tracking URL.',
      'Exact-link verification timestamps, network approval, advertiser programme approval, current country evidence and disclosure were checked separately.',
      'Blocker counts (one product may have multiple blockers): '+JSON.stringify(blockers)+'.',
      'First affected products: '+JSON.stringify(affected)+'.',
