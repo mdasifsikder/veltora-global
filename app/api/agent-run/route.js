@@ -57,6 +57,7 @@ const { isProductResearchTaskFailure } = productResearchTaskStatus;
 import joinedAdvertiserPartner from '../../../lib/cj-joined-advertiser-partner.cjs';
 import cjMarketEvidence from '../../../lib/cj-market-evidence.cjs';
 import cjCatalogState from '../../../lib/cj-catalog-state.cjs';
+import cjCatalogPolicy from '../../../lib/cj-catalog-policy.cjs';
 import cjFeedSummary from '../../../lib/cj-feed-summary.cjs';
 const { normalizeCjFeedSummary, mergeCjFeedProductRows, isValidCjFeedId } = cjFeedSummary;
 const affiliateAudit = require('../../../lib/affiliate-audit.cjs');
@@ -565,6 +566,19 @@ async function syncJoinedCjDrafts(db){
  const catalogAdvertisers=[...selected].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
  const partnerIds=catalogAdvertisers.map(a=>'"'+a.id+'"').join(', ');
  const feedSummary=await fetchCjFeedSummary({pat,cid,partnerIds});
+ const feedFreshness=cjCatalogPolicy.assessFeedFreshness(feedSummary);
+ if(feedFreshness.pauseIngestion){
+  let marketEvidence={status:'not_run',countries:[],verified:0,unknown:0,errors:0,message:'Market evidence was not refreshed.'};
+  try{marketEvidence=await syncCjCountryMarketEvidence(db,{pat,cid,now:new Date()});}
+  catch(error){marketEvidence={status:'error',countries:[],verified:0,unknown:0,errors:1,message:String(error?.message||'CJ country evidence sync failed.').slice(0,240)};}
+  return {
+   status:'stale_feed_paused',joined_advertisers:advertisers.length,advertisers_checked:selected.length,
+   partner_program_sync:partnerProgramSync,promotional_property:promotionalPropertySummary,
+   feed_summary:feedSummary,feed_freshness:feedFreshness,market_evidence:marketEvidence,
+   imported:0,refreshed:0,skipped:0,images_saved:0,published:0,drafts:0,
+   message:'CJ catalog ingestion paused safely: one or more joined Shopping feeds are stale or have unknown update time. No stale subscription rows were imported or used to refresh product facts. Existing product records were preserved; country service-area evidence was checked separately. Latest feed timestamps: '+JSON.stringify(feedFreshness.feeds)+'.'
+  };
+ }
  const catalogSignature=[cid,effectivePid,...catalogAdvertisers.map(a=>a.id)].join('|');
  const {data:catalogCursorRow,error:catalogCursorError}=await db.from('site_settings').select('value').eq('key','cj_catalog_sync_state').maybeSingle();
  if(catalogCursorError)throw catalogCursorError;
