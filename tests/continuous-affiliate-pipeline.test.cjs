@@ -35,6 +35,13 @@ test('CJ provider-generated tracking links receive a timestamp without self-clic
 });
 
 
+test('catalog agent report exposes stale CJ feed IDs, counts, freshness and safe next action', () => {
+  assert.match(source, /CJ FEED RECONCILIATION:/);
+  assert.match(source, /shopping_product_count:cjSync\.feed_summary\?\.shopping\?\.product_count/);
+  assert.match(source, /subscription_diagnostics:cjSync\.feed_subscription_diagnostics/);
+  assert.match(source, /Do not bypass the freshness gate/);
+});
+
 test('CJ catalog report distinguishes a successful duplicate-safe refresh from a blocked import', () => {
   assert.match(source, /NO NEW PRODUCTS — '\+Number\(cjSync\.refreshed\)\+' existing provider product records were refreshed/);
   assert.match(source, /Number\(cjSync\.imported\|\|0\)>0\?'REAL PRODUCT DRAFTS IMPORTED'/);
