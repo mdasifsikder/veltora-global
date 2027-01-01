@@ -471,16 +471,20 @@ async function fetchCjShoppingFeedSubscriptions({pat,cid,pid,feeds=[]}){
    const expected=Math.max(0,Number(feed.product_count)||0);
    const status=rows.length===expected?'complete':'count_mismatch';
    diagnostics.push({ad_id:adId,feed_name:String(feed.feed_name||''),language:String(feed.language||''),status,expected,returned:rows.length});
-   for(const row of rows){
-    feedRows.push({
-     ...row,
-     advertiserId:String(row?.advertiserId||feed.advertiser_id||''),
-     sourceFeedAdId:adId,
-     sourceFeedName:String(feed.feed_name||''),
-     sourceFeedLanguage:String(feed.language||''),
-     sourceFeedCurrency:String(feed.currency||''),
-     sourceFeedLastUpdated:String(feed.last_updated||'')
-    });
+   // Only accept a feed snapshot when its complete product count matches
+   // CJ's summary. Partial or stale snapshots are diagnostics, not catalog input.
+   if(status==='complete'){
+    for(const row of rows){
+     feedRows.push({
+      ...row,
+      advertiserId:String(row?.advertiserId||feed.advertiser_id||''),
+      sourceFeedAdId:adId,
+      sourceFeedName:String(feed.feed_name||''),
+      sourceFeedLanguage:String(feed.language||''),
+      sourceFeedCurrency:String(feed.currency||''),
+      sourceFeedLastUpdated:String(feed.last_updated||'')
+     });
+    }
    }
   }catch(error){
    diagnostics.push({ad_id:adId,feed_name:String(feed.feed_name||''),status:'error',expected:Number(feed.product_count||0),returned:0,error:String(error?.message||'CJ feed subscription failed.').slice(0,220)});
