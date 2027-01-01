@@ -585,7 +585,9 @@ async function syncJoinedCjDrafts(db){
  const savedCatalogCursor=catalogCursorRow?.value&&typeof catalogCursorRow.value==='object'?catalogCursorRow.value:{};
  const startOffset=savedCatalogCursor.signature===catalogSignature?Math.max(1,Math.floor(Number(savedCatalogCursor.next_offset)||1)):1;
 if(!productResult){
-  const feedSubscriptions=await fetchCjShoppingFeedSubscriptions({pat,cid,pid:effectivePid,feeds:feedSummary.shopping?.feeds||[]});
+  const freshShoppingFeeds=feedFreshness.fresh_feeds||[];
+  const excludedShoppingFeeds=(Number(feedFreshness.stale_feed_count||0)+Number(feedFreshness.unknown_feed_count||0))>0;
+  const feedSubscriptions=await fetchCjShoppingFeedSubscriptions({pat,cid,pid:effectivePid,feeds:freshShoppingFeeds});
   let productQueryMode='joined_shopping_products';
   let selectedPageResult=null;
   if(feedSubscriptions.complete){
@@ -594,10 +596,19 @@ if(!productResult){
     pages:feedSubscriptions.pages,recordsFetched:feedSubscriptions.feedRowsReturned,
     truncated:false,countMismatch:false,pagination_complete:true
    };
-   productQueryMode='joined_feed_subscriptions';
+   productQueryMode='joined_fresh_feed_subscriptions';
+  }else if(excludedShoppingFeeds){
+   // Never fall back to company-wide Product Search while stale/unknown feeds
+   // exist: that query can mix their products with current feeds. Only use
+   // complete feed subscriptions from the independently fresh feed set.
+   selectedPageResult={
+    ok:true,products:feedSubscriptions.products,totalCount:feedSubscriptions.totalCount,
+    pages:feedSubscriptions.pages,recordsFetched:feedSubscriptions.feedRowsReturned,
+    truncated:false,countMismatch:true,pagination_complete:false
+   };
+   productQueryMode='joined_fresh_feed_subscriptions_partial';
   }else{
-   // Product Search can expose only part of a multi-feed advertiser catalog.
-   // Keep its results, but merge any feed subscriptions that did succeed.
+   // Product Search fallback is safe only when every joined Shopping feed is current.
    const shoppingPages=await fetchCjProductPages({pat,startOffset,buildQuery:(offset,limit)=>'{ products: shoppingProducts(companyId: "'+cid+'", partnerIds: ['+partnerIds+'], offset: '+offset+', limit: '+limit+') { totalCount count resultList { advertiserId catalogId id title description price { amount currency } linkCode(pid: "'+effectivePid+'") { clickUrl } imageLink } } }'});
    selectedPageResult=shoppingPages;
    if(!shoppingPages.ok){
