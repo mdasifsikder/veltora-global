@@ -866,3 +866,48 @@
 .veltora-storefront>section#why-veltora{background:linear-gradient(100deg,#e8efff,#e5f8f3,#f3eaff)!important}
 .veltora-storefront>section#why-veltora>div>div:nth-child(2) svg{color:#087f78!important}
 .veltora-storefront>section#why-veltora>div>div:nth-child(3) svg{color:#7642b8!important}
+
+
+/* 2027 readability repair: contrast and legibility only; preserve layout and ad slot. */
+.veltora-storefront{--vg-ink:#17243b;--vg-muted:#465a73;color:#17243b!important}
+.veltora-storefront>section:not(:first-of-type) p.text-slate-400,
+.veltora-storefront>section:not(:first-of-type) span.text-slate-400,
+.veltora-storefront>section:not(:first-of-type) small,
+.veltora-storefront>section:not(:first-of-type) .text-slate-500,
+.veltora-storefront>section:not(:first-of-type) .text-slate-600{color:#4b5e76!important}
+.veltora-storefront>section#catalog article.group>div.p-5>p,
+.veltora-storefront>section#catalog article.group>div.p-5>div p{color:#40536d!important}
+.veltora-storefront>section#catalog article.group>div.p-5>div p.text-slate-400{color:#52647b!important}
+.veltora-storefront>section#catalog article.group h3 a{color:#172b49!important}
+.veltora-storefront>section#catalog article.group h3 a:hover{color:#244fc4!important}
+.veltora-storefront>section#catalog article.group .text-\[10px\],
+.veltora-storefront>section#catalog article.group .text-\[11px\]{font-size:12px!important;line-height:1.45!important}
+.veltora-storefront>section#catalog article.group .text-xs{font-size:13px!important;line-height:1.5!important}
+.veltora-storefront>section#catalog form label,
+.veltora-storefront>section#catalog>div label{color:#263b59!important;font-weight:700!important}
+.veltora-storefront>section#catalog input,
+.veltora-storefront>section#catalog select{color:#17243b!important}
+.veltora-storefront>section#catalog input::placeholder{color:#65758b!important;opacity:1}
+.veltora-storefront .veltora-category-tile>span:nth-child(2){color:#4b5e76!important}
+.veltora-storefront .veltora-category-tile>span:first-child{color:#1c2e4a!important}
+.veltora-storefront>section#why-veltora p{color:#435670!important}
+.veltora-storefront footer .text-slate-400{color:#d3deed!important}
+.veltora-storefront [role="dialog"] .text-slate-400,
+.veltora-storefront [role="dialog"] .text-slate-500{color:#52647b!important}
+.veltora-storefront [role="dialog"] .text-\[11px\]{font-size:12px!important;line-height:1.55!important}
+main.min-h-screen.bg-\[\#fafaf9\].text-slate-900{background:#f3f6fb!important;color:#17243b!important}
+main.min-h-screen.bg-\[\#fafaf9\].text-slate-900 article h1,
+main.min-h-screen.bg-\[\#fafaf9\].text-slate-900 article h2{color:#142641!important}
+main.min-h-screen.bg-\[\#fafaf9\].text-slate-900 article p.text-slate-400,
+main.min-h-screen.bg-\[\#fafaf9\].text-slate-900 article p.text-slate-500{color:#465a73!important}
+main.min-h-screen.bg-\[\#fafaf9\].text-slate-900 article .text-\[10px\],
+main.min-h-screen.bg-\[\#fafaf9\].text-slate-900 article .text-\[11px\]{font-size:12px!important;line-height:1.55!important}
+main.min-h-screen.bg-\[\#fafaf9\].text-slate-900 article .text-xs{font-size:13px!important;line-height:1.55!important}
+main.min-h-screen.bg-\[\#fafaf9\].text-slate-900 article .bg-amber-50{background:#fff7e8!important;border-color:#e8c98d!important}
+main.min-h-screen.bg-\[\#fafaf9\].text-slate-900 article .text-amber-950,
+main.min-h-screen.bg-\[\#fafaf9\].text-slate-900 article .text-amber-900{color:#663d08!important}
+@media(max-width:767px){
+ .veltora-storefront>section#catalog article.group .text-\[10px\],
+ .veltora-storefront>section#catalog article.group .text-\[11px\]{font-size:12px!important}
+ .veltora-storefront>section#catalog article.group .text-xs{font-size:12px!important}
+}
